@@ -1,3 +1,4 @@
+import { ModalFrame } from '@/components/ui/Modal';
 import { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Smartphone, Laptop, Plus, Wifi, WifiOff, ChevronRight, X, Monitor, Tablet, Check, Activity, MapPin } from 'lucide-react';
@@ -5,6 +6,7 @@ import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'rec
 import { Link } from 'react-router-dom';
 import { useAuthStore } from '@/stores/useAuthStore';
 import SpDevicesView from './SpDevicesView';
+import StoreDevicesView from './StoreDevicesView';
 import IspDevicesView from './IspDevicesView';
 import { useDevices } from '@/hooks/useDevices';
 
@@ -115,7 +117,7 @@ function UserDevicesView() {
     >
       <div className="flex justify-between items-center">
         <h1 className="text-2xl font-bold tracking-tight">My Devices</h1>
-        <button
+        <button aria-label="Add"
           onClick={() => setShowAddDevice(true)}
           className="p-2 bg-accent-primary text-primary-foreground rounded-full shadow-lg shadow-accent-primary/20 active:scale-95 transition-transform"
         >
@@ -281,7 +283,7 @@ function UserDevicesView() {
                 </button>
 
                 <div className="flex items-center gap-4">
-                  <div className={`w-12 h-12 rounded-full flex items-center justify-center ${
+                  <div className={`w-12 h-12 shrink-0 rounded-full flex items-center justify-center ${
                     dynamicStatus === 'active' 
                       ? 'bg-accent-primary/10 text-accent-primary' 
                       : dynamicStatus === 'idle'
@@ -290,9 +292,9 @@ function UserDevicesView() {
                   }`}>
                     <DeviceIcon size={24} />
                   </div>
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2">
-                      <h4 className="font-semibold text-text-primary">{device.device_name}</h4>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 pr-8">
+                      <h4 className="font-semibold text-text-primary truncate">{device.device_name}</h4>
                       {device.fingerprint === currentDevice?.fingerprint && (
                         <span className="text-[10px] font-bold bg-accent-primary/20 text-accent-primary px-1.5 py-0.5 rounded uppercase">This Device</span>
                       )}
@@ -320,11 +322,11 @@ function UserDevicesView() {
                       </span>
                     </div>
                   </div>
-                  <div className="flex flex-col items-end justify-center gap-1 mt-6">
-                    <p className="font-semibold text-accent-primary text-sm pr-6">
-                      +{devSummary ? devSummary.total_nrt_earned.toFixed(6) : '0.00'} NRT
+                  <div className="flex items-center gap-1 shrink-0 mt-6">
+                    <p className="font-semibold text-accent-primary text-sm">
+                      <NrtAmount value={devSummary?.total_nrt_earned ?? 0} showSign />
                     </p>
-                    <ChevronRight size={16} className="text-text-secondary absolute right-4 top-1/2 -translate-y-1/2 mt-3" />
+                    <ChevronRight size={16} className="text-text-secondary" />
                   </div>
                 </div>
               </motion.div>
@@ -336,26 +338,12 @@ function UserDevicesView() {
       {/* ── Manage Devices Bottom Sheet ────────────────────────────────── */}
       <AnimatePresence>
         {showAddDevice && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[100] flex items-end justify-center bg-black/50 backdrop-blur-sm"
-            onClick={() => setShowAddDevice(false)}
-          >
-            <motion.div
-              initial={{ y: '100%' }}
-              animate={{ y: 0 }}
-              exit={{ y: '100%' }}
-              transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-              className="w-full max-w-md glass rounded-t-[24px] border-t border-glass-border flex flex-col max-h-[90vh]"
-              onClick={e => e.stopPropagation()}
-            >
+          <ModalFrame onClose={() => setShowAddDevice(false)} position="bottom" className="w-full max-w-md glass rounded-t-[24px] border-t border-glass-border flex flex-col max-h-[90vh]">
               <div className="p-5 space-y-6 overflow-y-auto flex-1">
                 {/* Header */}
                 <div className="flex justify-between items-center">
                   <h3 className="font-bold text-lg">Manage Devices</h3>
-                  <button onClick={() => setShowAddDevice(false)} className="p-1.5 bg-bg-secondary rounded-full">
+                  <button aria-label="Close" onClick={() => setShowAddDevice(false)} className="p-1.5 bg-bg-secondary rounded-full">
                     <X size={16} />
                   </button>
                 </div>
@@ -446,7 +434,7 @@ function UserDevicesView() {
                                 <p className="text-xs text-text-secondary capitalize">{dynamicStatus}</p>
                               </div>
                             </div>
-                            <button
+                            <button aria-label="Delete"
                               onClick={() => setDeviceToRemove(device.id)}
                               className="p-2 text-text-secondary hover:text-red-500 hover:bg-red-500/10 rounded-lg transition-colors"
                             >
@@ -459,34 +447,22 @@ function UserDevicesView() {
                   )}
                 </div>
               </div>
-            </motion.div>
-          </motion.div>
+            </ModalFrame>
         )}
       </AnimatePresence>
 
       {/* ── Remove Confirmation Modal ────────────────────────────────── */}
       <AnimatePresence>
         {deviceToRemove && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[110] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
-            onClick={() => !isRemoving && setDeviceToRemove(null)}
-          >
-            <motion.div
-              initial={{ scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
-              onClick={(e) => e.stopPropagation()}
-              className="glass max-w-sm w-full rounded-2xl border border-glass-border p-6 shadow-2xl"
-            >
+          <ModalFrame onClose={() => !isRemoving && setDeviceToRemove(null)} position="center" className="glass max-w-sm w-full rounded-2xl border border-glass-border p-6 shadow-2xl overflow-y-auto max-h-[92dvh]">
               <div className="w-12 h-12 rounded-full bg-red-500/20 text-red-500 flex items-center justify-center mb-4 mx-auto">
                 <AlertTriangle size={24} />
               </div>
               <h3 className="text-lg font-bold text-center mb-2">Remove Device?</h3>
               <p className="text-text-secondary text-sm text-center mb-6">
-                Are you sure you want to unlink this device? It will stop earning NRT and tracking data for your account. You can link it again later.
+                {devices?.find(d => d.id === deviceToRemove)?.fingerprint?.startsWith('member:')
+                  ? 'This is your connection to a partner. Removing it stops their reports, so you earn nothing there until you connect again with a new code. What you already earned stays.'
+                  : 'It stops earning NRT for your account. What you already earned stays, and you can add it again later.'}
               </p>
               
               <div className="flex gap-3">
@@ -505,8 +481,7 @@ function UserDevicesView() {
                   {isRemoving ? <span className="animate-spin w-4 h-4 border-2 border-white/20 border-t-white rounded-full"></span> : 'Remove'}
                 </button>
               </div>
-            </motion.div>
-          </motion.div>
+            </ModalFrame>
         )}
       </AnimatePresence>
     </motion.div>
@@ -515,13 +490,17 @@ function UserDevicesView() {
 
 export default function Devices() {
   usePageTitle('My Devices');
-  const { role } = useAuthStore();
+  const { role, active_role } = useAuthStore();
   
-  if (role === 'sp') {
+  if (active_role === 'store') {
+    return <StoreDevicesView />;
+  }
+
+  if (active_role === 'sp' || role === 'sp') {
     return <SpDevicesView />;
   }
 
-  if (role === 'isp') {
+  if (active_role === 'isp' || role === 'isp') {
     return <IspDevicesView />;
   }
 

@@ -81,7 +81,7 @@ export default function AdminFees() {
             <div className="flex gap-4">
               <div className="flex-1">
                 <label className="text-xs font-bold text-text-secondary mb-1 block uppercase tracking-wider">Fee Type</label>
-                <select value={fee.calc_type} onChange={e => {
+                <select aria-label="Fee Type" value={fee.calc_type} onChange={e => {
                   const newFees = [...fees];
                   newFees[i] = { ...newFees[i], calc_type: e.target.value as 'flat' | 'percent' };
                   setFees(newFees);
@@ -94,7 +94,7 @@ export default function AdminFees() {
               <div className="flex-1">
                 <label className="text-xs font-bold text-text-secondary mb-1 block uppercase tracking-wider">Amount / Rate</label>
                 <div className="flex items-center gap-3">
-                  <input type="number" step={fee.calc_type === 'percent' ? '0.1' : '1'} value={fee.value} onChange={e => {
+                  <input aria-label="Amount / Rate" type="number" step={fee.calc_type === 'percent' ? '0.1' : '1'} value={fee.value} onChange={e => {
                     const newFees = [...fees];
                     newFees[i] = { ...newFees[i], value: Number(e.target.value) };
                     setFees(newFees);

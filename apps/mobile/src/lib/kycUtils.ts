@@ -2,12 +2,13 @@
 
 export type KycStatus = 'none' | 'pending' | 'verified' | 'rejected';
 
-export type KycTargetRole = 'user' | 'sp' | 'isp';
+export type KycTargetRole = 'user' | 'sp' | 'isp' | 'store' | 'influencer';
 
 /** Returns the KYC status for a given role from the user profile. */
 export function getRoleKycStatus(profile: any, role: KycTargetRole): KycStatus {
   if (role === 'sp')  return (profile?.kyc_sp_status  as KycStatus) || 'none';
   if (role === 'isp') return (profile?.kyc_isp_status as KycStatus) || 'none';
+  if (role === 'store') return (profile?.kyc_store_status as KycStatus) || 'none';
   return (profile?.kyc_user_status as KycStatus) || 'none';
 }
 
@@ -15,6 +16,7 @@ export function getRoleKycStatus(profile: any, role: KycTargetRole): KycStatus {
 export function kycStatusColumn(role: KycTargetRole): string {
   if (role === 'sp')  return 'kyc_sp_status';
   if (role === 'isp') return 'kyc_isp_status';
+  if (role === 'store') return 'kyc_store_status';
   return 'kyc_user_status';
 }
 

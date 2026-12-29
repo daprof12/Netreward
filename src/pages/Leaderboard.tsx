@@ -1,289 +1,258 @@
-import { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
-import { ChevronLeft, ChevronRight, Trophy, Info } from 'lucide-react';
+import Trophy3D from '@/components/Trophy3D';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { supabase } from '@/lib/supabase';
+import { ArrowRight, ChevronLeft, Crown, Trophy } from 'lucide-react';
+import { eventDates, formatScore, getLeaderboard, getLeaderboardEvents, HOW_TO_RANK, prizeFor, SCORE_LABEL, totalPrizes, type LeaderboardEntry, type LeaderboardEvent } from '@/lib/leaderboard';
 import { useAuthStore } from '@/stores/useAuthStore';
+import { usePageTitle } from '@/hooks/usePageTitle';
 import { Skeleton } from '@/components/ui/skeleton';
+import EmptyState from '@/components/ui/EmptyState';
+
+const STATUS = { active: 'Running now', upcoming: 'Coming up', ended: 'Ended' } as const;
+const CLIMB = {
+  campaign_earned: { label: 'See campaigns', to: '/campaigns' },
+  referrals: { label: 'Invite friends', to: '/wallet/referral' },
+  nrt_spent: { label: 'Go to your wallet', to: '/wallet' },
+} as const;
+const MEDAL: Record<number, string> = { 1: '#F5C542', 2: '#C3CCD6', 3: '#E0935A' };
+
+function Avatar({ entry, className = 'h-11 w-11 text-base' }: { entry: LeaderboardEntry; className?: string }) {
+  return (
+    <span className={`grid shrink-0 place-items-center overflow-hidden rounded-full bg-[#d9f2d0] font-black text-[#07380a] ${className}`}>
+      {entry.avatar_url ? <img src={entry.avatar_url} alt="" className="h-full w-full object-cover" /> : (entry.display_name[0] ?? '?').toUpperCase()}
+    </span>
+  );
+}
+
+/** Time left in days, hours, minutes and seconds. */
+function Countdown({ to, onEnd }: { to: string; onEnd: () => void }) {
+  const [left, setLeft] = useState(() => new Date(to).getTime() - Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const next = new Date(to).getTime() - Date.now();
+      setLeft(next);
+      if (next <= 0) { clearInterval(timer); onEnd(); }
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [to, onEnd]);
+  const s = Math.max(0, Math.floor(left / 1000));
+  const parts: [number, string][] = [[Math.floor(s / 86400), 'days'], [Math.floor(s / 3600) % 24, 'hours'], [Math.floor(s / 60) % 60, 'min'], [s % 60, 'sec']];
+  return (
+    <div className="flex gap-2" role="timer">
+      {parts.map(([n, unit]) => (
+        <span key={unit} className="min-w-14 rounded-xl bg-white/10 px-2 py-2 text-center">
+          <b className="block text-xl font-black leading-none tabular-nums">{String(n).padStart(2, '0')}</b>
+          <span className="text-[11px] text-white/80">{unit}</span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function Podium({ entries, event, me }: { entries: LeaderboardEntry[]; event: LeaderboardEvent; me?: string }) {
+  const order = [entries[1], entries[0], entries[2]];
+  return (
+    <ol className="grid grid-cols-3 items-end gap-2" aria-label="Top three">
+      {order.map((e, i) => {
+        const place = [2, 1, 3][i];
+        const height = ['h-20', 'h-28', 'h-16'][i];
+        if (!e) return <li key={place} aria-hidden="true" className={`${height} rounded-t-2xl border border-b-0 border-dashed border-glass-border`} />;
+        const prize = e.reward_amount ?? prizeFor(event, e.rank);
+        return (
+          <li key={e.id} style={{ order: i }} className="min-w-0 text-center">
+            <div className="relative mx-auto mb-2 w-fit rounded-full p-1" style={{ background: MEDAL[e.rank] ?? 'transparent' }}>
+              {e.rank === 1 && <Crown size={22} className="absolute -top-5 left-1/2 -translate-x-1/2" style={{ color: MEDAL[1], fill: MEDAL[1] }} />}
+              <Avatar entry={e} className={place === 1 ? 'h-16 w-16 text-2xl' : 'h-12 w-12 text-lg'} />
+            </div>
+            <p className="truncate text-sm font-bold text-text-primary">{e.user_id === me ? 'You' : e.display_name}</p>
+            <p className="truncate text-xs tabular-nums text-text-secondary">{formatScore(e.score)} {SCORE_LABEL[event.event_type]}</p>
+            <div className={`mt-2 flex flex-col items-center justify-center rounded-t-2xl bg-[#07380a] text-white ${height}`}>
+              <span className="text-2xl font-black" style={{ color: MEDAL[e.rank] }}>{e.rank}</span>
+              {prize > 0 && <span className="px-1 text-xs font-bold">{formatScore(prize)} NRT</span>}
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
 
 export default function Leaderboard() {
+  usePageTitle('Leaderboard');
   const navigate = useNavigate();
   const { user } = useAuthStore();
-  
-  const [events, setEvents] = useState<any[]>([]);
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [entries, setEntries] = useState<any[]>([]);
-  const [myEntry, setMyEntry] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
+  const [events, setEvents] = useState<LeaderboardEvent[] | null>(null);
+  const [eventId, setEventId] = useState<string | null>(null);
+  const [entries, setEntries] = useState<LeaderboardEntry[] | null>(null);
+  const [failed, setFailed] = useState(false);
 
-  useEffect(() => {
-    async function fetchEvents() {
-      try {
-        const { data } = await supabase
-          .from('leaderboard_events')
-          .select('*')
-          .order('end_time', { ascending: false });
-        
-        if (data && data.length > 0) {
-          setEvents(data);
-          // Auto select active event if exists, otherwise first
-          const activeIdx = data.findIndex(e => e.status === 'active');
-          setCurrentIndex(activeIdx !== -1 ? activeIdx : 0);
-        }
-      } catch (err) {
-        console.error('Error fetching events:', err);
-      }
-    }
-    fetchEvents();
+  const loadEvents = useCallback(async () => {
+    setFailed(false);
+    try {
+      const list = await getLeaderboardEvents();
+      setEvents(list);
+      setEventId(id => (list.some(e => e.id === id) ? id : list[0]?.id ?? null));
+    } catch { setFailed(true); }
   }, []);
+  useEffect(() => { void loadEvents(); }, [loadEvents]);
 
+  const event = events?.find(e => e.id === eventId);
   useEffect(() => {
-    if (events.length === 0) {
-      setLoading(false);
-      return;
-    }
-    
-    async function fetchEntries() {
-      setLoading(true);
-      try {
-        const currentEvent = events[currentIndex];
-        
-        const { data } = await supabase
-          .from('leaderboard_entries')
-          .select('*, user:user_id(display_name, email, avatar_url)')
-          .eq('event_id', currentEvent.id)
-          .order('rank', { ascending: true })
-          .limit(100);
-        
-        setEntries(data || []);
+    if (!event) return;
+    let current = true;
+    getLeaderboard(event.id)
+      .then(list => { if (current) { setEntries(list); setFailed(false); } })
+      .catch(() => { if (current) { setEntries([]); setFailed(true); } });
+    return () => { current = false; };
+  }, [event]);
 
-        if (user) {
-          const myDat = data?.find(e => e.user_id === user.id);
-          if (myDat) {
-            setMyEntry(myDat);
-          } else {
-            // Fetch if not in top 100
-            const { data: me } = await supabase
-              .from('leaderboard_entries')
-              .select('*, user:user_id(display_name, email, avatar_url)')
-              .eq('event_id', currentEvent.id)
-              .eq('user_id', user.id)
-              .single();
-            setMyEntry(me || null);
-          }
-        }
-      } catch (err) {
-        console.error('Error fetching entries:', err);
-      } finally {
-        setLoading(false);
-      }
-    }
-    fetchEntries();
-  }, [currentIndex, events, user]);
+  // While an event runs the ranking keeps itself up to date.
+  const running = event?.status === 'active';
+  useEffect(() => {
+    if (!running) return;
+    const timer = setInterval(() => { if (!document.hidden) void loadEvents(); }, 60_000);
+    return () => clearInterval(timer);
+  }, [running, loadEvents]);
 
-  const handlePrev = () => {
-    if (currentIndex < events.length - 1) setCurrentIndex(currentIndex + 1);
-  };
+  const choose = (id: string) => { if (id !== eventId) { setEntries(null); setEventId(id); } };
 
-  const handleNext = () => {
-    if (currentIndex > 0) setCurrentIndex(currentIndex - 1);
-  };
+  const back = <button aria-label="Back" onClick={() => navigate(-1)} className="grid h-11 w-11 place-items-center rounded-full bg-white/10 hover:bg-white/20"><ChevronLeft size={22} /></button>;
 
-  if (events.length === 0 && !loading) {
+  if (!event) {
     return (
-      <div className="flex flex-col items-center justify-center h-screen p-4 text-center">
-        <button onClick={() => navigate(-1)} className="absolute top-6 left-4 p-2 bg-bg-secondary rounded-full">
-          <ChevronLeft size={20} />
-        </button>
-        <Trophy size={48} className="text-text-secondary opacity-30 mb-4" />
-        <p className="text-lg font-bold">No Leaderboard Events</p>
-        <p className="text-sm text-text-secondary mt-2">Check back later for new events and challenges!</p>
+      <div className="min-h-screen bg-bg-primary pb-24">
+        <div className="flex items-center gap-3 bg-[#07380a] px-4 py-5 text-white">{back}<h1 className="text-xl font-black">Leaderboard</h1></div>
+        <div className="mx-auto max-w-3xl p-4">
+          {failed ? <EmptyState icon={<Trophy size={28} />} title="The leaderboard did not load" message="Check your connection, then try again." action={{ label: 'Try again', onClick: loadEvents }} />
+            : events ? <EmptyState icon={<Trophy size={28} />} title="No events yet" message="When an event starts you can compete for NRT prizes here." action={{ label: 'See campaigns', onClick: () => navigate('/campaigns') }} />
+              : <div className="space-y-3" role="status" aria-label="Loading the leaderboard">{[1, 2, 3, 4].map(i => <Skeleton key={i} className="h-20 w-full rounded-2xl" />)}</div>}
+        </div>
       </div>
     );
   }
 
-  const currentEvent = events[currentIndex];
+  const list = entries ?? [];
+  const me = list.find(e => e.user_id === user?.id);
+  const ahead = me && list.filter(e => e.rank < me.rank).at(-1);
+  const myPrize = me ? me.reward_amount ?? prizeFor(event, me.rank) : 0;
+  const top = list.slice(0, 3);
+  const rest = list.slice(3);
+  const climb = CLIMB[event.event_type];
+  const prizes = [...(event.prizes ?? [])].sort((a, b) => Number(a.startRank) - Number(b.startRank));
 
   return (
-    <div className="min-h-screen bg-bg-primary flex flex-col relative pb-24">
-      {/* Header section (Blue background) */}
-      <div className="bg-[#3FA2F6] text-white pt-8 pb-10 px-4 rounded-b-[40px] relative shrink-0">
-        <div className="flex items-center justify-between relative z-10 mb-4">
-          <button onClick={() => navigate(-1)} className="p-2 bg-white/20 hover:bg-white/30 rounded-full transition-colors backdrop-blur-sm">
-            <ChevronLeft size={20} className="text-white" />
-          </button>
-          
-          <div className="flex items-center gap-4">
-            <button 
-              onClick={handlePrev} 
-              disabled={currentIndex === events.length - 1}
-              className="p-1 text-white/70 hover:text-white disabled:opacity-30 transition-colors"
-            >
-              <ChevronLeft size={20} />
-            </button>
-            <span className="text-sm font-bold bg-white/20 px-3 py-1 rounded-full backdrop-blur-sm">
-              Event {events.length - currentIndex} of {events.length}
-            </span>
-            <button 
-              onClick={handleNext} 
-              disabled={currentIndex === 0}
-              className="p-1 text-white/70 hover:text-white disabled:opacity-30 transition-colors"
-            >
-              <ChevronRight size={20} />
-            </button>
+    <div className="min-h-screen bg-bg-primary pb-28">
+      <header className="bg-[radial-gradient(70%_90%_at_85%_10%,rgba(111,212,28,.35),transparent_70%)] bg-[#07380a] text-white">
+        <div className="mx-auto max-w-3xl px-4 pb-8 pt-5">
+          <div className="flex items-center gap-3">
+            {back}
+            <span className="text-sm font-bold">Leaderboard</span>
+          </div>
+          <div className="mt-4 flex items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <span className={`inline-block rounded-md px-2 py-1 text-xs font-bold ${running ? 'bg-[#6fd835] text-[#07380a]' : 'bg-white/15'}`}>{STATUS[event.status]}</span>
+              <h1 className="mt-2 text-3xl font-black leading-tight [overflow-wrap:anywhere]">{event.title}</h1>
+              <p className="mt-2 text-sm leading-relaxed text-white/85">{event.description || HOW_TO_RANK[event.event_type]}</p>
+            </div>
+            <Trophy3D className="-my-5 -mr-3 h-44 w-36 shrink-0 sm:-my-10 sm:h-72 sm:w-64" />
+          </div>
+          <div className="mt-5 flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="text-2xl font-black tabular-nums">{formatScore(totalPrizes(event))} NRT</p>
+              <p className="text-xs text-white/80">in prizes</p>
+            </div>
+            {event.status === 'ended'
+              ? <p className="text-sm text-white/85">{eventDates(event)}</p>
+              : <div><p className="mb-1.5 text-xs text-white/80">{running ? 'Ends in' : 'Starts in'}</p><Countdown to={running ? event.end_time : event.start_time} onEnd={loadEvents} /></div>}
           </div>
         </div>
+      </header>
 
-        <div className="flex flex-col items-center text-center relative z-10 mt-2">
-          {/* 3D trophy image - generated */}
-          <div className="w-32 h-32 mb-2 relative">
-            <img src="/leaderboard-trophy.png" alt="Trophy" className="w-full h-full object-contain filter drop-shadow-2xl" />
-          </div>
-          
-          <h1 className="text-3xl font-black mb-2 shadow-sm">Leaderboard</h1>
-          <p className="text-sm text-white/90 max-w-[280px] leading-relaxed mb-1">
-            {currentEvent?.description || "Join the challenge and earn rewards! Follow our social media for updates."}
-          </p>
-          <button className="text-xs font-bold text-white/80 hover:text-white flex items-center gap-1 transition-colors">
-            Learn more <ChevronRight size={12} />
-          </button>
-        </div>
-
-        {/* The 3 Stat Boxes inside header, overlapping bottom */}
-        <div className="absolute -bottom-10 left-4 right-4 grid grid-cols-3 gap-2 z-20">
-          <div className="bg-white/20 backdrop-blur-md rounded-2xl p-3 flex flex-col items-center justify-center border border-white/30 shadow-lg text-white">
-            <div className="flex items-center gap-1 font-black text-lg">
-              <Trophy size={14} className="text-yellow-300" /> {myEntry ? myEntry.rank.toLocaleString() : '-'}
-            </div>
-            <span className="text-[10px] font-medium opacity-80">my rank</span>
-          </div>
-          <div className="bg-white/20 backdrop-blur-md rounded-2xl p-3 flex flex-col items-center justify-center border border-white/30 shadow-lg text-white">
-            <div className="flex items-center gap-1 font-black text-lg">
-              $100
-            </div>
-            <span className="text-[10px] font-medium opacity-80 flex items-center gap-1">prize draw <Info size={10} /></span>
-          </div>
-          <div className="bg-white/20 backdrop-blur-md rounded-2xl p-3 flex flex-col items-center justify-center border border-white/30 shadow-lg text-white">
-            <div className="flex items-center gap-1 font-black text-lg text-white">
-              {myEntry ? myEntry.score.toLocaleString() : '-'}
-            </div>
-            <span className="text-[10px] font-medium opacity-80">{currentEvent?.event_type === 'nrt_spent' ? 'nrt spent' : 'earned'}</span>
-          </div>
-        </div>
-      </div>
-
-      {/* spacer for overlapping boxes */}
-      <div className="h-14 shrink-0"></div>
-
-      {/* Leaderboard List */}
-      <div className="flex-1 px-4 mt-2">
-        <h3 className="text-sm font-bold text-text-secondary mb-4 px-2">Leaderboard</h3>
-        
-        {loading ? (
-          <div className="space-y-4 px-2">
-            {[1, 2, 3, 4, 5].map(i => <Skeleton key={i} className="h-16 w-full rounded-2xl" />)}
-          </div>
-        ) : entries.length === 0 ? (
-          <div className="text-center py-10">
-            <p className="text-text-secondary text-sm">No entries yet.</p>
-          </div>
-        ) : (
-          <div className="space-y-3 px-1 pb-10">
-            {entries.map((entry, idx) => {
-              const name = entry.user?.display_name || entry.user?.email?.split('@')[0] || 'User';
-              const rank = entry.rank;
-              const isTop3 = rank <= 3;
-              
-              // Map colors for top 3
-              const rankColor = rank === 1 ? 'bg-yellow-400 text-yellow-900' :
-                                rank === 2 ? 'bg-gray-300 text-gray-800' :
-                                rank === 3 ? 'bg-amber-600 text-amber-100' :
-                                'bg-bg-secondary text-text-secondary';
-              
-              const isMe = user?.id === entry.user_id;
-
-              return (
-                <motion.div
-                  key={entry.id}
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: idx * 0.05 }}
-                  className={`flex items-center gap-3 p-3 rounded-2xl transition-colors ${isMe ? 'bg-bg-secondary/50 border border-glass-border' : 'hover:bg-bg-secondary/30'}`}
-                >
-                  <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-black shrink-0 ${rankColor}`}>
-                    {rank}
-                  </div>
-                  
-                  <div className="w-10 h-10 rounded-full bg-accent-primary/20 overflow-hidden shrink-0 flex items-center justify-center text-accent-primary font-bold">
-                    {entry.user?.avatar_url ? (
-                      <img src={entry.user.avatar_url} alt="avatar" className="w-full h-full object-cover" />
-                    ) : (
-                      name[0].toUpperCase()
-                    )}
-                  </div>
-
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <p className="text-sm font-bold text-text-primary truncate">{name}</p>
-                      {isMe && <span className="bg-[#3FA2F6]/20 text-[#3FA2F6] text-[8px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded">You</span>}
-                    </div>
-                    <div className="flex items-center gap-1 mt-0.5">
-                      <div className="w-3 h-3 rounded-sm bg-accent-primary/20 flex items-center justify-center rotate-45">
-                        <div className="w-1.5 h-1.5 rounded-[1px] bg-accent-primary" />
-                      </div>
-                      <span className="text-xs font-bold text-accent-primary">{entry.score.toLocaleString()}</span>
-                    </div>
-                  </div>
-
-                  <div className="text-right">
-                    <p className="text-xs font-bold text-text-secondary">
-                      {rank === 1 ? '$50,000' : rank === 2 ? '$10,000' : rank === 3 ? '$6,000' : rank === 4 ? '$5,000' : rank === 5 ? '$4,000' : '-'}
-                    </p>
-                  </div>
-                </motion.div>
-              );
-            })}
+      <div className="mx-auto max-w-3xl space-y-6 px-4 pt-5">
+        {events!.length > 1 && (
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Event">
+            {events!.map(e => (
+              <button key={e.id} aria-pressed={e.id === event.id} onClick={() => choose(e.id)}
+                className={`min-h-10 max-w-full truncate rounded-full px-4 text-xs font-bold ${e.id === event.id ? 'bg-accent-primary text-white' : 'border border-glass-border bg-bg-card text-text-primary'}`}>
+                {e.title}{e.status !== 'active' && <span className="font-medium"> ({STATUS[e.status].toLowerCase()})</span>}
+              </button>
+            ))}
           </div>
         )}
-      </div>
 
-      {/* Sticky footer for current user if not in top 5 */}
-      {!loading && myEntry && myEntry.rank > 5 && (
-        <div className="fixed bottom-0 left-0 right-0 p-4 pb-safe bg-gradient-to-t from-bg-primary via-bg-primary to-transparent pointer-events-none">
-          <div className="max-w-md mx-auto pointer-events-auto">
-            <div className="glass rounded-2xl p-4 border border-glass-border shadow-[0_-10px_40px_-10px_rgba(0,0,0,0.1)] flex items-center gap-3">
-              <div className="w-8 h-8 flex items-center justify-center text-sm font-black text-text-secondary opacity-50 shrink-0">
-                {myEntry.rank > 999 ? '999+' : myEntry.rank}
+        {entries && (
+          <section aria-label="Your place" className="rounded-2xl border border-glass-border bg-bg-card p-4 sm:p-5">
+            <div className="flex items-center gap-4">
+              <div className="min-w-0 flex-1">
+                <p className="text-lg font-black text-text-primary">{me ? `You are number ${me.rank.toLocaleString()}` : event.status === 'ended' ? 'You did not take part' : 'You are not on the list yet'}</p>
+                <p className="mt-0.5 text-sm text-text-secondary">
+                  {me
+                    ? `${formatScore(me.score)} ${SCORE_LABEL[event.event_type]}. ${event.status !== 'ended'
+                      ? ahead ? `${formatScore(Math.max(ahead.score - me.score, 0))} more to catch number ${ahead.rank}.` : 'Nobody is ahead of you.'
+                      : myPrize > 0 ? '' : 'No prize this time.'}`
+                    : event.status === 'ended' ? 'The next event is a new chance.' : HOW_TO_RANK[event.event_type]}
+                </p>
               </div>
-              
-              <div className="w-10 h-10 rounded-full bg-accent-primary/20 overflow-hidden shrink-0 flex items-center justify-center text-accent-primary font-bold">
-                 {myEntry.user?.avatar_url ? (
-                    <img src={myEntry.user.avatar_url} alt="avatar" className="w-full h-full object-cover" />
-                  ) : (
-                    (myEntry.user?.display_name || myEntry.user?.email || 'Y')[0].toUpperCase()
-                  )}
-              </div>
-
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2">
-                  <p className="text-sm font-bold text-text-primary truncate">{myEntry.user?.display_name || myEntry.user?.email?.split('@')[0] || 'You'}</p>
-                  <span className="bg-[#3FA2F6]/20 text-[#3FA2F6] text-[8px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded">You</span>
-                </div>
-                <div className="flex items-center gap-1 mt-0.5">
-                  <div className="w-3 h-3 rounded-sm bg-accent-primary/20 flex items-center justify-center rotate-45">
-                    <div className="w-1.5 h-1.5 rounded-[1px] bg-accent-primary" />
-                  </div>
-                  <span className="text-xs font-bold text-accent-primary">{myEntry.score.toLocaleString()}</span>
-                </div>
-              </div>
-
-              <div className="text-right">
-                <p className="text-xs font-bold text-text-secondary">Can win $100</p>
-              </div>
+              {myPrize > 0 && <div className="shrink-0 text-right"><p className="text-xl font-black tabular-nums text-accent-primary">{formatScore(myPrize)} NRT</p><p className="text-xs text-text-secondary">{me?.reward_amount != null || event.is_distributed ? 'paid' : event.status === 'ended' ? 'your prize' : 'if you stay here'}</p></div>}
             </div>
+            {me && ahead && event.status !== 'ended' && ahead.score > 0 && (
+              <div className="mt-3 h-2 overflow-hidden rounded-full bg-bg-secondary" aria-hidden="true"><div className="h-full rounded-full bg-accent-primary" style={{ width: `${Math.min(100, (me.score / ahead.score) * 100)}%` }} /></div>
+            )}
+            {event.status !== 'ended' && <button onClick={() => navigate(climb.to)} className="btn btn-primary mt-4 w-full sm:w-auto">{climb.label} <ArrowRight size={16} /></button>}
+          </section>
+        )}
+
+        {failed ? (
+          <EmptyState icon={<Trophy size={28} />} title="The ranking did not load" message="Check your connection, then try again." action={{ label: 'Try again', onClick: loadEvents }} />
+        ) : !entries ? (
+          <div className="space-y-3" role="status" aria-label="Loading the ranking">{[1, 2, 3, 4].map(i => <Skeleton key={i} className="h-16 w-full rounded-2xl" />)}</div>
+        ) : !list.length ? (
+          <EmptyState icon={<Trophy size={28} />} title={event.status === 'upcoming' ? 'This event has not started' : 'Nobody is on the list yet'} message={event.status === 'ended' ? 'This event ended without any entries.' : 'The first place is free.'} />
+        ) : (
+          <section aria-label="Ranking">
+            <div className="pt-6"><Podium entries={top} event={event} me={user?.id} /></div>
+            {rest.length > 0 && (
+              <ol start={4} className="divide-y divide-glass-border overflow-hidden rounded-b-2xl border border-glass-border bg-bg-card">
+                {rest.map(e => {
+                  const mine = e.user_id === user?.id;
+                  const prize = e.reward_amount ?? prizeFor(event, e.rank);
+                  return (
+                    <li key={e.id} className={`flex items-center gap-3 px-4 py-3 ${mine ? 'bg-accent-primary/10' : ''}`}>
+                      <span className="w-8 shrink-0 text-center text-sm font-black tabular-nums text-text-secondary">{e.rank.toLocaleString()}</span>
+                      <Avatar entry={e} />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-bold text-text-primary">{e.display_name}{mine && ' (you)'}</p>
+                        <p className="text-xs tabular-nums text-text-secondary">{formatScore(e.score)} {SCORE_LABEL[event.event_type]}</p>
+                      </div>
+                      {prize > 0 && <span className="shrink-0 text-sm font-bold tabular-nums text-accent-primary">{formatScore(prize)} NRT</span>}
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+          </section>
+        )}
+
+        <section className="grid gap-6 sm:grid-cols-2">
+          {prizes.length > 0 && (
+            <div>
+              <h2 className="mb-2 text-base font-bold text-text-primary">Prizes</h2>
+              <ul className="divide-y divide-glass-border">
+                {prizes.map((p, i) => (
+                  <li key={i} className="flex items-center justify-between py-2.5 text-sm">
+                    <span className="text-text-secondary">{Number(p.startRank) === Number(p.endRank) ? `Place ${p.startRank}` : `Places ${p.startRank} to ${p.endRank}`}</span>
+                    <span className="font-bold tabular-nums text-text-primary">{formatScore(Number(p.reward))} NRT{Number(p.startRank) !== Number(p.endRank) && ' each'}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <div>
+            <h2 className="mb-2 text-base font-bold text-text-primary">How it works</h2>
+            <p className="text-sm leading-relaxed text-text-secondary">{HOW_TO_RANK[event.event_type]} The team checks the final list after the event, then prizes go to your NRT balance.</p>
           </div>
-        </div>
-      )}
+        </section>
+      </div>
     </div>
   );
 }

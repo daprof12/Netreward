@@ -607,9 +607,9 @@ Working Capital        ███████████████████
 
 ### Contact & Next Steps
 
-- **Website:** [netreward.online](https://netreward.online)
+- **Website:** [netreward.online](https://web.netreward.online)
 - **White Paper:** Download at [netreward.online/whitepaper](https://netreward.online/whitepaper)
-- **Email:** invest@netreward.online
+- **Email:** support@netreward.online
 - **Telegram:** @NetRewardOfficial
 
 ---

@@ -13,7 +13,7 @@ USING (
         AND (
             c.sp_id IN (SELECT id FROM public.sp_profiles WHERE user_id = auth.uid()) OR 
             c.isp_id IN (SELECT id FROM public.isp_profiles WHERE user_id = auth.uid()) OR
-            EXISTS (SELECT 1 FROM public.users WHERE id = auth.uid() AND role = 'admin')
+            is_admin()
         )
     )
 );
@@ -32,7 +32,7 @@ USING (
         AND (
             c.sp_id IN (SELECT id FROM public.sp_profiles WHERE user_id = auth.uid()) OR 
             c.isp_id IN (SELECT id FROM public.isp_profiles WHERE user_id = auth.uid()) OR
-            EXISTS (SELECT 1 FROM public.users WHERE id = auth.uid() AND role = 'admin')
+            is_admin()
         )
     )
 );

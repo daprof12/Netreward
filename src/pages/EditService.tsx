@@ -1,3 +1,5 @@
+import { pressOnKey } from '@/lib/pressOnKey';
+import { confirmAction } from '@/lib/confirm';
 import { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronLeft, Globe, Smartphone, Play, Image as ImageIcon, Loader2, ChevronDown, Save, Copy, Check, Gamepad2 } from 'lucide-react';
@@ -7,21 +9,24 @@ import { useToastStore } from '@/stores/useToastStore';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { PlatformLogoCircle } from '@/components/ui/PlatformLogos';
 
-const CATEGORIES = ['Streaming', 'AI Service', 'Gaming', 'Social', 'Browsing', 'Cloud', 'Other'];
+import UsageReportingCard from '@/components/UsageReportingCard';
+import MerchantWebhookCard from '@/components/MerchantWebhookCard';
+import { SERVICE_CATEGORIES } from '@/lib/platformConstants';
 
 export default function EditService() {
   usePageTitle('Edit Service');
   const { serviceId } = useParams();
   const navigate = useNavigate();
-  const { services, updateService, isLoading: isStoreLoading } = useSpStore();
+  const { services, updateService, replaceServiceKey, isLoading: isStoreLoading } = useSpStore();
   const { showToast } = useToastStore();
   
   const [isSaving, setIsSaving] = useState(false);
+  const [isReplacingKey, setIsReplacingKey] = useState(false);
+  const loadedId = useRef<string | undefined>(undefined);
 
-  // Form state
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
-  const [category, setCategory] = useState(CATEGORIES[0]);
+  const [category, setCategory] = useState(SERVICE_CATEGORIES[0]);
   const [webUrl, setWebUrl] = useState('');
   const [androidUrl, setAndroidUrl] = useState('');
   const [iosUrl, setIosUrl] = useState('');
@@ -41,6 +46,9 @@ export default function EditService() {
   useEffect(() => {
     const service = services.find(s => s.id === serviceId);
     if (service) {
+      setApiKey(service.apiKey || '');
+      if (loadedId.current === serviceId) return; // keep unsaved edits
+      loadedId.current = serviceId;
       setName(service.name);
       setDescription(service.description || '');
       setCategory(service.category);
@@ -48,7 +56,6 @@ export default function EditService() {
       setAndroidUrl(service.androidUrl || '');
       setIosUrl(service.iosUrl || '');
       setLogoPreview(service.logoUrl || null);
-      setApiKey(service.apiKey || '');
       setPlaystationUrl(service.playstationUrl || '');
       setXboxUrl(service.xboxUrl || '');
       setSteamUrl(service.steamUrl || '');
@@ -64,6 +71,19 @@ export default function EditService() {
   const hasAnyPlatformUrl = webUrl.trim() || androidUrl.trim() || iosUrl.trim() ||
     (isGaming && (playstationUrl.trim() || xboxUrl.trim() || steamUrl.trim() || oculusUrl.trim() || nintendoUrl.trim()));
   const canContinue = name.trim().length > 0 && hasAnyPlatformUrl;
+
+  const handleReplaceKey = async () => {
+    if (!serviceId || !(await confirmAction({ title: 'Create a new API key?', message: 'Any key you use now stops working right away, so update every app and website that uses it.', confirmLabel: 'Create key', danger: true }))) return;
+    setIsReplacingKey(true);
+    try {
+      setApiKey(await replaceServiceKey(serviceId));
+      showToast('New API key created', 'success');
+    } catch (err: any) {
+      showToast(err.message || 'Could not replace the key', 'danger');
+    } finally {
+      setIsReplacingKey(false);
+    }
+  };
 
   const handleSave = async () => {
     if (!canContinue || !serviceId) return;
@@ -134,7 +154,7 @@ export default function EditService() {
     <div className="min-h-screen bg-bg-primary pb-24">
       {/* Header */}
       <div className="sticky top-0 z-50 bg-bg-primary/80 backdrop-blur-lg border-b border-glass-border px-4 py-4 flex items-center justify-between">
-        <button
+        <button aria-label="Back"
           onClick={() => navigate(-1)}
           className="w-10 h-10 flex items-center justify-center rounded-full bg-bg-secondary text-text-primary hover:bg-glass-bg transition-colors"
         >
@@ -168,7 +188,7 @@ export default function EditService() {
               }
             }}
           />
-          <div
+          <div role="button" tabIndex={0} onKeyDown={pressOnKey}
             onClick={() => fileInputRef.current?.click()}
             className="w-24 h-24 rounded-3xl bg-bg-secondary border-2 border-dashed border-glass-border flex flex-col items-center justify-center text-text-secondary hover:text-accent-primary hover:border-accent-primary transition-colors cursor-pointer mb-2 overflow-hidden relative"
           >
@@ -187,7 +207,7 @@ export default function EditService() {
         <div className="space-y-4">
           <div>
             <label className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-2 block">Service Name</label>
-            <input
+            <input aria-label="Service Name"
               type="text"
               value={name}
               onChange={e => setName(e.target.value)}
@@ -198,7 +218,7 @@ export default function EditService() {
 
           <div>
             <label className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-2 block">Description</label>
-            <textarea
+            <textarea aria-label="Description"
               value={description}
               onChange={e => setDescription(e.target.value)}
               placeholder="Briefly describe your service..."
@@ -225,7 +245,7 @@ export default function EditService() {
                   exit={{ opacity: 0, y: -10 }}
                   className="absolute z-10 w-full mt-2 bg-bg-primary border border-glass-border rounded-xl shadow-2xl max-h-60 overflow-y-auto"
                 >
-                  {CATEGORIES.map(cat => (
+                  {SERVICE_CATEGORIES.map(cat => (
                     <button
                       key={cat}
                       type="button"
@@ -242,24 +262,29 @@ export default function EditService() {
         </div>
 
         {/* API Key (View Only) */}
-        {apiKey && (
-          <div className="space-y-4 pt-4 border-t border-glass-border">
-            <div>
-              <h3 className="text-sm font-bold text-text-primary mb-1">API Key</h3>
-              <p className="text-xs text-text-secondary font-medium">Used for SDK integration and payment checkout.</p>
-            </div>
-
-            <div className="glass rounded-2xl border border-glass-border p-5 text-left relative overflow-hidden bg-bg-secondary/30">
-              <div className="flex justify-between items-center mb-1.5">
-                <label className="text-[10px] font-bold text-text-secondary uppercase tracking-widest">API Key</label>
-                <CopyButton text={apiKey} id="api-key" />
-              </div>
-              <div className="bg-bg-primary/50 border border-glass-border rounded-lg px-3 py-2 text-[11px] font-mono text-text-primary break-all">
-                {apiKey}
-              </div>
-            </div>
+        <div className="space-y-4 pt-4 border-t border-glass-border">
+          <div>
+            <h3 className="text-sm font-bold text-text-primary mb-1">API Key</h3>
+            <p className="text-xs text-text-secondary font-medium">Names your service in usage reports and payment checkout.</p>
           </div>
-        )}
+
+          <div className="glass rounded-2xl border border-glass-border p-5 text-left relative overflow-hidden bg-bg-secondary/30">
+            <div className="flex justify-between items-center mb-1.5">
+              <label className="text-[10px] font-bold text-text-secondary uppercase tracking-widest">API Key</label>
+              <CopyButton text={apiKey} id="api-key" />
+            </div>
+            <div className="bg-bg-primary/50 border border-glass-border rounded-lg px-3 py-2 text-[11px] font-mono text-text-primary break-all">
+              {apiKey || 'No key yet'}
+            </div>
+            <button type="button" onClick={handleReplaceKey} disabled={isReplacingKey} className="mt-3 text-xs font-bold text-accent-primary disabled:opacity-50">
+              {isReplacingKey ? 'Replacing…' : 'Replace key'}
+            </button>
+          </div>
+        </div>
+
+        {serviceId && <MerchantWebhookCard kind="service" id={serviceId} />}
+
+        {serviceId && <UsageReportingCard kind="service" id={serviceId} />}
 
         {/* Platform URLs */}
         <div className="space-y-6 pt-4 border-t border-glass-border">

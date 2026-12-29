@@ -2,8 +2,9 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TextInput, Pressable, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useThemeColors } from '@/theme';
+import { useThemeColors, shadows } from '@/theme';
 import { ChevronLeft, Image as ImageIcon, ArrowRight, Loader2, CheckCircle2, Copy, Network, Signal, AlertCircle, Key } from 'lucide-react-native';
+import * as Crypto from 'expo-crypto';
 import { useIspStore } from '@/stores/useIspStore';
 import { useToastStore } from '@/stores/useToastStore';
 import Slider from '@react-native-community/slider';
@@ -56,7 +57,7 @@ export default function CreateNetworkScreen() {
     setStep('verifying');
 
     setTimeout(async () => {
-      const generatedApiKey = 'nrt_isp_' + Date.now().toString(36);
+      const generatedApiKey = 'nrt_isp_' + Crypto.randomUUID().replace(/-/g, '');
       setApiKey(generatedApiKey);
 
       try {
@@ -90,7 +91,7 @@ export default function CreateNetworkScreen() {
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       {/* Header */}
       <View style={styles.header}>
-        <Pressable onPress={() => router.back()} disabled={step === 'verifying'} style={styles.backBtn}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} disabled={step === 'verifying'} style={styles.backBtn}>
           <ChevronLeft size={24} color={colors.textPrimary} />
         </Pressable>
         <Text style={styles.headerTitle}>New Network</Text>
@@ -174,7 +175,7 @@ export default function CreateNetworkScreen() {
 
           <View style={{ marginTop: 16, borderTopWidth: 1, borderTopColor: colors.glassBorder, paddingTop: 16 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}>
-              <Network size={16} color={colors.accentPrimary} style={{ marginRight: 8 }} />
+              <Network size={16} color={colors.accentText} style={{ marginRight: 8 }} />
               <Text style={{ fontSize: 14, fontWeight: 'bold', color: colors.textPrimary, textTransform: 'uppercase' }}>Technical Configuration</Text>
             </View>
 
@@ -212,7 +213,7 @@ export default function CreateNetworkScreen() {
 
       {step === 'verifying' && (
         <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color={colors.accentPrimary} style={{ marginBottom: 20 }} />
+          <ActivityIndicator size="large" color={colors.accentText} style={{ marginBottom: 20 }} />
           <Text style={styles.headerTitle}>Verifying Network...</Text>
           <Text style={{ color: colors.textSecondary, marginTop: 8, textAlign: 'center' }}>Connecting to your network identity to establish the handshake API.</Text>
         </View>
@@ -225,7 +226,7 @@ export default function CreateNetworkScreen() {
           </View>
           <Text style={styles.headerTitle}>Network Connected!</Text>
           <Text style={{ color: colors.textSecondary, marginTop: 8, textAlign: 'center', marginBottom: 24, paddingHorizontal: 20 }}>
-            Your network has been verified. Save your API credentials below.
+            Your API key is below. To report usage, open Edit Network and create a signing secret.
           </Text>
 
           <View style={styles.apiKeyCard}>
@@ -249,7 +250,7 @@ export default function CreateNetworkScreen() {
 
 const createStyles = (colors: any) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bgPrimary },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: colors.glassBorder },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16, borderBottomWidth: 1, borderBottomColor: colors.glassBorder },
   headerTitle: { fontSize: 20, fontWeight: 'bold', color: colors.textPrimary },
   backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center' },
   
@@ -258,20 +259,20 @@ const createStyles = (colors: any) => StyleSheet.create({
 
   inputGroup: { marginBottom: 20 },
   label: { fontSize: 11, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase', marginBottom: 8 },
-  input: { backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 14, color: colors.textPrimary, fontSize: 14 },
+  input: { backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 14, color: colors.textPrimary, fontSize: 14 },
   
-  categoryChip: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12, backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder },
+  categoryChip: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 20, backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder },
   categoryChipActive: { backgroundColor: 'rgba(16, 185, 129, 0.1)', borderColor: '#10b981' },
   categoryText: { fontSize: 13, fontWeight: 'bold', color: colors.textSecondary },
   categoryTextActive: { color: '#10b981' },
 
-  continueBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentPrimary, paddingVertical: 16, borderRadius: 16, marginTop: 12 },
+  continueBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentFill, paddingVertical: 16, borderRadius: 16, marginTop: 12 },
   continueText: { color: '#fff', fontSize: 16, fontWeight: 'bold', marginRight: 8 },
 
   centerContainer: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20 },
   successIconBg: { width: 80, height: 80, borderRadius: 40, backgroundColor: 'rgba(16, 185, 129, 0.1)', borderWidth: 4, borderColor: 'rgba(16, 185, 129, 0.2)', alignItems: 'center', justifyContent: 'center', marginBottom: 20 },
   
-  apiKeyCard: { width: '100%', backgroundColor: colors.bgSecondary, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 12 },
-  apiKeyValueBox: { backgroundColor: colors.bgPrimary, padding: 12, borderRadius: 8, borderWidth: 1, borderColor: colors.glassBorder },
+  apiKeyCard: { width: '100%', backgroundColor: colors.glass, ...shadows.glass, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 12 },
+  apiKeyValueBox: { backgroundColor: colors.bgSecondary, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder },
   apiKeyValue: { color: colors.textPrimary, fontSize: 12, fontFamily: 'monospace' },
 });

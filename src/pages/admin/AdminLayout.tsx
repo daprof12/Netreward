@@ -1,19 +1,27 @@
 import { useState, useEffect } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
+import AdminTodoBell from '@/components/admin/AdminTodoBell';
 import {
-  LayoutDashboard, Users, ShieldCheck, FileCheck,
+  LayoutDashboard, Users, ShieldCheck, FileCheck, FileText,
   ArrowLeftRight, ShoppingCart, TrendingUp, Wallet, Star, CreditCard,
-  Target, Layers, Network, Smartphone, Gift,
+  Target, Layers, Network, Smartphone, Gift, Megaphone,
   Settings, Coins, Code,
-  MessageSquare, Headphones, UserSquare,
-  Activity, Gauge, Lock, Wrench, AlertTriangle, Database, Rocket, Trophy,
-  LogOut, Menu, X, ChevronDown, Bell, Shield, Moon, Sun
+  MessageSquare, Headphones, BookOpen, UserSquare,
+  Activity, Lock, Wrench, AlertTriangle, Rocket, Trophy, Clock,
+  LogOut, Menu, X, ChevronDown, Shield, Moon, Sun, UserRound
 } from 'lucide-react';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useThemeStore } from '@/stores/useThemeStore';
 import LogoutConfirmModal from '@/components/ui/LogoutConfirmModal';
 import { supabase } from '@/lib/supabase';
+import Avatar from '@/components/ui/Avatar';
+import { useProfile } from '@/hooks/useProfile';
+import NrtLogo from '@/components/ui/NrtLogo';
+import PageSkeleton from '@/components/PageSkeleton';
+import { AdminWelcome, NoAccess } from '@/components/admin/AdminWelcome';
+import { canOpenPage } from '@/lib/adminAreas';
+import { useAdminAccess } from '@/stores/useAdminAccess';
 
 interface NavItem { label: string; to: string; icon: typeof LayoutDashboard; }
 interface NavGroup { group: string; items: NavItem[]; }
@@ -23,7 +31,7 @@ const NAV: NavGroup[] = [
     { label: 'Dashboard', to: '/admin', icon: LayoutDashboard },
   ]},
   { group: 'Users & Accounts', items: [
-    { label: 'All Users', to: '/admin/users', icon: Users },
+    { label: 'User Management', to: '/admin/users', icon: Users },
     { label: 'Admin Roles', to: '/admin/roles', icon: ShieldCheck },
     { label: 'KYC Review', to: '/admin/kyc', icon: FileCheck },
   ]},
@@ -38,12 +46,15 @@ const NAV: NavGroup[] = [
   ]},
   { group: 'Platform', items: [
     { label: 'Campaigns', to: '/admin/campaigns', icon: Target },
+    { label: 'Waitlist', to: '/admin/waitlist', icon: Clock },
+    { label: 'Earning Tasks', to: '/admin/earning-tasks', icon: Megaphone },
+    { label: 'Blog', to: '/admin/blog', icon: FileText },
     { label: 'Services', to: '/admin/services', icon: Layers },
     { label: 'Networks', to: '/admin/networks', icon: Network },
     { label: 'Devices', to: '/admin/devices', icon: Smartphone },
     { label: 'Tracking', to: '/admin/tracking', icon: Activity },
     { label: 'Referrals', to: '/admin/referrals', icon: Gift },
-    { label: 'Leaderboard', to: '/admin/leaderboard', icon: Trophy },
+    { label: 'Leaderboard Management', to: '/admin/leaderboard', icon: Trophy },
   ]},
   { group: 'Configuration', items: [
     { label: 'Rewards & Fees', to: '/admin/config/rewards', icon: Settings },
@@ -53,26 +64,25 @@ const NAV: NavGroup[] = [
     { label: 'Treasury Management', to: '/admin/config/treasury', icon: Lock },
   ]},
   { group: 'P2P & Support', items: [
-    { label: 'P2P Resolution', to: '/admin/p2p', icon: MessageSquare },
+    { label: 'P2P Management', to: '/admin/p2p', icon: MessageSquare },
     { label: 'Support Tickets', to: '/admin/support', icon: Headphones },
-    { label: 'CRM', to: '/admin/crm', icon: UserSquare },
+    { label: 'Guide', to: '/admin/guides', icon: BookOpen },
+    { label: 'CRM & Marketing', to: '/admin/crm', icon: UserSquare },
   ]},
   { group: 'System', items: [
-    { label: 'System Health', to: '/admin/system/health', icon: Activity },
-    { label: 'API Rate Limits', to: '/admin/system/ratelimit', icon: Gauge },
-    { label: 'Cyber Security', to: '/admin/system/security', icon: Lock },
-    { label: 'System Operations', to: '/admin/system/ops', icon: Wrench },
-    { label: 'Backup', to: '/admin/system/backup', icon: Database },
-    { label: 'Audit Logs', to: '/admin/audit', icon: Shield },
-    { label: 'Admin Settings', to: '/admin/settings', icon: Settings },
+    { label: 'Security & System', to: '/admin/system', icon: Shield },
   ]},
 ];
 
 export default function AdminLayout() {
   const { user, signOut, setHasOnboarded } = useAuthStore();
+  const { profile } = useProfile();
   const { theme, setTheme } = useThemeStore();
+  const { areas, names, failed, load } = useAdminAccess();
+  const { pathname } = useLocation();
   const navigate = useNavigate();
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth >= 1024);
+  const phone = window.innerWidth < 768;
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [showAvatarMenu, setShowAvatarMenu] = useState(false);
@@ -80,7 +90,7 @@ export default function AdminLayout() {
   const [tokenFrozen, setTokenFrozen] = useState(false);
 
   useEffect(() => {
-    (async () => {
+    const read = async () => {
       try {
         const { data } = await supabase.from('kv_settings').select('key, value').in('key', ['maintenance_mode', 'token_frozen']);
         (data || []).forEach((s: any) => {
@@ -88,10 +98,35 @@ export default function AdminLayout() {
           if (s.key === 'token_frozen') setTokenFrozen(s.value === 'true');
         });
       } catch (e) { /* settings may not exist */ }
-    })();
+    };
+    void read();
+    window.addEventListener('nr-controls', read); // changed on the dashboard or the security page
+    return () => window.removeEventListener('nr-controls', read);
   }, []);
 
-  const handleLogout = async () => { await signOut(); setHasOnboarded(false); navigate('/admin/login'); };
+  // A changed role shows up without signing in again.
+  useEffect(() => {
+    void load();
+    const again = () => { if (!document.hidden) void load(); };
+    const timer = setInterval(again, 60_000);
+    document.addEventListener('visibilitychange', again);
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', again); };
+  }, [load, user?.id]);
+
+  const nav = !areas?.length ? [] : NAV.map(g => ({ ...g, items: g.items.filter(i => canOpenPage(areas, i.to)) })).filter(g => g.items.length);
+  const myName = profile?.display_name || user?.email || 'Admin';
+  const roleName = names.join(', ') || (areas ? 'No role' : '');
+
+  const page = () => {
+    if (failed) return <NoAccess title="Your role did not load" message="Check your connection, then try again." action={<button onClick={() => load()} className="btn btn-primary">Try again</button>} />;
+    if (!areas) return <PageSkeleton />;
+    if (!areas.length && !/^\/admin\/profile\/?$/.test(pathname)) return <NoAccess title="You have no admin role yet" message="Ask an Owner to give you one in Admin Roles. This page updates by itself." />;
+    if (!canOpenPage(areas, pathname)) return <NoAccess title="Your role does not include this page" message="Ask an Owner if you need it for your work." action={<Link to="/admin" className="btn btn-primary">Go to your pages</Link>} />;
+    if (/^\/admin\/?$/.test(pathname) && !areas.includes('all') && !areas.includes('overview')) return <AdminWelcome links={nav.flatMap(g => g.items).filter(i => i.to !== '/admin')} />;
+    return <Outlet context={{ askLogout: () => setShowLogoutConfirm(true) }} />;
+  };
+
+  const handleLogout = async () => { await signOut(); useAdminAccess.getState().clear(); setHasOnboarded(false); navigate('/admin/login'); };
 
   const toggleGroup = (group: string) =>
     setCollapsedGroups(prev => ({ ...prev, [group]: !prev[group] }));
@@ -100,14 +135,16 @@ export default function AdminLayout() {
     <div className="flex h-screen bg-bg-primary text-text-primary overflow-hidden max-w-none w-full">
       {/* Sidebar */}
       <motion.aside
-        animate={{ width: sidebarOpen ? 240 : 60 }}
+        initial={false}
+        animate={{ width: sidebarOpen ? 240 : phone ? 0 : 60 }}
+        inert={phone && !sidebarOpen}
         transition={{ duration: 0.2 }}
         className="bg-bg-card border-r border-glass-border flex flex-col overflow-hidden shrink-0"
       >
         <div className="flex flex-col h-full">
           {/* Brand */}
           <div className="p-5 border-b border-glass-border flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-accent-primary flex items-center justify-center text-white font-black text-sm">N</div>
+            <NrtLogo size={32} animate="draw" />
             {sidebarOpen && <span className="font-black text-lg tracking-tight text-gradient">NetReward</span>}
           </div>
 
@@ -120,8 +157,8 @@ export default function AdminLayout() {
           )}
 
           {/* Nav */}
-          <nav className="flex-1 overflow-y-auto py-3 space-y-0.5 px-2 scrollbar-hide">
-            {NAV.map(({ group, items }) => (
+          <nav onClick={(e) => { if (phone && (e.target as HTMLElement).closest('a')) setSidebarOpen(false); }} className="relative flex-1 overflow-y-auto py-3 space-y-0.5 px-2 scrollbar-hide">
+            {nav.map(({ group, items }) => (
               <div key={group} className="mb-1">
                 {sidebarOpen && (
                   <button
@@ -149,7 +186,7 @@ export default function AdminLayout() {
                           }
                         >
                           <Icon size={16} className="shrink-0" />
-                          {sidebarOpen && <span className="truncate">{label}</span>}
+                          <span className={sidebarOpen ? 'truncate' : 'sr-only'}>{label}</span>
                         </NavLink>
                       ))}
                     </motion.div>
@@ -159,52 +196,45 @@ export default function AdminLayout() {
             ))}
           </nav>
 
-          {/* User */}
-          <div className="p-3 border-t border-glass-border">
-            <div className={`flex items-center gap-3 p-2 rounded-lg ${sidebarOpen ? 'bg-bg-secondary' : ''}`}>
-              <div className="w-8 h-8 rounded-full bg-accent-primary/20 flex items-center justify-center text-accent-primary font-bold text-xs shrink-0">
-                {user?.email?.[0]?.toUpperCase() || 'A'}
-              </div>
-              {sidebarOpen && (
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs font-bold text-text-primary truncate">{user?.email || 'admin@netreward.online'}</p>
-                  <p className="text-[10px] text-text-secondary">Super Admin</p>
-                </div>
-              )}
-              {sidebarOpen && (
-                <button onClick={() => setShowLogoutConfirm(true)} className="p-1 text-text-secondary hover:text-destructive transition-colors">
-                  <LogOut size={14} />
-                </button>
-              )}
-            </div>
+          {/* The signed-in admin, and logging out below */}
+          <div onClick={(e) => { if (phone && (e.target as HTMLElement).closest('a')) setSidebarOpen(false); }} className={`border-t border-glass-border space-y-1 ${sidebarOpen ? 'p-3' : 'p-2'}`}>
+            <NavLink to="/admin/profile" title="My profile" className={`flex items-center gap-3 p-2 rounded-lg hover:bg-bg-secondary transition-colors ${sidebarOpen ? '' : 'justify-center'}`}>
+              <Avatar src={profile?.avatar_url} name={myName} size={sidebarOpen ? 36 : 28} />
+              <span className={sidebarOpen ? 'flex-1 min-w-0' : 'sr-only'}>
+                <span className="block text-sm font-bold text-text-primary truncate">{myName}</span>
+                <span className="block truncate text-xs text-text-secondary">{roleName}</span>
+              </span>
+            </NavLink>
+            <button type="button" title="Log out" onClick={() => setShowLogoutConfirm(true)} className={`w-full min-h-10 flex items-center gap-3 px-3 rounded-lg text-sm font-bold text-red-700 dark:text-red-400 hover:bg-red-600/10 transition-colors ${sidebarOpen ? '' : 'justify-center'}`}>
+              <LogOut size={16} className="shrink-0" /><span className={sidebarOpen ? '' : 'sr-only'}>Log out</span>
+            </button>
           </div>
         </div>
       </motion.aside>
 
       {/* Main */}
-      <div className="flex-1 flex flex-col overflow-hidden">
+      <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
         {/* Topbar */}
         <header className="h-14 border-b border-glass-border flex items-center px-4 gap-4 bg-bg-card/80 backdrop-blur-sm shrink-0 relative z-[100]">
-          <button
+          <button aria-label={sidebarOpen ? 'Make the menu smaller' : 'Make the menu larger'}
             onClick={() => setSidebarOpen(!sidebarOpen)}
             className="p-1.5 rounded-lg hover:bg-bg-secondary text-text-secondary transition-colors"
           >
             {sidebarOpen ? <X size={18} /> : <Menu size={18} />}
           </button>
           <div className="flex-1" />
-          <button className="p-1.5 rounded-lg hover:bg-bg-secondary text-text-secondary transition-colors relative">
-            <Bell size={18} />
-            <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-accent-primary" />
-          </button>
+          <AdminTodoBell />
           {/* Avatar dropdown */}
           <div className="relative">
             <button
+              type="button"
+              aria-label={`Your menu, ${myName}`}
+              aria-expanded={showAvatarMenu}
               onClick={() => setShowAvatarMenu(!showAvatarMenu)}
               className="flex items-center gap-2 ml-2 p-1 rounded-xl hover:bg-bg-secondary transition-colors"
             >
-              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-accent-primary to-purple-500 flex items-center justify-center text-white font-bold text-xs shadow">
-                {user?.email?.[0]?.toUpperCase() || 'A'}
-              </div>
+              <Avatar src={profile?.avatar_url} name={myName} size={34} />
+              <span className="hidden md:block max-w-40 truncate text-sm font-bold">{myName}</span>
               <ChevronDown size={14} className={`text-text-secondary transition-transform ${showAvatarMenu ? 'rotate-180' : ''}`} />
             </button>
             <AnimatePresence>
@@ -218,17 +248,14 @@ export default function AdminLayout() {
                     transition={{ duration: 0.15 }}
                     className="absolute right-0 top-12 z-[100] w-64 bg-bg-card border border-glass-border rounded-2xl shadow-2xl overflow-hidden"
                   >
-                    <div className="p-4 border-b border-glass-border bg-bg-secondary/50">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-accent-primary to-purple-500 flex items-center justify-center text-white font-bold text-sm shadow">
-                          {user?.email?.[0]?.toUpperCase() || 'A'}
-                        </div>
-                        <div className="min-w-0">
-                          <p className="text-sm font-bold text-text-primary truncate">{user?.email || 'admin@netreward.online'}</p>
-                          <p className="text-[10px] text-accent-primary font-bold uppercase tracking-wider">Super Admin</p>
-                        </div>
-                      </div>
-                    </div>
+                    <Link to="/admin/profile" onClick={() => setShowAvatarMenu(false)} className="flex items-center gap-3 p-4 border-b border-glass-border bg-bg-secondary/50 hover:bg-bg-secondary transition-colors">
+                      <Avatar src={profile?.avatar_url} name={myName} size={44} />
+                      <span className="min-w-0">
+                        <span className="block text-sm font-bold text-text-primary truncate">{myName}</span>
+                        <span className="block truncate text-xs text-text-secondary">{user?.email}</span>
+                        <span className="block truncate text-xs text-text-secondary">{roleName}</span>
+                      </span>
+                    </Link>
                     <div className="p-2">
                       <div className="px-3 py-2 flex items-center justify-between">
                         <div className="flex items-center gap-3">
@@ -238,6 +265,7 @@ export default function AdminLayout() {
                           <span className="text-sm font-medium text-text-primary">Dark Mode</span>
                         </div>
                         <button
+                          type="button" role="switch" aria-label="Dark mode" aria-checked={theme === 'Dark'}
                           onClick={() => setTheme(theme === 'Dark' ? 'Light' : 'Dark')}
                           className={`w-10 h-5 rounded-full transition-colors relative ${theme === 'Dark' ? 'bg-accent-primary' : 'bg-bg-secondary border border-glass-border'}`}
                         >
@@ -249,18 +277,14 @@ export default function AdminLayout() {
                         </button>
                       </div>
                       <div className="h-px bg-glass-border my-1" />
-                      <NavLink
-                        to="/admin/settings"
-                        onClick={() => setShowAvatarMenu(false)}
-                        className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-text-secondary hover:bg-bg-secondary hover:text-text-primary transition-colors"
-                      >
-                        <Settings size={16} /> Admin Settings
-                      </NavLink>
+                      <Link to="/admin/profile" onClick={() => setShowAvatarMenu(false)} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-text-primary hover:bg-bg-secondary transition-colors">
+                        <UserRound size={16} /> My profile
+                      </Link>
                       <button
                         onClick={() => { setShowAvatarMenu(false); setShowLogoutConfirm(true); }}
-                        className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-red-400 hover:bg-red-500/10 transition-colors"
+                        className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-red-700 dark:text-red-400 hover:bg-red-600/10 transition-colors"
                       >
-                        <LogOut size={16} /> Sign Out
+                        <LogOut size={16} /> Log out
                       </button>
                     </div>
                   </motion.div>
@@ -271,8 +295,8 @@ export default function AdminLayout() {
         </header>
 
         {/* Content */}
-        <main className="flex-1 overflow-y-auto p-6 bg-bg-primary">
-          <Outlet />
+        <main className="relative flex-1 overflow-y-auto p-4 md:p-6 bg-bg-primary">
+          {page()}
         </main>
       </div>
 

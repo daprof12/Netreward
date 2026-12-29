@@ -39,14 +39,16 @@ export function useDisputes() {
           *,
           messages:dispute_messages(*)
         `)
-        .eq('user_id', user.id)
         .order('created_at', { ascending: false });
       if (error) throw error;
 
       // Sort messages within each dispute
       return (data as P2PDispute[]).map(d => ({
         ...d,
-        messages: (d.messages || []).sort(
+        // Both traders write as 'user'; show the other one as the counterparty.
+        messages: (d.messages || []).map((m: any) => (
+          m.sender_type === 'user' && m.sender_id !== user.id ? { ...m, sender_type: 'counterparty' } : m
+        )).sort(
           (a: any, b: any) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
         ),
       }));
@@ -55,30 +57,14 @@ export function useDisputes() {
   });
 
   const createDisputeMutation = useMutation({
-    mutationFn: async (params: { trade_id: string; category: string; reason: string; description: string }) => {
-      if (!user) throw new Error('Not authenticated');
-      const { data, error } = await supabase
-        .from('p2p_disputes')
-        .insert({
-          user_id: user.id,
-          trade_id: params.trade_id,
-          category: params.category,
-          reason: params.reason,
-          description: params.description,
-        })
-        .select()
-        .single();
-      if (error) throw error;
-
-      // Add the initial message
-      await supabase.from('dispute_messages').insert({
-        dispute_id: data.id,
-        sender_type: 'user',
-        sender_id: user.id,
-        message: params.reason,
+    mutationFn: async (params: { orderId: string; reason: string; description: string }) => {
+      const { data, error } = await supabase.rpc('open_p2p_dispute', {
+        p_order_id: params.orderId,
+        p_reason: params.reason,
+        p_description: params.description,
       });
-
-      return data;
+      if (error) throw error;
+      return data as string;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['disputes', user?.id] });

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Wrench } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { useAuthStore } from '@/stores/useAuthStore';
 
 export default function MaintenanceScreen() {
   const [message, setMessage] = useState('We are performing scheduled maintenance. Please check back soon.');
@@ -67,6 +68,7 @@ export default function MaintenanceScreen() {
         <p className="text-[10px] text-text-secondary uppercase tracking-wider">
           We'll be back shortly. Thank you for your patience.
         </p>
+        <button onClick={() => void useAuthStore.getState().signOut()} className="mt-6 px-6 py-3 rounded-2xl glass border border-glass-border text-sm font-bold text-text-primary">Sign out</button>
       </motion.div>
     </div>
   );

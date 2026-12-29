@@ -1,5 +1,12 @@
 import { contextBridge, ipcRenderer } from 'electron';
 
+/** Listens to one message and returns a function that stops listening. */
+function listen<T>(channel: string, callback: (data: T) => void) {
+  const handler = (_event: Electron.IpcRendererEvent, data: T) => callback(data);
+  ipcRenderer.on(channel, handler);
+  return () => { ipcRenderer.removeListener(channel, handler); };
+}
+
 // Expose safe APIs to the renderer (web app)
 contextBridge.exposeInMainWorld('electronAPI', {
   // Tray stats
@@ -16,25 +23,20 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getPlatform: () => ipcRenderer.invoke('get-platform'),
 
   // Listen for tracking toggle from tray
-  onTrackingToggled: (callback: (enabled: boolean) => void) => {
-    ipcRenderer.on('tracking-toggled', (_event, enabled) => callback(enabled));
-  },
+  onTrackingToggled: (callback: (enabled: boolean) => void) => listen('tracking-toggled', callback),
 
   // Bandwidth tracking
-  onNetworkStats: (callback: (stats: { rxBytes: number; txBytes: number }) => void) => {
-    ipcRenderer.on('network-stats-update', (_event, stats) => callback(stats));
-  },
+  onNetworkStats: (callback: (stats: { rxBytes: number; txBytes: number }) => void) => listen('network-stats-update', callback),
 
   // Auto-Updater
-  onUpdaterEvent: (callback: (event: { type: string; info?: any }) => void) => {
-    ipcRenderer.on('updater-event', (_event, data) => callback(data));
-  },
+  onUpdaterEvent: (callback: (event: { type: string; info?: any }) => void) => listen('updater-event', callback),
   installUpdate: () => ipcRenderer.send('install-update'),
 
+  // Answer of Google or Apple, sent back from the browser
+  onSocialSignIn: (callback: (link: string) => void) => listen('social-signin', callback),
+
   // Scan2Pay Deep Link
-  onScan2Pay: (callback: (sessionId: string) => void) => {
-    ipcRenderer.on('open-scan2pay', (_event, sessionId) => callback(sessionId));
-  },
+  onScan2Pay: (callback: (sessionId: string) => void) => listen('open-scan2pay', callback),
 
   // Check if running in Electron
   isElectron: true,

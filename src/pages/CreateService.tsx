@@ -1,3 +1,5 @@
+import { useWallet } from '@/hooks/useWallet';
+import { pressOnKey } from '@/lib/pressOnKey';
 import { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronLeft, Globe, Smartphone, Play, Image as ImageIcon, CheckCircle2, Loader2, ArrowRight, ChevronDown, Lock, ShieldCheck, Copy, Check, Gamepad2 } from 'lucide-react';
@@ -6,10 +8,12 @@ import { useSpStore, type SpService } from '@/stores/useSpStore';
 import { useToastStore } from '@/stores/useToastStore';
 import { PlatformLogoCircle } from '@/components/ui/PlatformLogos';
 
-const CATEGORIES = ['Streaming', 'AI Service', 'Gaming', 'Social', 'Browsing', 'Cloud', 'Other'];
+import { SERVICE_CATEGORIES } from '@/lib/platformConstants';
 
 import { useFormStore } from '@/stores/useFormStore';
 import { usePageTitle } from '@/hooks/usePageTitle';
+import { useWalletStore } from '@/stores/useWalletStore';
+import { TopUpModal } from '@/components/ui/TopUpModal';
 
 export default function CreateService() {
   usePageTitle('Create Service');
@@ -19,6 +23,10 @@ export default function CreateService() {
   
   const { drafts, updateServiceDraft, clearServiceDraft } = useFormStore();
   const draft = drafts.service;
+
+  useWallet(); // loads the balance shown below
+  const { balanceNRT } = useWalletStore();
+  const [showTopUpModal, setShowTopUpModal] = useState(false);
 
   useEffect(() => {
     clearServiceDraft();
@@ -138,16 +146,20 @@ export default function CreateService() {
   );
 
   const handleFinish = () => {
-    showToast('Service successfully created and verified!', 'success');
+    showToast('Service submitted. An admin will review it.', 'success');
     clearServiceDraft();
-    navigate(-1);
+    if (balanceNRT === 0) {
+      setShowTopUpModal(true);
+    } else {
+      navigate(-1);
+    }
   };
 
   return (
     <div className="min-h-screen bg-bg-primary pb-24">
       {/* Header */}
       <div className="sticky top-0 z-50 bg-bg-primary/80 backdrop-blur-lg border-b border-glass-border px-4 py-4 flex items-center justify-between">
-        <button
+        <button aria-label="Back"
           onClick={() => navigate(-1)}
           disabled={step === 'verifying'}
           className="w-10 h-10 flex items-center justify-center rounded-full bg-bg-secondary text-text-primary hover:bg-glass-bg transition-colors disabled:opacity-50"
@@ -183,7 +195,7 @@ export default function CreateService() {
                   }
                 }}
               />
-              <div
+              <div role="button" tabIndex={0} onKeyDown={pressOnKey}
                 onClick={() => fileInputRef.current?.click()}
                 className="w-24 h-24 rounded-3xl bg-bg-secondary border-2 border-dashed border-glass-border flex flex-col items-center justify-center text-text-secondary hover:text-accent-primary hover:border-accent-primary transition-colors cursor-pointer mb-2 overflow-hidden relative"
               >
@@ -202,7 +214,7 @@ export default function CreateService() {
             <div className="space-y-4">
               <div>
                 <label className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-2 block">Service Name</label>
-                <input
+                <input aria-label="Service Name"
                   type="text"
                   value={name}
                   onChange={e => setName(e.target.value)}
@@ -213,7 +225,7 @@ export default function CreateService() {
 
               <div>
                 <label className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-2 block">Description</label>
-                <textarea
+                <textarea aria-label="Description"
                   value={description}
                   onChange={e => setDescription(e.target.value)}
                   placeholder="Briefly describe your service..."
@@ -240,7 +252,7 @@ export default function CreateService() {
                       exit={{ opacity: 0, y: -10 }}
                       className="absolute z-10 w-full mt-2 bg-bg-primary border border-glass-border rounded-xl shadow-2xl max-h-60 overflow-y-auto"
                     >
-                      {CATEGORIES.map(cat => (
+                      {SERVICE_CATEGORIES.map(cat => (
                         <button
                           key={cat}
                           type="button"
@@ -454,7 +466,7 @@ export default function CreateService() {
               {[
                 {text: 'Validating platform URLs...', done: true},
                 {text: 'Generating API key...', done: true},
-                {text: 'Activating service tracking...', done: false},
+                {text: 'Submitting for review...', done: false},
               ].map((item, i) => (
                 <div key={i} className="flex items-center gap-3 text-sm text-left">
                   {item.done ? <CheckCircle2 size={14} className="text-green-500" /> : <Loader2 size={14} className="text-text-secondary animate-spin" />}
@@ -478,7 +490,7 @@ export default function CreateService() {
             
             <div className="space-y-1">
               <h2 className="text-2xl font-bold">Registration Complete</h2>
-              <p className="text-sm text-text-secondary">Your service is active. Use the API key below to integrate the NetReward SDK.</p>
+              <p className="text-sm text-text-secondary">An admin will review your service. Once it is approved you can launch campaigns. To report usage, open Edit Service and create a signing secret.</p>
             </div>
 
             {/* Credentials Card */}
@@ -505,7 +517,7 @@ export default function CreateService() {
                 <div className="p-4 bg-accent-primary/5 border border-accent-primary/20 rounded-xl flex items-start gap-3 text-left">
                   <ShieldCheck size={20} className="text-accent-primary shrink-0" />
                   <p className="text-[10px] text-text-secondary leading-relaxed">
-                    Store this API key securely. This single key is used for both SDK integration and payment checkout. You can view it later from your Service Settings.
+                    This key names your service in usage reports and payment checkout. You can view it later from your Service Settings.
                   </p>
                 </div>
               </div>
@@ -520,6 +532,15 @@ export default function CreateService() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      <TopUpModal 
+        isOpen={showTopUpModal}
+        onClose={() => setShowTopUpModal(false)}
+        onSkip={() => {
+          setShowTopUpModal(false);
+          navigate(-1);
+        }}
+      />
     </div>
   );
 }

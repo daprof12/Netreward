@@ -1,13 +1,15 @@
+import { useSecurityStore } from '@/stores/useSecurityStore';
 import { create } from 'zustand';
 import type { User, Session } from '@supabase/supabase-js';
-import { supabase } from '@/lib/supabase';
+import { endSession, supabase } from '@/lib/supabase';
 import { useWalletStore } from './useWalletStore';
 import { useP2PStore } from './useP2PStore';
 import { useNotificationStore } from './useNotificationStore';
 import { useSpStore } from './useSpStore';
 import { useIspStore } from './useIspStore';
+import { useStoreStore } from './useStoreStore';
 
-export type UserRole = 'user' | 'sp' | 'isp' | 'admin';
+export type UserRole = 'user' | 'sp' | 'isp' | 'store' | 'influencer' | 'admin';
 
 interface UserProfile {
   id: string;
@@ -16,11 +18,13 @@ interface UserProfile {
   active_role: UserRole;
   display_name: string | null;
   avatar_url: string | null;
+  phone?: string | null;
   kyc_verified: boolean;
   kyc_status: 'none' | 'pending' | 'verified' | 'rejected';
   kyc_user_status: 'none' | 'pending' | 'verified' | 'rejected';
   kyc_sp_status:   'none' | 'pending' | 'verified' | 'rejected';
   kyc_isp_status:  'none' | 'pending' | 'verified' | 'rejected';
+  kyc_store_status: 'none' | 'pending' | 'verified' | 'rejected';
   country: string | null;
 }
 
@@ -52,7 +56,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   setUser: (user, role) => set((state) => ({ 
     user, 
     role: role || (user?.user_metadata?.role as UserRole) || 'user',
-    active_role: (user?.user_metadata?.active_role as UserRole) || role || (user?.user_metadata?.role as UserRole) || 'user'
+    active_role: role || (user?.user_metadata?.active_role as UserRole) || (user?.user_metadata?.role as UserRole) || 'user'
   })),
   setSession: (session) => set({ session }),
   setHasOnboarded: (status) => {
@@ -61,14 +65,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
   setLoading: (status) => set({ isLoading: status }),
   initialize: () => {
-    let walletCleanup: (() => void) | null = null;
-
     const fetchProfile = async (session: Session | null) => {
-      if (walletCleanup) {
-        walletCleanup();
-        walletCleanup = null;
-      }
-
       if (!session?.user) {
         set({ session: null, user: null, profile: null, role: 'user', active_role: 'user', isLoading: false });
         return;
@@ -77,9 +74,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const { profile, role: currentRole, active_role: currentActiveRole } = get();
       
       // If we already have a profile in state, preserve the current role to prevent UI flashing
-      // Otherwise, try to get it from JWT metadata, fallback to 'user'
-      const role = profile ? currentRole : ((session.user.user_metadata?.role as UserRole) || 'user');
-      const active_role = profile ? currentActiveRole : ((session.user.user_metadata?.active_role as UserRole) || role);
+      // Or if a role was explicitly set (e.g. by AdminLogin before DB fetch), preserve it.
+      const role = (profile || currentRole !== 'user') ? currentRole : ((session.user.user_metadata?.role as UserRole) || 'user');
+      const active_role = (profile || currentActiveRole !== 'user') ? currentActiveRole : ((session.user.user_metadata?.active_role as UserRole) || role);
       
       // ONLY set isLoading to true if we don't have a profile yet.
       // This prevents the global "spinner" from clearing the UI during navigations.
@@ -97,29 +94,21 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           .maybeSingle();
           
         if (!error && data) {
-          set({ profile: data, role: data.role as UserRole, active_role: (data.active_role || data.role) as UserRole });
+          // Admin users always enter admin mode — active_role switching is only for non-admin multi-role users
+          const resolvedActiveRole = data.role === 'admin' ? 'admin' : ((data.active_role || data.role) as UserRole);
+          set({ profile: data, role: data.role as UserRole, active_role: resolvedActiveRole });
           
           // Fetch and subscribe to wallet
           await useWalletStore.getState().fetchBalance(session.user.id);
-          walletCleanup = useWalletStore.getState().subscribeToWallet(session.user.id);
 
           // Fetch and subscribe to P2P
           await useP2PStore.getState().fetchOffers();
           await useP2PStore.getState().fetchOrders(session.user.id);
           await useP2PStore.getState().fetchPaymentAccounts(session.user.id);
-          const p2pCleanup = useP2PStore.getState().subscribeToOrders(session.user.id);
           await useNotificationStore.getState().fetchNotifications(session.user.id);
-          const notifCleanup = useNotificationStore.getState().subscribeToNotifications(session.user.id);
           
-          const originalCleanup = walletCleanup;
-          walletCleanup = () => {
-            originalCleanup?.();
-            p2pCleanup();
-            notifCleanup();
-          };
-
           // Initialize Role-specific stores
-          if (role === 'sp') {
+          if (role === 'sp' || role === 'store') {
             await useSpStore.getState().initialize(session.user.id);
           } else if (role === 'isp') {
             await useIspStore.getState().initialize(session.user.id);
@@ -138,7 +127,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     });
 
     // Listen for auth changes
-    supabase.auth.onAuthStateChange((_event, session) => {
+    supabase.auth.onAuthStateChange((event, session) => {
+      // Also when another tab signed out or the server ended the session.
+      if (event === 'SIGNED_OUT') useSecurityStore.getState().clear();
       fetchProfile(session);
     });
   },
@@ -154,7 +145,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         .single();
         
       if (!error && data) {
-        set({ profile: data, role: data.role as UserRole, active_role: (data.active_role || data.role) as UserRole });
+        set({ profile: data, role: data.role as UserRole, active_role: data.role === 'admin' ? 'admin' : (data.active_role || data.role) as UserRole });
       }
     } catch (e) {
       console.error('Error refreshing profile', e);
@@ -162,7 +153,15 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
   signOut: async () => {
     set({ isLoading: true });
-    await supabase.auth.signOut();
+    try {
+      await endSession();
+    } catch (err) {
+      console.warn("Server sign-out failed, clearing local state:", err);
+    }
+    useSecurityStore.getState().clear(); // the next person on this device sets their own PIN
+    useSpStore.getState().clear?.();
+    useIspStore.getState().clear?.();
+    useStoreStore.getState().clear();
     set({ user: null, profile: null, session: null, role: 'user', active_role: 'user', isLoading: false });
   }
 }));

@@ -119,7 +119,7 @@ The current `supabase.ts` uses browser-specific `localStorage`. Make it platform
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
 const SUPABASE_URL = 'https://pmpeyfkbqipfnhokfksl.supabase.co';
-const SUPABASE_ANON_KEY = '...'; // From env or config
+const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_...'; // From env or config
 
 // Storage adapter interface — each platform provides its own
 export interface StorageAdapter {
@@ -141,7 +141,7 @@ export function setStorageAdapter(adapter: StorageAdapter) {
   storageAdapter = adapter;
 }
 
-export const supabase: SupabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+export const supabase: SupabaseClient = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: {
     storage: storageAdapter,
     autoRefreshToken: true,

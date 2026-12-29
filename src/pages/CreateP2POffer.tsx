@@ -150,7 +150,7 @@ export default function CreateP2POffer() {
     >
       {/* Header */}
       <div className="flex items-center gap-3 mb-8">
-        <button onClick={() => { clearDraft(); navigate(-1); }} className="p-2 bg-bg-secondary rounded-full">
+        <button aria-label="Back" onClick={() => { clearDraft(); navigate(-1); }} className="p-2 bg-bg-secondary rounded-full">
           <ChevronLeft size={20} />
         </button>
         <div>
@@ -222,7 +222,7 @@ export default function CreateP2POffer() {
                     {parseFloat(offset) >= 0 ? '+' : ''}{offset || '0'}%
                   </span>
                 </div>
-                <input
+                <input aria-label="Difference from the market price, in percent"
                   type="range" min="-20" max="20" step="0.5"
                   value={offset}
                   onChange={(e) => setOffset(e.target.value)}
@@ -248,7 +248,7 @@ export default function CreateP2POffer() {
               </div>
               <div className="relative">
                 <span className="absolute left-4 top-1/2 -translate-y-1/2 text-text-secondary font-bold">$</span>
-                <input
+                <input aria-label="Price in US dollars"
                   type="number"
                   value={fixedPrice}
                   onChange={(e) => setFixedPrice(e.target.value)}
@@ -267,7 +267,7 @@ export default function CreateP2POffer() {
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <label className="text-xs text-text-secondary">Min {asset}</label>
-              <input
+              <input aria-label="Min"
                 type="number"
                 step="any"
                 placeholder="100"
@@ -278,7 +278,7 @@ export default function CreateP2POffer() {
             </div>
             <div className="space-y-2">
               <label className="text-xs text-text-secondary">Max {asset}</label>
-              <input
+              <input aria-label="Max"
                 type="number"
                 step="any"
                 placeholder="5000"

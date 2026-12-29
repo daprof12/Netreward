@@ -1,17 +1,20 @@
+import { ModalFrame } from '@/components/ui/Modal';
+import { GAME_IDS, gameIdProblem, gameAccountError, gamePlatforms, isGameCategory } from '@/lib/gameIds';
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { Link, useNavigate, useLocation, useParams } from 'react-router-dom';
 import {
   Search, Filter, Play, CheckCircle2, Loader2, X,
   Tv, Music, Globe, MapPin, TrendingUp, Info,
   ChevronRight, Wifi, ArrowDownToLine, ArrowUpFromLine, Clock,
-  Gamepad2, Link2, ExternalLink, MinusCircle
-} from 'lucide-react';
+  Gamepad2, Link2, ExternalLink, MinusCircle, Star,
+  } from 'lucide-react';
 import { useCampaigns } from '@/hooks/useCampaigns';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToastStore } from '@/stores/useToastStore';
 import { useAuthStore } from '@/stores/useAuthStore';
 import SpCampaignsView from './SpCampaignsView';
+import StoreCampaignsView from './StoreCampaignsView';
 import IspCampaignsView from './IspCampaignsView';
 import { useClaimRewards } from '@/hooks/useRewardEngine';
 import { usePageTitle } from '@/hooks/usePageTitle';
@@ -19,12 +22,15 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import NrtAmount from '@/components/ui/NrtAmount';
 import MarqueeText from '@/components/ui/MarqueeText';
-import { useGamingAccounts, GAMING_PLATFORMS, type GamingPlatform } from '@/hooks/useGamingAccounts';
+import { useLinkedAccounts, LEGACY_PLATFORMS, type LegacyPlatformKey, type LinkedAccount } from '@/hooks/useLinkedAccounts';
+import { useOnboardedPlatforms, type OnboardedPlatform } from '@/hooks/useOnboardedPlatforms';
+import { Building2 } from 'lucide-react';
+import ConnectPartner from '@/components/ConnectPartner';
 import { PlatformLogo, PlatformLogoCircle } from '@/components/ui/PlatformLogos';
 
 // No static mock data needed here anymore
 
-const SERVICE_CATEGORIES = ['All', 'Streaming', 'AI Service', 'Gaming', 'Social', 'Browsing', 'Cloud', 'Broadband', 'Telecommunication', 'Satellite', 'Fiber', 'Mobile Network', 'Other'];
+import { SERVICE_CATEGORIES } from '@/lib/platformConstants';
 const STATUSES = ['All', 'active', 'paused', 'completed'];
 const LOCATIONS = ['All', 'Global', 'North America', 'Europe', 'Africa', 'Asia'];
 
@@ -44,11 +50,12 @@ function SignalBars({ strength }: { strength: number }) {
 
 export default function Campaigns() {
   usePageTitle('Campaigns');
-  const { role } = useAuthStore();
+  const { role, active_role } = useAuthStore();
   const { showToast } = useToastStore();
 
   const navigate = useNavigate();
   const location = useLocation();
+  const { campaignId } = useParams(); // from a notification: show only that campaign
   const queryParams = new URLSearchParams(location.search);
   const initialTab = (queryParams.get('tab') as 'all' | 'joined') || 'all';
 
@@ -82,20 +89,17 @@ export default function Campaigns() {
   const { activeCampaigns, userEnrollments, isLoading, joinCampaign, isJoining, leaveCampaign, isLeaving } = useCampaigns();
   const { claimRewards, isClaiming } = useClaimRewards();
 
-  // Gaming accounts guard
-  const { gamingAccounts, linkedPlatforms, linkAccount, isLinking, isLoading: isLoadingGaming } = useGamingAccounts();
-  const [showGamingPrompt, setShowGamingPrompt] = useState(false);
-  const [pendingGamingCampaignId, setPendingGamingCampaignId] = useState<string | null>(null);
-  const [gamingPlatformSelect, setGamingPlatformSelect] = useState<GamingPlatform>('playstation');
-  const [gamingUsernameInput, setGamingUsernameInput] = useState('');
-  const availableGamingPlatforms = (Object.keys(GAMING_PLATFORMS) as GamingPlatform[]).filter(p => !linkedPlatforms.has(p));
-
-  // Robust category matcher — handles 'Gaming', 'Game', 'Games' etc.
-  const isGamingCategory = (cat?: string) => {
-    if (!cat) return false;
-    const n = cat.toLowerCase().trim();
-    return n === 'gaming' || n === 'game' || n === 'games';
-  };
+  // Dynamic Platform Connect logic
+  const { linkedAccounts, linkedPlatforms, linkAccount, isLinking, isLoading: isLoadingLinked } = useLinkedAccounts();
+  const { platforms: onboardedPlatforms, isLoading: isLoadingPlatforms } = useOnboardedPlatforms();
+  
+  const [showConnectPrompt, setShowConnectPrompt] = useState(false);
+  const [pendingConnectCampaignId, setPendingConnectCampaignId] = useState<string | null>(null);
+  
+  const [connectStep, setConnectStep] = useState<'platform' | 'username'>('platform');
+  const [supportedPlatforms, setSupportedPlatforms] = useState<{ id: LegacyPlatformKey; name: string }[]>([]);
+  const [selectedPlatform, setSelectedPlatform] = useState<{ id: LegacyPlatformKey; name: string } | null>(null);
+  const [connectUsernameInput, setConnectUsernameInput] = useState('');
 
   const { data: recentActivity } = useQuery({
     queryKey: ['recent_activity_campaigns', useAuthStore.getState().user?.id],
@@ -109,7 +113,7 @@ export default function Campaigns() {
         .limit(20);
       return data || [];
     },
-    refetchInterval: 10000,
+    refetchInterval: 5 * 60_000, // changes arrive live
   });
 
   // Aggregated duration per campaign for the user's devices
@@ -140,7 +144,11 @@ export default function Campaigns() {
   });
 
   // 2. CONDITIONAL RENDERING AFTER HOOKS
-  if (role === 'sp') {
+  if (active_role === 'store') {
+    return <StoreCampaignsView />;
+  }
+  
+  if (active_role === 'sp' || role === 'sp') {
     return <SpCampaignsView />;
   }
 
@@ -166,7 +174,7 @@ export default function Campaigns() {
     filterCategory !== 'All' || filterStatus !== 'All' || filterLocation !== 'All' ||
     filterRewardMin !== null || filterRewardMax !== null;
 
-  const filtered = campaignsList
+  const filtered = campaignId ? campaignsList.filter(c => c.id === campaignId) : campaignsList
     .filter(c => activeTab === 'joined' ? c.joined : !c.joined)
     .filter(c => {
       const q = (filterSearch || searchQuery).toLowerCase();
@@ -187,25 +195,34 @@ export default function Campaigns() {
         const dateB = enB?.created_at || b.created_at || 0;
         return new Date(dateB).getTime() - new Date(dateA).getTime();
       }
+      
+      // Sort featured campaigns first
+      if (a.is_featured !== b.is_featured) {
+        return a.is_featured ? -1 : 1;
+      }
+      
       return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
     });
 
-  const handleJoin = async (id: string, category?: string) => {
-    // Gaming campaign guard: check if user has linked gaming accounts
-    if (isGamingCategory(category) && !isLoadingGaming && gamingAccounts.length === 0) {
-      setPendingGamingCampaignId(id);
-      setGamingPlatformSelect(availableGamingPlatforms[0] || 'playstation');
-      setGamingUsernameInput('');
-      setShowGamingPrompt(true);
+  const handleJoin = async (camp: any) => {
+    // Only a game needs an ID, so its maker can tell who played. Everything else is measured while people use it as usual.
+    if (isGameCategory(camp.category) && !isLoadingLinked) {
+      const platforms = gamePlatforms(camp).map(id => ({ id: id as LegacyPlatformKey, name: LEGACY_PLATFORMS[id].label }));
+
+      setPendingConnectCampaignId(camp.id);
+      setSupportedPlatforms(platforms);
+      setSelectedPlatform(null);
+      setConnectUsernameInput('');
+      setConnectStep('platform');
+      setShowConnectPrompt(true);
       return;
     }
 
-    setJoiningId(id);
+    setJoiningId(camp.id);
     try {
-      await joinCampaign(id);
-      showToast('Joined! Open the app to start earning NRT.', 'success');
+      await joinCampaign(camp.id);
+      showToast('Joined! Use it as you normally do to earn NRT.', 'success');
     } catch (err: any) {
-      // If already joined, just show success
       if (err.message?.includes('unique_violation') || err.code === '23505') {
         showToast('You are already in this campaign!', 'success');
       } else {
@@ -228,25 +245,58 @@ export default function Campaigns() {
     }
   };
 
-  const handleLinkAndJoin = async () => {
-    if (!gamingUsernameInput.trim() || !pendingGamingCampaignId) return;
+  const handleJoinFinal = async (campaignId: string) => {
+    setJoiningId(campaignId);
     try {
-      await linkAccount({ platform: gamingPlatformSelect, username: gamingUsernameInput });
-      setShowGamingPrompt(false);
-      // Now join the campaign
-      setJoiningId(pendingGamingCampaignId);
-      await joinCampaign(pendingGamingCampaignId);
-      showToast('Account linked & campaign joined!', 'success');
+      await joinCampaign(campaignId);
+      showToast('Joined! Use it as you normally do to earn NRT.', 'success');
+      closeConnectPrompt();
     } catch (err: any) {
-      if (err.code === '23505') {
-        showToast('Platform already linked', 'warning');
+      if (err.message?.includes('unique_violation') || err.code === '23505') {
+        showToast('You are already in this campaign!', 'success');
+        closeConnectPrompt();
       } else {
-        showToast(err.message || 'Failed', 'danger');
+        showToast(err.message || 'Failed to join', 'danger');
       }
     } finally {
       setJoiningId(null);
-      setPendingGamingCampaignId(null);
     }
+  };
+
+  const handlePlatformSelect = async (platform: { id: LegacyPlatformKey; name: string }) => {
+    setSelectedPlatform(platform);
+    
+    if (linkedAccounts.some(a => a.platform === platform.id)) return;
+
+    // Not linked at all, prompt for username
+    setConnectStep('username');
+  };
+
+  // The username is what the user tells us. It is not proof that the account is theirs.
+  const handleLinkStep = async () => {
+    if (!connectUsernameInput.trim() || !pendingConnectCampaignId || !selectedPlatform) return;
+    try {
+      await linkAccount({
+        platform: selectedPlatform.id,
+        username: connectUsernameInput,
+        displayName: selectedPlatform.name
+      });
+      showToast(`${selectedPlatform.name} account added.`, 'success');
+      setConnectStep('platform');
+      setSelectedPlatform(null);
+      setConnectUsernameInput('');
+    } catch (err: any) {
+      showToast(gameAccountError(err), 'danger');
+    }
+  };
+
+  const closeConnectPrompt = () => {
+    setShowConnectPrompt(false);
+    setPendingConnectCampaignId(null);
+    setSupportedPlatforms([]);
+    setSelectedPlatform(null);
+    setConnectUsernameInput('');
+    setConnectStep('platform');
   };
 
   const handleClaim = async () => {
@@ -294,6 +344,9 @@ export default function Campaigns() {
         </button>
       </div>
 
+      {campaignId ? (
+        <Link to="/campaigns" className="inline-flex items-center min-h-11 text-sm font-bold text-accent-primary hover:underline">Show all campaigns</Link>
+      ) : <>
       {/* Search bar */}
       <div className="relative glass rounded-xl border border-glass-border flex items-center px-4 py-2.5">
         <Search size={16} className="text-text-secondary mr-2 shrink-0" />
@@ -319,6 +372,8 @@ export default function Campaigns() {
           </button>
         ))}
       </div>
+
+      </>}
 
       {/* Campaign List */}
       <div className="space-y-4">
@@ -370,6 +425,12 @@ export default function Campaigns() {
                         <div className="flex justify-between items-start gap-2">
                           <div className="min-w-0 flex-1">
                             <h3 className="font-bold text-text-primary text-base flex items-center gap-2 min-w-0">
+                              {campaign.is_featured && (
+                                <div className="flex items-center gap-1 bg-amber-400/20 text-amber-500 px-1.5 py-0.5 rounded text-[8px] font-black uppercase tracking-wider shrink-0 border border-amber-400/30">
+                                  <Star size={10} className="fill-amber-500" />
+                                  <span>Featured</span>
+                                </div>
+                              )}
                               <MarqueeText text={campaign.title} className="flex-1" />
                               {campaign.joined && recentActivity?.some((s: any) => s.campaign_id === campaign.id && (new Date().getTime() - new Date(s.session_end).getTime() < 5 * 60 * 1000)) && (
                                 <span className="relative flex h-2 w-2 shrink-0">
@@ -378,11 +439,11 @@ export default function Campaigns() {
                                 </span>
                               )}
                             </h3>
-                            <p className="text-xs text-text-secondary font-medium flex items-center gap-1 min-w-0 mt-0.5">
+                            <div className="text-xs text-text-secondary font-medium flex items-center gap-1 min-w-0 mt-0.5">
                               <MarqueeText text={campaign.creator_name} className="max-w-[120px] inline-block text-text-secondary" />
                               <span className="shrink-0">•</span>
-                              <span className="text-accent-primary/80 shrink-0">{campaign.category || 'General'}</span>
-                            </p>
+                              <span className="text-accent-primary shrink-0">{campaign.category || 'General'}</span>
+                            </div>
                           </div>
                           <div className="flex flex-col items-end shrink-0">
                             <span className="text-sm font-black text-accent-primary leading-none">{campaign.reward_rate_per_gb}</span>
@@ -429,7 +490,7 @@ export default function Campaigns() {
                               <div className="flex items-center gap-1.5 flex-wrap">
                                 {platformButtons.map(p => {
                                   const isWeb = p.platform === 'web';
-                                  const brandColor = isWeb ? 'var(--accent-primary)' : (GAMING_PLATFORMS[p.platform as GamingPlatform]?.color || '#a2aaad');
+                                  const brandColor = isWeb ? 'var(--accent-primary)' : (LEGACY_PLATFORMS[p.platform]?.color || '#a2aaad');
                                   return (
                                     <motion.button
                                       key={p.platform}
@@ -465,6 +526,7 @@ export default function Campaigns() {
                               </div>
                             </div>
                           )}
+                          <ConnectPartner campaignId={campaign.id} />
                           {/* View Earnings + Unjoin row */}
                           <div className="flex items-center gap-2">
                             <motion.button
@@ -494,7 +556,7 @@ export default function Campaigns() {
                       </div>
                     ) : (
                       <button
-                        onClick={() => handleJoin(campaign.id, campaign.category)}
+                        onClick={() => handleJoin(campaign)}
                         disabled={isJoining || isThisJoining}
                         className="flex items-center justify-center gap-2 bg-accent-primary text-primary-foreground py-2.5 rounded-lg text-sm font-semibold shadow-lg shadow-accent-primary/20 active:scale-[0.98] transition-transform disabled:opacity-70"
                       >
@@ -515,7 +577,7 @@ export default function Campaigns() {
 
         {!isLoading && filtered.length === 0 && (
           <div className="text-center text-text-secondary py-10">
-            No campaigns found.
+            {campaignId ? 'This campaign has ended.' : 'No campaigns found.'}
           </div>
         )}
       </div>
@@ -523,25 +585,11 @@ export default function Campaigns() {
       {/* ── Filter Bottom Sheet ──────────────────────────────────────────── */}
       <AnimatePresence>
         {showFilters && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[100] flex items-end justify-center bg-black/50 backdrop-blur-sm"
-            onClick={() => setShowFilters(false)}
-          >
-            <motion.div
-              initial={{ y: '100%' }}
-              animate={{ y: 0 }}
-              exit={{ y: '100%' }}
-              transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-              className="w-full max-w-md glass rounded-t-[24px] p-5 border-t border-glass-border space-y-5 max-h-[85vh] overflow-y-auto"
-              onClick={e => e.stopPropagation()}
-            >
+          <ModalFrame onClose={() => setShowFilters(false)} position="bottom" className="w-full max-w-md glass rounded-t-[24px] p-5 border-t border-glass-border space-y-5 max-h-[85vh] overflow-y-auto">
               {/* Sheet header */}
               <div className="flex justify-between items-center">
                 <h3 className="font-bold text-lg">Filters</h3>
-                <button onClick={() => setShowFilters(false)} className="p-1.5 bg-bg-secondary rounded-full">
+                <button aria-label="Close" onClick={() => setShowFilters(false)} className="p-1.5 bg-bg-secondary rounded-full">
                   <X size={16} />
                 </button>
               </div>
@@ -683,8 +731,7 @@ export default function Campaigns() {
                   Apply
                 </button>
               </div>
-            </motion.div>
-          </motion.div>
+            </ModalFrame>
         )}
       </AnimatePresence>
 
@@ -693,7 +740,7 @@ export default function Campaigns() {
         {earningCampaign && (() => {
           const enrollment = userEnrollments?.find((e: any) => e.campaign_id === earningCampaign.id);
           const totalData = enrollment?.data_consumed_gb || 0;
-          const nrtEarned = (enrollment?.nrt_earned || 0) + (enrollment?.unclaimed_nrt || 0);
+          const nrtEarned = enrollment?.nrt_earned || 0;
 
           const durationSecs = campaignDurations?.[earningCampaign.id] || 0;
           const durationFormatted = durationSecs >= 3600
@@ -702,32 +749,15 @@ export default function Campaigns() {
               ? `${Math.floor(durationSecs / 60)} min ${durationSecs % 60}s`
               : `${durationSecs}s`;
 
-          const foregroundData = totalData * 0.8; // Approximate for UI
-          const backgroundData = totalData * 0.2; // Approximate for UI
-
           return (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 backdrop-blur-sm"
-              onClick={() => setEarningCampaign(null)}
-            >
-              <motion.div
-                initial={{ y: '100%' }}
-                animate={{ y: 0 }}
-                exit={{ y: '100%' }}
-                transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-                className="w-full max-w-md glass rounded-t-[24px] border-t border-glass-border overflow-y-auto max-h-[90vh] flex flex-col"
-                onClick={e => e.stopPropagation()}
-              >
+            <ModalFrame onClose={() => setEarningCampaign(null)} position="bottom" className="w-full max-w-md glass rounded-t-[24px] border-t border-glass-border overflow-y-auto max-h-[90vh] flex flex-col">
                 {/* Scrollable body */}
                 <div className="p-5 space-y-5 flex-1 overflow-y-auto">
 
                   {/* Header */}
                   <div className="flex justify-between items-center">
                     <h3 className="font-bold text-lg">Earnings Detail</h3>
-                    <button onClick={() => setEarningCampaign(null)} className="p-1.5 bg-bg-secondary rounded-full">
+                    <button aria-label="Close" onClick={() => setEarningCampaign(null)} className="p-1.5 bg-bg-secondary rounded-full">
                       <X size={16} />
                     </button>
                   </div>
@@ -762,7 +792,7 @@ export default function Campaigns() {
                     </div>
 
                     <p className="text-xs text-text-secondary leading-relaxed">
-                      You are earning rewards by using {earningCampaign.target_app}. Keep the app open to maximize your earnings.
+                      You are earning rewards by using {earningCampaign.target_app}. Just use it as you normally do: downloads, updates and backups don't count.
                     </p>
 
                     {/* ISP + Signal */}
@@ -845,125 +875,139 @@ export default function Campaigns() {
                     Claim Rewards
                   </button>
                 </div>
-              </motion.div>
-            </motion.div>
+              </ModalFrame>
           );
         })()}
       </AnimatePresence>
 
-      {/* ── Gaming Account Link Prompt ───────────────────────────────────── */}
+      {/* ── Connect Account Prompt ───────────────────────── */}
       <AnimatePresence>
-        {showGamingPrompt && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[100] flex items-end justify-center bg-black/50 backdrop-blur-sm"
-            onClick={() => { setShowGamingPrompt(false); setPendingGamingCampaignId(null); }}
-          >
-            <motion.div
-              initial={{ y: '100%' }}
-              animate={{ y: 0 }}
-              exit={{ y: '100%' }}
-              transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-              className="w-full max-w-md glass rounded-t-[24px] border-t border-glass-border flex flex-col max-h-[85vh]"
-              onClick={e => e.stopPropagation()}
-            >
-              <div className="p-5 space-y-5 overflow-y-auto flex-1">
-                <div className="flex justify-between items-center">
-                  <h3 className="font-bold text-lg">Link Gaming Account</h3>
-                  <button onClick={() => { setShowGamingPrompt(false); setPendingGamingCampaignId(null); }} className="p-1.5 bg-bg-secondary rounded-full">
-                    <X size={16} />
-                  </button>
-                </div>
-
-                {/* Info */}
-                <div className="flex items-start gap-3 bg-accent-primary/5 border border-accent-primary/20 rounded-xl px-4 py-3">
-                  <Gamepad2 size={20} className="text-accent-primary mt-0.5 shrink-0" />
-                  <div>
-                    <p className="text-sm font-semibold text-text-primary">This is a Gaming campaign</p>
-                    <p className="text-xs text-text-secondary mt-0.5 leading-relaxed">
-                      Link at least one gaming platform so the publisher can match your gameplay data and reward you with NRT.
-                    </p>
-                  </div>
-                </div>
-
-                {/* Platform Selector */}
-                <div>
-                  <p className="text-[10px] font-black text-text-secondary uppercase tracking-wider mb-3">Select Platform</p>
-                  <div className="grid grid-cols-2 gap-2">
-                    {availableGamingPlatforms.map(platform => {
-                      const meta = GAMING_PLATFORMS[platform];
-                      const isSelected = gamingPlatformSelect === platform;
-                      return (
-                        <button
-                          key={platform}
-                          onClick={() => { setGamingPlatformSelect(platform); setGamingUsernameInput(''); }}
-                          className={`flex items-center gap-2.5 p-3 rounded-xl border transition-all text-left ${isSelected
-                            ? 'bg-accent-primary/10 border-accent-primary ring-1 ring-accent-primary'
-                            : 'glass border-glass-border hover:bg-glass-bg'
-                            }`}
-                        >
-                          <PlatformLogoCircle platform={platform} size={28} iconSize={12} />
-                          <span className="font-semibold text-xs text-text-primary truncate">{meta.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Username Input */}
-                <div className="space-y-2">
-                  <label className="text-[10px] font-black text-text-secondary uppercase tracking-wider">
-                    {GAMING_PLATFORMS[gamingPlatformSelect]?.usernameLabel || 'Username'}
-                  </label>
-                  <input
-                    type="text"
-                    value={gamingUsernameInput}
-                    onChange={e => setGamingUsernameInput(e.target.value)}
-                    placeholder={GAMING_PLATFORMS[gamingPlatformSelect]?.usernamePlaceholder || 'Enter username'}
-                    className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-accent-primary transition-colors"
-                    autoFocus
-                  />
-                </div>
+        {showConnectPrompt && (
+          <ModalFrame onClose={() => connectStep === 'platform' && closeConnectPrompt()} position="center" className="w-full max-w-sm bg-bg-primary rounded-[24px] overflow-x-hidden overflow-y-auto shadow-2xl border border-glass-border max-h-[92dvh]">
+              {/* Header */}
+              <div className="px-4 py-4 flex items-center justify-between">
+                <h3 className="font-bold text-lg">Connect Account</h3>
+                <button aria-label="Close" onClick={closeConnectPrompt} className="p-1.5 bg-bg-secondary rounded-full"><X size={16} /></button>
               </div>
 
-              {/* CTA */}
-              <div className="px-5 pt-4 pb-10 border-t border-glass-border/50">
-                <button
-                  onClick={handleLinkAndJoin}
-                  disabled={isLinking || isJoining || !gamingUsernameInput.trim()}
-                  className="w-full py-3.5 bg-accent-primary text-primary-foreground font-bold rounded-xl shadow-lg shadow-accent-primary/20 flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] transition-transform"
-                >
-                  {isLinking || isJoining ? (
-                    <><Loader2 size={16} className="animate-spin" /> Linking & Joining...</>
-                  ) : (
-                    <><Link2 size={16} /> Link & Join Campaign</>
+              <div className="p-6">
+                <AnimatePresence mode="wait">
+                  {/* ── Step 0: Platform Selection ── */}
+                  {connectStep === 'platform' && (
+                    <motion.div key="platform" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }} className="space-y-5">
+                      <div className="flex items-start gap-3 bg-accent-primary/5 border border-accent-primary/20 rounded-xl px-4 py-3">
+                        <Gamepad2 size={20} className="text-accent-primary mt-0.5 shrink-0" />
+                        <div>
+                          <p className="text-sm font-semibold text-text-primary">Where do you play?</p>
+                          <p className="text-xs text-text-secondary mt-0.5 leading-relaxed">
+                            Add your username on at least one platform. You can add more than one.
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="space-y-3 mt-4 max-h-[300px] overflow-y-auto pr-2 pb-2">
+                        {supportedPlatforms.map((plat) => {
+                          const isLinked = linkedAccounts.some(a => a.platform === plat.id);
+                          return (
+                            <button
+                              key={plat.id}
+                              onClick={() => !isLinked && handlePlatformSelect(plat)}
+                              className={`w-full flex items-center gap-4 p-4 rounded-xl border transition-all text-left group ${
+                                isLinked 
+                                  ? 'bg-green-500/5 border-green-500/30 opacity-90 cursor-default' 
+                                  : 'border-glass-border glass hover:bg-glass-bg'
+                              }`}
+                            >
+                              <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 border border-glass-border/50 shadow-sm ${!isLinked && 'group-hover:scale-105 transition-transform bg-bg-primary'}`}>
+                                <PlatformLogoCircle platform={plat.id} size={24} iconSize={12} />
+                              </div>
+                              <div className="flex-1">
+                                <p className="font-bold text-base text-text-primary">{plat.name}</p>
+                                {isLinked && <p className="text-[10px] text-green-500 font-bold uppercase">Connected</p>}
+                              </div>
+                              {isLinked ? (
+                                <CheckCircle2 size={18} className="text-green-500" />
+                              ) : (
+                                <ChevronRight size={18} className="text-text-secondary group-hover:text-accent-primary transition-colors" />
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div className="pt-2 border-t border-glass-border/50">
+                        {(() => {
+                          const hasLinkedPlatform = supportedPlatforms.some(p => linkedAccounts.some(a => a.platform === p.id));
+                          return (
+                            <button
+                              onClick={() => handleJoinFinal(pendingConnectCampaignId!)}
+                              disabled={!hasLinkedPlatform}
+                              className="w-full py-3.5 bg-accent-primary text-primary-foreground font-bold rounded-xl shadow-lg shadow-accent-primary/20 flex items-center justify-center gap-2 disabled:opacity-50 disabled:grayscale transition-all"
+                            >
+                              Proceed to Join Campaign
+                            </button>
+                          );
+                        })()}
+                      </div>
+                    </motion.div>
                   )}
-                </button>
+
+                  {/* ── Step 1: Username ── */}
+                  {connectStep === 'username' && selectedPlatform && (
+                    <motion.div key="username" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }} className="space-y-5">
+                      <div className="flex items-start gap-3 bg-accent-primary/5 border border-accent-primary/20 rounded-xl px-4 py-3">
+                        <Link2 size={20} className="text-accent-primary mt-0.5 shrink-0" />
+                        <div>
+                          <p className="text-sm font-semibold text-text-primary">Action Required</p>
+                          <p className="text-xs text-text-secondary mt-0.5 leading-relaxed">
+                            The game reports play under this ID, so it must be yours. We will never ask for your password.
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-4 p-4 bg-bg-secondary border border-glass-border rounded-xl">
+                        <div className="w-12 h-12 rounded-full border border-glass-border shrink-0 flex items-center justify-center bg-bg-primary">
+                          <PlatformLogoCircle platform={selectedPlatform.id} size={28} iconSize={14} />
+                        </div>
+                        <div>
+                          <p className="font-bold text-base">{selectedPlatform.name}</p>
+                          <p className="text-xs text-text-secondary">Gaming Platform</p>
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <label className="text-[10px] font-black text-text-secondary uppercase tracking-wider">{GAME_IDS[selectedPlatform.id]?.label}</label>
+                        <input
+                          type="text"
+                          value={connectUsernameInput}
+                          onChange={e => setConnectUsernameInput(e.target.value)}
+                          placeholder={GAME_IDS[selectedPlatform.id]?.example}
+                          className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-accent-primary transition-colors"
+                          autoFocus
+                        />
+                        <p className={`text-xs ${gameIdProblem(selectedPlatform.id, connectUsernameInput) ? 'text-red-500' : 'text-text-secondary'}`}>{GAME_IDS[selectedPlatform.id]?.help}</p>
+                      </div>
+
+                      <button
+                        onClick={handleLinkStep}
+                        disabled={isLinking || !connectUsernameInput.trim() || !!gameIdProblem(selectedPlatform.id, connectUsernameInput)}
+                        className="w-full py-3.5 bg-accent-primary text-primary-foreground font-bold rounded-xl shadow-lg shadow-accent-primary/20 flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] transition-transform"
+                      >
+                        {isLinking ? <><Loader2 size={16} className="animate-spin" /> Linking...</> : <><Link2 size={16} /> Add Account</>}
+                      </button>
+                    </motion.div>
+                  )}
+
+                </AnimatePresence>
               </div>
-            </motion.div>
-          </motion.div>
+            </ModalFrame>
         )}
       </AnimatePresence>
 
       {/* ── Console Play Assurance Modal ───────────────────────────────────── */}
       <AnimatePresence>
         {consoleModal?.show && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
-            onClick={() => setConsoleModal(null)}
-          >
-            <motion.div
-              initial={{ scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
-              className="w-full max-w-sm glass rounded-2xl border border-glass-border p-6 flex flex-col items-center text-center shadow-2xl"
-              onClick={e => e.stopPropagation()}
-            >
+          <ModalFrame onClose={() => setConsoleModal(null)} position="center" className="w-full max-w-sm glass rounded-2xl border border-glass-border p-6 flex flex-col items-center text-center shadow-2xl overflow-y-auto max-h-[92dvh]">
               <div className="w-16 h-16 rounded-full bg-accent-primary/10 flex items-center justify-center mb-4">
                 <Gamepad2 size={32} className="text-accent-primary" />
               </div>
@@ -978,8 +1022,7 @@ export default function Campaigns() {
               >
                 Got it
               </button>
-            </motion.div>
-          </motion.div>
+            </ModalFrame>
         )}
       </AnimatePresence>
     </motion.div>

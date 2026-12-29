@@ -22,6 +22,8 @@ export interface P2POffer {
   reviewCount?: number;
   completionRate?: number;
   maxAmount?: number;
+  /** NRT left after open and finished trades */
+  available?: number;
   paymentMethods?: string[];
 }
 
@@ -38,6 +40,8 @@ export interface P2POrder {
   escrow_locked: boolean;
   has_dispute: boolean;
   created_at: string;
+  /** The other person in the trade */
+  partnerName?: string;
 }
 
 export interface PaymentAccount {
@@ -82,7 +86,6 @@ interface P2PState {
   fetchOffers: (filters?: any) => Promise<void>;
   fetchOrders: (userId: string) => Promise<void>;
   fetchPaymentAccounts: (userId: string) => Promise<void>;
-  subscribeToOrders: (userId: string) => () => void;
   createOrder: (order: Omit<P2POrder, 'id' | 'created_at' | 'status' | 'escrow_locked' | 'has_dispute' | 'proof_url'>) => Promise<P2POrder | null>;
   acceptOrder: (orderId: string) => Promise<void>;
   declineOrder: (orderId: string) => Promise<void>;
@@ -111,7 +114,15 @@ export const useP2PStore = create<P2PState>((set, get) => ({
 
     const { data, error } = await query;
     if (!error && data) {
-      set({ offers: data.map(normalizeOffer) });
+      const { data: info } = await supabase.rpc('get_p2p_offer_info');
+      const byId = new Map<string, any>((info || []).map((i: any) => [i.offer_id, i]));
+      const { data: { session } } = await supabase.auth.getSession();
+      set({
+        offers: data.map((o: any) => {
+          const extra = byId.get(o.id);
+          return { ...normalizeOffer({ ...o, display_name: extra?.trader_name }), available: Number(extra?.available ?? o.nrt_amount) };
+        }).filter(o => o.available > 0 || o.user_id === session?.user.id),
+      });
     }
     set({ isLoading: false });
   },
@@ -124,7 +135,9 @@ export const useP2PStore = create<P2PState>((set, get) => ({
       .order('created_at', { ascending: false });
 
     if (!error && data) {
-      set({ orders: data });
+      const { data: partners } = await supabase.rpc('get_p2p_partner_names');
+      const names = new Map<string, string>((partners || []).map((p: any) => [p.order_id, p.partner_name]));
+      set({ orders: data.map((o: any) => ({ ...o, partnerName: names.get(o.id) })) });
     }
     set({ isLoading: false });
   },
@@ -142,36 +155,6 @@ export const useP2PStore = create<P2PState>((set, get) => ({
         isVerified: a.is_verified,
       })) });
     }
-  },
-  subscribeToOrders: (userId: string) => {
-    const channelId = `p2p_orders:${userId}:${Math.random().toString(36).slice(2, 9)}`;
-    const channel = supabase
-      .channel(channelId)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'p2p_orders',
-          filter: `seller_id=eq.${userId}`,
-        },
-        () => get().fetchOrders(userId)
-      )
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'p2p_orders',
-          filter: `buyer_id=eq.${userId}`,
-        },
-        () => get().fetchOrders(userId)
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
   },
   createOrder: async (order) => {
     const { data, error } = await supabase

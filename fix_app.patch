@@ -1,0 +1,20 @@
+--- src/App.tsx
++++ src/App.tsx
+@@ -97,7 +97,8 @@
+ import AdminLeaderboard from './pages/admin/AdminLeaderboard';
+ import AdminTracking from './pages/admin/AdminTracking';
+ import AdminRewardSettings from './pages/admin/AdminRewardSettings';
+-import AdminTokenLaunch from './pages/admin/AdminTokenLaunch';
++import AdminTokenConfig from './pages/admin/AdminTokenConfig';
++import AdminTokenLaunch from './pages/admin/AdminTokenLaunch';
+ import AdminApiEndpoints from './pages/admin/AdminApiEndpoints';
+ import AdminP2P from './pages/admin/AdminP2P';
+ import AdminWaitlist from './pages/admin/AdminWaitlist';
+@@ -364,6 +365,7 @@
+               <Route path="wallets" element={<AdminWallets />} />
+               <Route path="withdrawals" element={<AdminWithdrawals />} />
+               <Route path="exchangers" element={<AdminExchangers />} />
++              <Route path="payments" element={<AdminPayments />} />
+               <Route path="campaigns" element={<AdminCampaigns />} />
+               <Route path="blog" element={<AdminBlog />} />
+               <Route path="waitlist" element={<AdminWaitlist />} />

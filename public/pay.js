@@ -1,3 +1,13 @@
+/*
+ * NetReward Pay button.
+ *
+ * Safe way: your server creates the checkout, so the key and the price stay with you.
+ *   <script src="https://netreward.online/pay.js" data-checkout-endpoint="/create-netreward-checkout" data-order-id="1234"></script>
+ * The button sends POST { order_id } to that address. Answer with the JSON you get from checkout-sessions; it holds checkout_url.
+ *
+ * Old way: data-api-key and data-amount in the page. It still works, but anyone can read the key and change the amount.
+ * If you use it, check amount_nrt in the payment.completed message before you deliver.
+ */
 (function() {
   let currentScript = document.currentScript;
   if (!currentScript) {
@@ -11,6 +21,7 @@
   }
   if (!currentScript) return;
 
+  const endpoint = currentScript.getAttribute('data-checkout-endpoint');
   const apiKey = currentScript.getAttribute('data-api-key');
   const amount = currentScript.getAttribute('data-amount');
   const currency = currentScript.getAttribute('data-currency') || 'USD';
@@ -20,10 +31,11 @@
   const attachTo = currentScript.getAttribute('data-attach-to');
   const containerId = currentScript.getAttribute('data-container');
   
-  if (!apiKey || (!amount && amount !== "dynamic")) {
-    console.error('[NetReward Pay] Missing data-api-key or data-amount on script tag.');
+  if (!endpoint && (!apiKey || !amount)) {
+    console.error('[NetReward Pay] Add data-checkout-endpoint to the script tag.');
     return;
   }
+  if (!endpoint) console.warn('[NetReward Pay] Your API key and price are readable in this page. Use data-checkout-endpoint instead.');
 
   let targetBtn;
 
@@ -65,7 +77,7 @@
     
     // For dynamic amounts (e.g. reading from a form)
     let finalAmount = amount;
-    if (amount === "dynamic") {
+    if (!endpoint && amount === "dynamic") {
       const amountInput = document.querySelector('[name="amount"], #amount');
       if (amountInput && amountInput.value) {
         finalAmount = amountInput.value;
@@ -80,13 +92,10 @@
     targetBtn.disabled = true;
 
     try {
-      const res = await fetch('https://pmpeyfkbqipfnhokfksl.supabase.co/functions/v1/checkout-sessions', {
+      const res = await fetch(endpoint || 'https://pmpeyfkbqipfnhokfksl.supabase.co/functions/v1/checkout-sessions', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-sp-api-key': apiKey
-        },
-        body: JSON.stringify({
+        headers: endpoint ? { 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json', 'x-sp-api-key': apiKey },
+        body: JSON.stringify(endpoint ? { order_id: orderId } : {
           amount: parseFloat(finalAmount),
           currency: currency,
           order_id: orderId,
@@ -98,12 +107,19 @@
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to create session');
 
-      if (data.checkout_url) {
-        window.location.href = data.checkout_url;
-      }
+      if (!/^https:\/\//.test(data.checkout_url || '')) throw new Error('No payment address received');
+      window.location.href = data.checkout_url;
     } catch (err) {
       console.error('[NetReward Pay] Error:', err);
-      alert('Payment failed to initialize: ' + err.message);
+      let note = document.getElementById('nrt-pay-error');
+      if (!note) {
+        note = document.createElement('p');
+        note.id = 'nrt-pay-error';
+        note.setAttribute('role', 'alert');
+        note.style.cssText = 'color:#dc2626;font:14px system-ui,sans-serif;margin:8px 0 0';
+        targetBtn.after(note);
+      }
+      note.textContent = 'The payment could not start. Please try again.';
       targetBtn.innerHTML = originalText;
       targetBtn.disabled = false;
     }

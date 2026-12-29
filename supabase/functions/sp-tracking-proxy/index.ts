@@ -1,5 +1,6 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { projectPublicKey } from '../_shared/keys.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -29,7 +30,7 @@ serve(async (req) => {
 
   try {
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
-    const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
+    const supabaseAnonKey = projectPublicKey();
 
     // 1. Authenticate user from JWT
     const authHeader = req.headers.get('Authorization');
@@ -62,7 +63,8 @@ serve(async (req) => {
     }
 
     // 4. Sign the payload using HMAC-SHA256
-    const signature = await hmacSha256(apiSecret, rawBody);
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    const signature = await hmacSha256(apiSecret, `${timestamp}.${rawBody}`);
 
     // 5. Forward to the main tracking Edge Function
     const trackingUrl = `${supabaseUrl}/functions/v1/tracking`;
@@ -73,6 +75,9 @@ serve(async (req) => {
         'Content-Type': 'application/json',
         'x-sp-api-key': apiKey,
         'x-hmac-sig': signature,
+        'x-nrt-timestamp': timestamp,
+        // The proxy signs whatever a browser sends, so the tracking server must also know who sent it.
+        'Authorization': authHeader,
       },
       body: rawBody
     });

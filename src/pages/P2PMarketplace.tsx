@@ -1,3 +1,4 @@
+import { pressOnKey } from '@/lib/pressOnKey';
 import { useState, useMemo, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
@@ -126,7 +127,7 @@ export default function P2PMarketplace() {
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <div className="flex items-center gap-3">
-          <button onClick={() => isMyOffersMode ? navigate('/wallet/deposit/p2p') : navigate('/')} className="p-2 bg-bg-secondary rounded-full">
+          <button aria-label="Back" onClick={() => isMyOffersMode ? navigate('/wallet/deposit/p2p') : navigate('/')} className="p-2 bg-bg-secondary rounded-full">
             <ChevronLeft size={20} />
           </button>
           <div>
@@ -135,14 +136,13 @@ export default function P2PMarketplace() {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <button
+          <button aria-label="Disputes"
             onClick={() => navigate('/wallet/deposit/p2p/disputes')}
             className="p-2 bg-bg-secondary text-amber-500 rounded-full hover:bg-amber-500/10 transition-colors relative"
           >
             <AlertCircle size={20} />
-            <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full border border-bg-primary animate-pulse"></span>
           </button>
-          <button
+          <button aria-label="Add"
             onClick={() => navigate('/wallet/deposit/p2p/create')}
             className="p-2 bg-accent-primary/10 text-accent-primary rounded-full hover:bg-accent-primary/20 transition-colors"
           >
@@ -200,7 +200,7 @@ export default function P2PMarketplace() {
                 className="w-full bg-bg-secondary border border-glass-border rounded-xl pl-9 pr-4 py-2.5 text-sm focus:outline-none focus:border-accent-primary text-text-primary"
               />
             </div>
-            <button 
+            <button aria-label="Filter" 
               onClick={() => setShowFilters(!showFilters)}
               className={`p-2.5 border rounded-xl transition-colors ${showFilters || filterPaymentMethod !== 'all' || filterAmount ? 'bg-accent-primary/10 border-accent-primary/30 text-accent-primary' : 'bg-bg-secondary border-glass-border text-text-secondary'}`}
             >
@@ -217,7 +217,7 @@ export default function P2PMarketplace() {
             >
               <div>
                 <label className="text-xs font-bold text-text-secondary uppercase mb-2 block">Payment Method</label>
-                <select 
+                <select aria-label="Payment Method" 
                   value={filterPaymentMethod}
                   onChange={(e) => setFilterPaymentMethod(e.target.value)}
                   className="w-full bg-bg-card border border-glass-border rounded-xl px-3 py-2 text-sm focus:border-accent-primary outline-none transition-colors"
@@ -231,7 +231,7 @@ export default function P2PMarketplace() {
               
               <div>
                 <label className="text-xs font-bold text-text-secondary uppercase mb-2 block">Trade Amount (NRT)</label>
-                <input 
+                <input aria-label="Trade Amount (NRT)" 
                   type="number"
                   value={filterAmount}
                   onChange={(e) => setFilterAmount(e.target.value)}
@@ -284,9 +284,9 @@ export default function P2PMarketplace() {
           {filteredOrders.length > 0 ? (
             filteredOrders.map((order: any, i: number) => {
               const amISelling = user && order.seller_id === user.id;
-              const counterpartyName = order.p2p_offers?.users?.display_name || (amISelling ? 'Buyer' : 'Seller');
+              const counterpartyName = order.partnerName || (amISelling ? 'Buyer' : 'Seller');
               return (
-                <motion.div
+                <motion.div role="button" tabIndex={0} onKeyDown={pressOnKey}
                   key={order.id}
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
@@ -355,7 +355,7 @@ export default function P2PMarketplace() {
                         {offer.isVerified && <ShieldCheck size={14} className="text-blue-400" />}
                       </div>
                       <p className="text-[10px] text-text-secondary">
-                        <span className="text-accent-primary font-bold">⭐ {offer.rating || 'N/A'}</span> ({offer.reviewCount || 0}) · {offer.completionRate}% completion
+                        <span className="text-accent-primary font-bold">⭐ {offer.rating || 'N/A'}</span> ({offer.reviewCount || 0})
                       </p>
                     </div>
                   </div>
@@ -368,7 +368,7 @@ export default function P2PMarketplace() {
                 <div className="grid grid-cols-2 gap-4 py-2 border-y border-glass-border/50">
                   <div>
                     <p className="text-[10px] text-text-secondary uppercase tracking-wider font-bold mb-1">Available</p>
-                    <p className="text-sm font-bold text-text-primary">{(Number(offer.maxAmount) || 0).toLocaleString()} {offer.asset}</p>
+                    <p className="text-sm font-bold text-text-primary">{(Number(offer.available ?? offer.maxAmount) || 0).toLocaleString()} {offer.asset}</p>
                   </div>
                   <div className="text-right">
                     <p className="text-[10px] text-text-secondary uppercase tracking-wider font-bold mb-1">Limits</p>

@@ -47,3 +47,6 @@ apps/desktop/main/*.map
 apps/desktop/preload/*.js
 apps/desktop/preload/*.map
 apps/landing/
+
+apps/extension-chrome/*.zip
+/upload/

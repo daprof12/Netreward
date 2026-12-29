@@ -1,14 +1,18 @@
 import { create } from 'zustand';
 import * as SecureStore from 'expo-secure-store';
 import type { User, Session } from '@supabase/supabase-js';
-import { supabase } from '@/lib/supabase';
+import { endSession, supabase } from '@/lib/supabase';
 import { useWalletStore } from './useWalletStore';
 import { useP2PStore } from './useP2PStore';
 import { useNotificationStore } from './useNotificationStore';
 import { useSpStore } from './useSpStore';
 import { useIspStore } from './useIspStore';
+import { useStoreStore } from './useStoreStore';
+import { useSecurityStore } from './useSecurityStore';
+import { useMeasureStore } from './useMeasureStore';
+import { forgetPush } from '@/lib/push';
 
-export type UserRole = 'user' | 'sp' | 'isp' | 'admin';
+export type UserRole = 'user' | 'sp' | 'isp' | 'store' | 'influencer' | 'admin';
 
 interface UserProfile {
   id: string;
@@ -64,6 +68,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         useSpStore.getState().initialize(user.id).catch(console.error);
       } else if (targetActiveRole === 'isp') {
         useIspStore.getState().initialize(user.id).catch(console.error);
+      } else if (targetActiveRole === 'store') {
+        useStoreStore.getState().initialize(user.id).catch(console.error);
       }
     }
   },
@@ -77,14 +83,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     SecureStore.getItemAsync('hasOnboarded').then((val) => {
       if (val === 'true') set({ isOnboarded: true });
     });
-    let walletCleanup: (() => void) | null = null;
-
     const fetchProfile = async (session: Session | null) => {
-      if (walletCleanup) {
-        walletCleanup();
-        walletCleanup = null;
-      }
-
       if (!session?.user) {
         set({ session: null, user: null, profile: null, role: 'user', active_role: 'user', isLoading: false });
         return;
@@ -117,29 +116,21 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           
           // Fetch and subscribe to wallet
           await useWalletStore.getState().fetchBalance(session.user.id);
-          walletCleanup = useWalletStore.getState().subscribeToWallet(session.user.id);
 
           // Fetch and subscribe to P2P
           await useP2PStore.getState().fetchOffers();
           await useP2PStore.getState().fetchOrders(session.user.id);
           await useP2PStore.getState().fetchPaymentAccounts(session.user.id);
-          const p2pCleanup = useP2PStore.getState().subscribeToOrders(session.user.id);
           await useNotificationStore.getState().fetchNotifications(session.user.id);
-          const notifCleanup = useNotificationStore.getState().subscribeToNotifications(session.user.id);
           
-          const originalCleanup = walletCleanup;
-          walletCleanup = () => {
-            originalCleanup?.();
-            p2pCleanup();
-            notifCleanup();
-          };
-
           // Initialize Role-specific stores
           const targetActiveRole = (data.active_role || data.role) as UserRole;
           if (targetActiveRole === 'sp') {
             await useSpStore.getState().initialize(session.user.id);
           } else if (targetActiveRole === 'isp') {
             await useIspStore.getState().initialize(session.user.id);
+          } else if (targetActiveRole === 'store') {
+            await useStoreStore.getState().initialize(session.user.id);
           }
         }
       } catch (e) {
@@ -155,8 +146,16 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     });
 
     // Listen for auth changes
-    supabase.auth.onAuthStateChange((_event, session) => {
+    supabase.auth.onAuthStateChange((event, session) => {
       fetchProfile(session);
+      // The PIN belongs to the account that was signed in, not to whoever signs in next.
+      if (event === 'SIGNED_OUT') {
+        useSecurityStore.getState().clear().catch(console.error);
+        // Nor do the seller's services, campaigns and key.
+        useSpStore.setState({ services: [], campaigns: [], checkoutSessions: [], profileId: null, profileLogo: null, error: null });
+        useIspStore.setState({ networks: [], campaigns: [], profileId: null, profileLogo: null, error: null });
+        useStoreStore.getState().clear();
+      }
     });
   },
   refreshProfile: async () => {
@@ -177,6 +176,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           await useSpStore.getState().initialize(session.user.id);
         } else if (targetActiveRole === 'isp') {
           await useIspStore.getState().initialize(session.user.id);
+        } else if (targetActiveRole === 'store') {
+          await useStoreStore.getState().initialize(session.user.id);
         }
       }
     } catch (e) {
@@ -185,7 +186,15 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
   signOut: async () => {
     set({ isLoading: true });
-    await supabase.auth.signOut();
-    set({ user: null, profile: null, session: null, role: 'user', active_role: 'user', isLoading: false });
+    try {
+      await forgetPush();
+      useMeasureStore.getState().leave();
+      await endSession();
+      set({ user: null, profile: null, session: null, role: 'user', active_role: 'user' });
+      // Only once the session is gone, because this also opens the app lock.
+      await useSecurityStore.getState().clear();
+    } finally {
+      set({ isLoading: false });
+    }
   }
 }));

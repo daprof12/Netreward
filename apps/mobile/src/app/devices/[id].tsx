@@ -1,10 +1,11 @@
+import ToastHost from '@/components/ui/ToastHost';
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Modal, Dimensions } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChevronLeft, Wifi, Signal, Filter, X, Tv, Music, Globe, Gamepad2, MessageCircle, Video, ArrowDownToLine, ArrowUpFromLine, Activity } from 'lucide-react-native';
 import WebViewChart from '@/components/WebViewChart';
-import { useThemeColors } from '@/theme';
+import { useThemeColors, shadows } from '@/theme';
 import { useUserDeviceStats, useDeviceAppUsage, useDeviceById, TimeFilter } from '@/hooks/useDeviceAnalytics';
 import NrtAmount from '@/components/ui/NrtAmount';
 
@@ -53,7 +54,7 @@ export default function DeviceDetailScreen() {
   const [filterISP, setFilterISP] = useState<string>('All');
   const [filterStatus, setFilterStatus] = useState<string>('All');
 
-  const { data: stats } = useUserDeviceStats(timeFilter);
+  const { data: stats } = useUserDeviceStats(timeFilter, id);
   const currentData = stats?.chartData || [];
 
   const { data: appUsage = [] } = useDeviceAppUsage(id || '', timeFilter);
@@ -84,12 +85,6 @@ export default function DeviceDetailScreen() {
     return true;
   });
 
-  const [claimedIds, setClaimedIds] = useState<Set<string>>(new Set());
-
-  const handleClaim = (appId: string) => {
-    setClaimedIds(prev => new Set(prev).add(appId));
-  };
-
   const totalNrt = filteredApps.reduce((sum, a) => sum + Number(a.nrt_earned || 0), 0);
   const totalData = filteredApps.reduce((sum, a) => sum + Number(a.total_data_gb || 0), 0);
 
@@ -105,7 +100,7 @@ export default function DeviceDetailScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.header}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} style={styles.backBtn}>
           <ChevronLeft size={20} color={colors.textPrimary} />
         </Pressable>
         <View style={styles.headerTitleContainer}>
@@ -218,7 +213,6 @@ export default function DeviceDetailScreen() {
 
         <View style={styles.appUsageList}>
           {filteredApps.map((app, index) => {
-            const isClaimed = claimedIds.has(app.campaign_id);
             const { icon: AppIcon, color: iconColor } = getAppIcon(app.app_name);
             const appStatus = (dynamicStatus === 'offline') 
               ? 'offline' 
@@ -235,7 +229,7 @@ export default function DeviceDetailScreen() {
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                         <Text style={styles.appName} numberOfLines={1} ellipsizeMode="tail">{app.app_name}</Text>
                         <View style={[styles.categoryBadge, app.service_category === 'Network' ? { backgroundColor: 'rgba(168,85,247,0.1)' } : { backgroundColor: 'rgba(59,130,246,0.1)' }]}>
-                          <Text style={[styles.categoryBadgeText, app.service_category === 'Network' ? { color: '#A855F7' } : { color: '#3B82F6' }]}>{app.service_category}</Text>
+                          <Text style={[styles.categoryBadgeText, app.service_category === 'Network' ? { color: colors.blue } : { color: '#3B82F6' }]}>{app.service_category}</Text>
                         </View>
                       </View>
                       <Text style={styles.appDuration}>{Math.floor(app.duration_seconds / 60)}m</Text>
@@ -244,7 +238,7 @@ export default function DeviceDetailScreen() {
                   <View style={[styles.statusBadge, appStatus === 'active' ? styles.statusBadgeActive : appStatus === 'idle' ? styles.statusBadgeIdle : styles.statusBadgeInactive]}>
                     {appStatus === 'active' && <View style={styles.statusDotActive} />}
                     {appStatus === 'idle' && <View style={styles.statusDotIdle} />}
-                    <Text style={[styles.statusBadgeText, appStatus === 'active' ? { color: '#10B981' } : appStatus === 'idle' ? { color: '#f59e0b' } : { color: colors.textSecondary }]}>
+                    <Text style={[styles.statusBadgeText, appStatus === 'active' ? { color: colors.amber } : appStatus === 'idle' ? { color: '#f59e0b' } : { color: colors.textSecondary }]}>
                       {appStatus.toUpperCase()}
                     </Text>
                   </View>
@@ -258,9 +252,9 @@ export default function DeviceDetailScreen() {
                   </View>
                   <View style={styles.dataBreakdownRow}>
                     <ArrowDownToLine size={10} color="#10B981" />
-                    <Text style={styles.dataBreakdownText}>{app.total_data_gb ? (app.total_data_gb * 0.8).toFixed(6) : '0.00'} GB</Text>
+                    <Text style={styles.dataBreakdownText}>{app.gb_down.toFixed(6)} GB</Text>
                     <ArrowUpFromLine size={10} color="#A78BFA" style={{ marginLeft: 8 }} />
-                    <Text style={styles.dataBreakdownText}>{app.total_data_gb ? (app.total_data_gb * 0.2).toFixed(6) : '0.00'} GB</Text>
+                    <Text style={styles.dataBreakdownText}>{app.gb_up.toFixed(6)} GB</Text>
                   </View>
                 </View>
 
@@ -275,13 +269,6 @@ export default function DeviceDetailScreen() {
                       <NrtAmount value={app.nrt_earned} style={styles.footerEarnedValue} />
                     </View>
                   </View>
-                  <Pressable 
-                    onPress={() => handleClaim(app.campaign_id)}
-                    disabled={isClaimed}
-                    style={[styles.claimBtn, isClaimed && styles.claimBtnClaimed]}
-                  >
-                    <Text style={[styles.claimBtnText, isClaimed && styles.claimBtnTextClaimed]}>{isClaimed ? 'Claimed' : 'Claim'}</Text>
-                  </Pressable>
                 </View>
               </View>
             );
@@ -302,7 +289,7 @@ export default function DeviceDetailScreen() {
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Filters</Text>
-              <Pressable onPress={() => setShowFilters(false)} style={styles.closeBtn}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={() => setShowFilters(false)} style={styles.closeBtn}>
                 <X size={20} color={colors.textPrimary} />
               </Pressable>
             </View>
@@ -361,6 +348,7 @@ export default function DeviceDetailScreen() {
             </ScrollView>
           </View>
         </View>
+        <ToastHost />
       </Modal>
 
     </SafeAreaView>
@@ -369,8 +357,8 @@ export default function DeviceDetailScreen() {
 
 const createStyles = (colors: any) => StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.bgPrimary },
-  container: { flex: 1, paddingHorizontal: 20 },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingTop: 10, paddingBottom: 20 },
+  container: { flex: 1, paddingHorizontal: 16 },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 10, paddingBottom: 20 },
   backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center', marginRight: 16 },
   headerTitleContainer: { flex: 1 },
   headerTitle: { fontSize: 20, fontWeight: 'bold', color: colors.textPrimary },
@@ -378,15 +366,15 @@ const createStyles = (colors: any) => StyleSheet.create({
   headerSubtitleText: { fontSize: 12, color: colors.textSecondary },
 
   summaryRow: { flexDirection: 'row', gap: 12, marginBottom: 20 },
-  summaryCard: { flex: 1, backgroundColor: colors.bgSecondary, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: colors.glassBorder, alignItems: 'center' },
+  summaryCard: { flex: 1, backgroundColor: colors.glass, ...shadows.glass, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: colors.glassBorder, alignItems: 'center' },
   summaryLabel: { fontSize: 12, color: colors.textSecondary, marginBottom: 4 },
   summaryValuePrimary: { fontSize: 16, fontWeight: '900', color: colors.textPrimary },
-  summaryValueAccent: { fontSize: 16, fontWeight: '900', color: colors.accentPrimary },
+  summaryValueAccent: { fontSize: 16, fontWeight: '900', color: colors.accentText },
 
-  chartCard: { backgroundColor: colors.bgSecondary, borderRadius: 20, padding: 20, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 24 },
-  timeFilterContainer: { flexDirection: 'row', backgroundColor: colors.bgPrimary, borderRadius: 8, padding: 4, marginBottom: 16 },
-  timeFilterBtn: { flex: 1, paddingVertical: 6, alignItems: 'center', borderRadius: 6 },
-  timeFilterBtnActive: { backgroundColor: colors.accentPrimary },
+  chartCard: { backgroundColor: colors.glass, ...shadows.glass, borderRadius: 20, padding: 20, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 24 },
+  timeFilterContainer: { flexDirection: 'row', backgroundColor: colors.bgSecondary, borderRadius: 16, padding: 4, marginBottom: 16 },
+  timeFilterBtn: { flex: 1, paddingVertical: 6, alignItems: 'center', borderRadius: 14 },
+  timeFilterBtnActive: { backgroundColor: colors.accentFill },
   timeFilterText: { fontSize: 11, fontWeight: 'bold', color: colors.textSecondary },
   timeFilterTextActive: { color: '#fff' },
   chartWrapper: { height: 160, justifyContent: 'center', alignItems: 'center', overflow: 'hidden' },
@@ -400,24 +388,24 @@ const createStyles = (colors: any) => StyleSheet.create({
 
   appUsageHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
   sectionTitle: { fontSize: 18, fontWeight: 'bold', color: colors.textPrimary },
-  filterBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.bgSecondary, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8, borderWidth: 1, borderColor: colors.glassBorder, gap: 6 },
+  filterBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.glass, ...shadows.glass, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder, gap: 6 },
   filterBtnText: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary },
-  filterActiveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.accentPrimary, position: 'absolute', top: 4, right: 4 },
+  filterActiveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.accentFill, position: 'absolute', top: 4, right: 4 },
 
   appUsageList: { flex: 1 },
-  appCard: { backgroundColor: colors.bgSecondary, borderRadius: 16, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: colors.glassBorder },
+  appCard: { backgroundColor: colors.glass, ...shadows.glass, borderRadius: 16, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: colors.glassBorder },
   appCardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 },
   appCardHeaderLeft: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, marginRight: 8 },
-  appIconWrapper: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  appIconWrapper: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   appName: { fontSize: 15, fontWeight: 'bold', color: colors.textPrimary, flexShrink: 1 },
   categoryBadge: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, borderWidth: 1, borderColor: 'rgba(0,0,0,0.05)' },
   categoryBadgeText: { fontSize: 8, fontWeight: '900', textTransform: 'uppercase' },
   appDuration: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
   
-  statusBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 },
+  statusBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 14 },
   statusBadgeActive: { backgroundColor: 'rgba(16, 185, 129, 0.1)' },
   statusBadgeIdle: { backgroundColor: 'rgba(245, 158, 11, 0.1)' },
-  statusBadgeInactive: { backgroundColor: colors.bgPrimary },
+  statusBadgeInactive: { backgroundColor: colors.bgSecondary },
   statusDotActive: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#10B981' },
   statusDotIdle: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#f59e0b' },
   statusBadgeText: { fontSize: 9, fontWeight: '900', letterSpacing: 0.5 },
@@ -432,11 +420,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   footerTotals: { flexDirection: 'row' },
   footerLabel: { fontSize: 9, fontWeight: '900', color: colors.textSecondary, letterSpacing: 0.5, marginBottom: 4 },
   footerTotalValue: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary },
-  footerEarnedValue: { fontSize: 14, fontWeight: 'bold', color: colors.accentPrimary },
-  claimBtn: { backgroundColor: colors.accentPrimary, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 8 },
-  claimBtnClaimed: { backgroundColor: colors.bgPrimary, borderWidth: 1, borderColor: colors.glassBorder },
-  claimBtnText: { color: '#fff', fontSize: 12, fontWeight: 'bold' },
-  claimBtnTextClaimed: { color: colors.textSecondary },
+  footerEarnedValue: { fontSize: 14, fontWeight: 'bold', color: colors.accentText },
 
   emptyApps: { paddingVertical: 40, alignItems: 'center' },
   emptyAppsText: { fontSize: 14, color: colors.textSecondary },
@@ -449,14 +433,14 @@ const createStyles = (colors: any) => StyleSheet.create({
   
   filterSectionTitle: { fontSize: 13, fontWeight: 'bold', color: colors.textSecondary, marginBottom: 12, marginTop: 4 },
   filterChipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 20 },
-  filterChip: { backgroundColor: colors.bgSecondary, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, borderWidth: 1, borderColor: colors.glassBorder },
+  filterChip: { backgroundColor: colors.bgSecondary, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder },
   filterChipActive: { backgroundColor: 'rgba(16, 185, 129, 0.1)', borderColor: colors.accentPrimary },
   filterChipText: { fontSize: 13, fontWeight: 'bold', color: colors.textSecondary },
-  filterChipTextActive: { color: colors.accentPrimary },
+  filterChipTextActive: { color: colors.accentText },
 
   modalActions: { flexDirection: 'row', gap: 12, marginTop: 12 },
-  clearBtn: { flex: 1, paddingVertical: 14, borderRadius: 12, backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder, alignItems: 'center' },
+  clearBtn: { flex: 1, paddingVertical: 14, borderRadius: 20, backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder, alignItems: 'center' },
   clearBtnText: { fontSize: 15, fontWeight: 'bold', color: colors.textPrimary },
-  applyBtn: { flex: 1, paddingVertical: 14, borderRadius: 12, backgroundColor: colors.accentPrimary, alignItems: 'center' },
+  applyBtn: { flex: 1, paddingVertical: 14, borderRadius: 20, backgroundColor: colors.accentFill, alignItems: 'center' },
   applyBtnText: { fontSize: 15, fontWeight: 'bold', color: '#fff' },
 });

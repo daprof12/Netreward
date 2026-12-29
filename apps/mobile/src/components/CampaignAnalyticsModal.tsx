@@ -1,10 +1,11 @@
+import ToastHost from '@/components/ui/ToastHost';
 import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, Pressable, Modal,
   TextInput, ActivityIndicator, Image,
 } from 'react-native';
 import { X, TrendingUp, Laptop, Smartphone, Search } from 'lucide-react-native';
-import { useThemeColors } from '@/theme';
+import { useThemeColors, shadows } from '@/theme';
 import { useCampaignAnalytics } from '@/hooks/useCampaignAnalytics';
 import { formatNrtText } from '@/lib/formatNrt';
 import NrtAmount from '@/components/ui/NrtAmount';
@@ -45,7 +46,7 @@ export default function CampaignAnalyticsModal({
           <Text style={styles.headerTitle} numberOfLines={1}>
             {campaign.name || campaign.title}
           </Text>
-          <Pressable onPress={onClose} style={styles.closeBtn}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={styles.closeBtn}>
             <X size={22} color={colors.textPrimary} />
           </Pressable>
         </View>
@@ -92,7 +93,7 @@ export default function CampaignAnalyticsModal({
               <Text style={styles.statLabel}>Budget Spent</Text>
               <NrtAmount 
                 value={campaign.spentNrt || campaign.budget_spent || 0} 
-                style={[styles.statValue, { color: colors.accentPrimary }]} 
+                style={[styles.statValue, { color: colors.accentText }]} 
                 hideUnit 
               />
             </View>
@@ -102,7 +103,7 @@ export default function CampaignAnalyticsModal({
           <View style={styles.card}>
             <View style={styles.cardHeaderWithFilter}>
               <View style={styles.cardHeader}>
-                <TrendingUp size={16} color={colors.accentPrimary} />
+                <TrendingUp size={16} color={colors.accentText} />
                 <Text style={styles.cardTitle}>Performance</Text>
               </View>
               
@@ -120,14 +121,14 @@ export default function CampaignAnalyticsModal({
             </View>
             {isLoading ? (
               <View style={styles.chartPlaceholder}>
-                <ActivityIndicator size="large" color={colors.accentPrimary} />
+                <ActivityIndicator size="large" color={colors.accentText} />
               </View>
             ) : hasChart ? (
               <View style={{ marginTop: 8 }}>
                 <NativeAreaChart 
                   data={chartData} 
                   xKey="date" 
-                  series={[{ key: 'nrt', color: colors.accentPrimary, name: 'NRT' }]} 
+                  series={[{ key: 'nrt', color: colors.accentText, name: 'NRT' }]} 
                   height={180} 
                   width={SCREEN_WIDTH - 80}
                 />
@@ -157,7 +158,7 @@ export default function CampaignAnalyticsModal({
 
           {isLoading ? (
             <View style={styles.loadingBox}>
-              <ActivityIndicator size="large" color={colors.accentPrimary} />
+              <ActivityIndicator size="large" color={colors.accentText} />
               <Text style={styles.emptyText}>Loading participants...</Text>
             </View>
           ) : filtered.length === 0 ? (
@@ -169,9 +170,9 @@ export default function CampaignAnalyticsModal({
               <View key={i} style={styles.participantCard}>
                 <View style={styles.participantIconBox}>
                   {u.device_type === 'laptop' || u.device_type === 'desktop' ? (
-                    <Laptop size={20} color={colors.accentPrimary} />
+                    <Laptop size={20} color={colors.accentText} />
                   ) : (
-                    <Smartphone size={20} color={colors.accentPrimary} />
+                    <Smartphone size={20} color={colors.accentText} />
                   )}
                 </View>
                 <View style={{ flex: 1 }}>
@@ -196,6 +197,7 @@ export default function CampaignAnalyticsModal({
           )}
         </ScrollView>
       </View>
+      <ToastHost />
     </Modal>
   );
 }
@@ -205,51 +207,51 @@ const createStyles = (colors: any) =>
     container: { flex: 1, backgroundColor: colors.bgPrimary },
     header: {
       flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-      padding: 20, paddingTop: 16, borderBottomWidth: 1, borderBottomColor: colors.glassBorder,
+      padding: 16, paddingTop: 16, borderBottomWidth: 1, borderBottomColor: colors.glassBorder,
       backgroundColor: colors.bgPrimary,
     },
     headerTitle: { fontSize: 20, fontWeight: 'bold', color: colors.textPrimary, flex: 1, marginRight: 12 },
     closeBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center' },
-    content: { padding: 20, paddingBottom: 60 },
+    content: { padding: 16, paddingBottom: 60 },
 
     identityCard: {
       flexDirection: 'row', alignItems: 'center', gap: 12,
-      backgroundColor: colors.bgSecondary, padding: 16, borderRadius: 16,
+      backgroundColor: colors.glass, ...shadows.glass, padding: 16, borderRadius: 16,
       borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 16,
     },
     campLogoWrapper: {
-      width: 48, height: 48, borderRadius: 12, backgroundColor: colors.bgPrimary,
+      width: 48, height: 48, borderRadius: 20, backgroundColor: colors.bgSecondary,
       alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
       borderWidth: 1, borderColor: colors.glassBorder,
     },
     campLogo: { width: '100%', height: '100%' },
-    campLogoText: { fontSize: 22, fontWeight: 'bold', color: colors.accentPrimary },
+    campLogoText: { fontSize: 22, fontWeight: 'bold', color: colors.accentText },
     campName: { fontSize: 16, fontWeight: 'bold', color: colors.textPrimary },
     campMeta: { fontSize: 11, color: colors.textSecondary, marginTop: 2 },
     liveBadge: {
       flexDirection: 'row', alignItems: 'center', gap: 5,
       backgroundColor: 'rgba(16,185,129,0.1)', paddingHorizontal: 8, paddingVertical: 4,
-      borderRadius: 8, borderWidth: 1, borderColor: 'rgba(16,185,129,0.2)',
+      borderRadius: 16, borderWidth: 1, borderColor: 'rgba(16,185,129,0.2)',
     },
     liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#10b981' },
-    liveBadgeText: { fontSize: 10, fontWeight: '900', color: '#10b981' },
+    liveBadgeText: { fontSize: 10, fontWeight: '900', color: colors.success },
 
     statsRow: { flexDirection: 'row', gap: 8, marginBottom: 16 },
     statBox: {
-      flex: 1, backgroundColor: colors.bgSecondary, borderRadius: 16, padding: 12,
+      flex: 1, backgroundColor: colors.glass, ...shadows.glass, borderRadius: 16, padding: 12,
       alignItems: 'center', borderWidth: 1, borderColor: colors.glassBorder,
     },
     statLabel: { fontSize: 10, color: colors.textSecondary, marginBottom: 4, textAlign: 'center' },
     statValue: { fontSize: 13, fontWeight: 'bold', color: colors.textPrimary, textAlign: 'center' },
 
     card: {
-      backgroundColor: colors.bgSecondary, padding: 16, borderRadius: 16,
+      backgroundColor: colors.glass, ...shadows.glass, padding: 16, borderRadius: 16,
       borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 20,
     },
     cardHeaderWithFilter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
-    timeFilterContainer: { flexDirection: 'row', backgroundColor: colors.bgPrimary, borderRadius: 8, padding: 4 },
-    timeFilterTab: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 },
-    timeFilterTabActive: { backgroundColor: colors.accentPrimary },
+    timeFilterContainer: { flexDirection: 'row', backgroundColor: colors.bgSecondary, borderRadius: 16, padding: 4 },
+    timeFilterTab: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 14 },
+    timeFilterTabActive: { backgroundColor: colors.accentFill },
     timeFilterText: { fontSize: 10, fontWeight: 'bold', color: colors.textSecondary },
     timeFilterTextActive: { color: '#fff' },
     cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
@@ -259,8 +261,8 @@ const createStyles = (colors: any) =>
 
     sectionTitle: { fontSize: 16, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 12 },
     searchBar: {
-      flexDirection: 'row', alignItems: 'center', backgroundColor: colors.bgSecondary,
-      borderRadius: 12, borderWidth: 1, borderColor: colors.glassBorder,
+      flexDirection: 'row', alignItems: 'center', backgroundColor: colors.glass, ...shadows.glass,
+      borderRadius: 20, borderWidth: 1, borderColor: colors.glassBorder,
       paddingHorizontal: 16, paddingVertical: 12, marginBottom: 12,
     },
     searchInput: { flex: 1, color: colors.textPrimary, fontSize: 14 },
@@ -270,7 +272,7 @@ const createStyles = (colors: any) =>
 
     participantCard: {
       flexDirection: 'row', alignItems: 'center', gap: 12,
-      backgroundColor: colors.bgSecondary, borderRadius: 16, padding: 14,
+      backgroundColor: colors.glass, ...shadows.glass, borderRadius: 16, padding: 14,
       borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 10,
     },
     participantIconBox: {
@@ -279,6 +281,6 @@ const createStyles = (colors: any) =>
     },
     participantEmail: { fontSize: 14, fontWeight: '600', color: colors.textPrimary, maxWidth: 180 },
     participantMeta: { fontSize: 10, color: colors.textSecondary, fontWeight: 'bold', marginTop: 2 },
-    participantNrt: { fontSize: 13, fontWeight: 'bold', color: colors.accentPrimary },
+    participantNrt: { fontSize: 13, fontWeight: 'bold', color: colors.accentText },
     participantStatus: { fontSize: 10, fontWeight: '900', marginTop: 2 },
   });

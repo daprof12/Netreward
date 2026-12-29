@@ -2,38 +2,42 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/stores/useAuthStore';
 
-export interface PlatformBank {
-  id: string;
+/** A bank from the payment provider. */
+export interface Bank {
+  code: string;
   name: string;
-  country: string;
-  status: string;
 }
 
 export interface UserPaymentMethod {
   id: string;
-  bank_id: string;
+  bank_name: string | null;
   account_number: string;
   account_name: string;
+  /** False: the bank did not confirm the name, it is what the person typed. */
+  name_checked: boolean;
   is_default: boolean;
-  platform_banks?: PlatformBank;
 }
 
-export function useWithdrawals() {
+/** The server's own words, or a general message when it could not be reached. */
+async function askBankServer(body: object) {
+  const { data, error } = await supabase.functions.invoke('validate-bank-account', { body });
+  if (!error && data?.success) return data;
+  const reply = data ?? await error?.context?.json?.().catch(() => null);
+  throw new Error(reply?.error || 'The bank service could not be reached. Check your connection and try again.');
+}
+
+/** `open`: the banks are only loaded while the withdrawal window is open. */
+export function useWithdrawals(open: boolean) {
   const { user } = useAuthStore();
   const queryClient = useQueryClient();
 
-  // 1. Fetch available banks (filtered by country if needed)
-  const { data: platformBanks, isLoading: isBanksLoading } = useQuery({
-    queryKey: ['platform_banks'],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('platform_banks')
-        .select('*')
-        .eq('status', 'active')
-        .order('name');
-      if (error) throw error;
-      return data as PlatformBank[];
-    }
+  // 1. The banks of this person's country, from the payment provider. message says why there are none.
+  const { data: choice, error: banksError } = useQuery({
+    queryKey: ['banks', user?.id],
+    queryFn: async (): Promise<{ banks: Bank[]; message: string | null }> => askBankServer({ list: true }),
+    enabled: !!user && open,
+    staleTime: 60 * 60 * 1000,
+    retry: 1,
   });
 
   // 2. Fetch user's saved payment methods
@@ -43,10 +47,7 @@ export function useWithdrawals() {
       if (!user) return [];
       const { data, error } = await supabase
         .from('user_payment_methods')
-        .select(`
-          *,
-          platform_banks (*)
-        `)
+        .select('*')
         .eq('user_id', user.id)
         .order('created_at', { ascending: false });
       if (error) throw error;
@@ -55,40 +56,12 @@ export function useWithdrawals() {
     enabled: !!user,
   });
 
-  // 3. Add a new payment method with gateway validation
+  // 3. Add a bank account. The server checks the name with the bank where it can, and saves the account itself.
   const addPaymentMethodMutation = useMutation({
-    mutationFn: async (params: { bank_id: string; account_number: string; account_name: string }) => {
-      if (!user) throw new Error('Not authenticated');
-
-      // First, validate account via gateway (Paystack/Stripe)
-      const { data: validation, error: validationErr } = await supabase.functions.invoke('validate-bank-account', {
-        body: {
-          bank_id: params.bank_id,
-          account_number: params.account_number
-        }
-      });
-
-      if (validationErr || !validation?.success) {
-        throw new Error(validation?.error || 'Account validation failed');
-      }
-
-      // If valid, insert into DB
-      const { data, error } = await supabase
-        .from('user_payment_methods')
-        .insert({
-          user_id: user.id,
-          bank_id: params.bank_id,
-          account_number: params.account_number,
-          account_name: validation.account_name // Use the name returned by the bank
-        })
-        .select()
-        .single();
-      if (error) throw error;
-      return data;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['payment_methods', user?.id] });
-    }
+    mutationFn: async (params: { bank_code: string; account_number: string; account_name: string }) =>
+      (await askBankServer(params)).account as UserPaymentMethod,
+    // Wait for the new list, because the next step shows the account from it.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['payment_methods', user?.id] }),
   });
 
   // 4. Request withdrawal
@@ -112,8 +85,9 @@ export function useWithdrawals() {
   });
 
   return {
-    platformBanks,
-    isBanksLoading,
+    banks: choice?.banks,
+    /** Why no account can be added now, or null. */
+    noBanks: choice ? choice.message : banksError?.message ?? null,
     paymentMethods,
     isMethodsLoading,
     addPaymentMethod: addPaymentMethodMutation.mutateAsync,

@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ChevronLeft, ChevronRight, Users, Zap, ShieldCheck, Wallet } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useThemeColors } from '@/theme';
+import { useThemeColors, shadows } from '@/theme';
 
 export default function DepositHubScreen() {
   const router = useRouter();
@@ -61,7 +61,7 @@ export default function DepositHubScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.header}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} style={styles.backBtn}>
           <ChevronLeft size={24} color={colors.textPrimary} />
         </Pressable>
         <View>
@@ -116,25 +116,25 @@ export default function DepositHubScreen() {
 const createStyles = (colors: any) => StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.bgPrimary },
   
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 20 },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 16, paddingBottom: 20 },
   backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center', marginRight: 16 },
-  headerTitle: { fontSize: 24, fontWeight: 'bold', color: colors.textPrimary },
+  headerTitle: { fontSize: 24, letterSpacing: -0.6, fontWeight: 'bold', color: colors.textPrimary },
   headerSubtitle: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
   
-  container: { flex: 1, paddingHorizontal: 20 },
+  container: { flex: 1, paddingHorizontal: 16 },
   
   methodsContainer: { gap: 12, marginBottom: 24 },
-  methodCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.bgSecondary, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: colors.glassBorder },
+  methodCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.glass, ...shadows.glass, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: colors.glassBorder },
   methodIconWrapper: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', marginRight: 16 },
   methodDetails: { flex: 1, marginRight: 12 },
   methodTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
   methodTitle: { fontSize: 15, fontWeight: 'bold', color: colors.textPrimary },
   methodSubtitle: { fontSize: 12, color: colors.textSecondary },
   
-  badge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 12 },
+  badge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 20 },
   badgeText: { fontSize: 10, fontWeight: 'bold' },
 
-  noticeBox: { backgroundColor: colors.bgSecondary, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: colors.glassBorder },
+  noticeBox: { backgroundColor: colors.glass, ...shadows.glass, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: colors.glassBorder },
   noticeText: { fontSize: 12, color: colors.textSecondary, lineHeight: 20 },
   noticeBold: { fontWeight: 'bold', color: colors.textPrimary },
 });

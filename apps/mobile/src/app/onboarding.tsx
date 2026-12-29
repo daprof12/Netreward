@@ -3,31 +3,16 @@ import { View, Text, StyleSheet, Pressable, Dimensions, FlatList } from 'react-n
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useRouter } from 'expo-router';
 import { useThemeColors, shadows } from '@/theme';
-import { ArrowRight, Coins, ShieldCheck, Wifi } from 'lucide-react-native';
+import { ArrowRight, Eye, Handshake, Wallet } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 const { width } = Dimensions.get('window');
 
 const slides = [
-  {
-    id: '1',
-    title: 'Earn passively',
-    description: 'Get rewarded with NRT tokens simply by using your favorite apps and consuming data.',
-    icon: Coins,
-  },
-  {
-    id: '2',
-    title: 'Privacy first',
-    description: 'No credit cards, no data selling. Your internet habits remain completely private.',
-    icon: ShieldCheck,
-  },
-  {
-    id: '3',
-    title: 'Seamless tracking',
-    description: 'Connect your devices once, and start earning instantly in the background.',
-    icon: Wifi,
-  },
+  { id: '1', title: 'Earn from what you already use', description: 'Games, apps, streaming, your internet. When a provider runs a campaign, you earn NRT for using it as you do every day.', icon: Handshake },
+  { id: '2', title: 'You decide what counts', description: 'Only campaigns you join count. The provider reports how much you used and for how long, never what you watched, wrote or visited. Leave at any time.', icon: Eye },
+  { id: '3', title: 'Use your NRT', description: 'Pay for services and subscriptions, trade it with other people, or withdraw it to your bank.', icon: Wallet },
 ];
 
 export default function OnboardingScreen() {
@@ -60,6 +45,11 @@ export default function OnboardingScreen() {
     <SafeAreaView style={styles.container}>
       {/* Background Decorators */}
       <View style={styles.decorator} />
+      <View style={styles.top}>
+        {currentIndex < slides.length - 1 && (
+          <Pressable accessibilityRole="button" hitSlop={12} onPress={() => { setHasOnboarded(true); router.replace('/(auth)'); }}><Text style={styles.skip}>Skip</Text></Pressable>
+        )}
+      </View>
 
       <FlatList
         ref={flatListRef}
@@ -75,10 +65,10 @@ export default function OnboardingScreen() {
           return (
             <View style={styles.slide}>
               <LinearGradient
-                colors={['#1e293b', '#0f172a']}
+                colors={[colors.bgSecondary, colors.bgPrimary]}
                 style={styles.iconContainer}
               >
-                <Icon size={64} color={colors.accentPrimary} />
+                <Icon size={64} color={colors.accentText} />
               </LinearGradient>
               <Text style={styles.title}>{item.title}</Text>
               <Text style={styles.description}>{item.description}</Text>
@@ -100,9 +90,9 @@ export default function OnboardingScreen() {
           ))}
         </View>
 
-        <Pressable style={styles.button} onPress={handleNext}>
+        <Pressable accessibilityRole="button" style={styles.button} onPress={handleNext}>
           <Text style={styles.buttonText}>
-            {currentIndex === slides.length - 1 ? 'Start Earning' : 'Continue'}
+            {currentIndex === slides.length - 1 ? 'Get started' : 'Next'}
           </Text>
           <ArrowRight size={20} color={colors.bgPrimary} />
         </Pressable>
@@ -123,8 +113,10 @@ const createStyles = (colors: any) => StyleSheet.create({
     width: 300,
     height: 300,
     borderRadius: 150,
-    backgroundColor: 'rgba(124, 58, 237, 0.1)',
+    backgroundColor: 'rgba(5, 150, 105, 0.12)',
   },
+  top: { height: 48, paddingHorizontal: 24, alignItems: 'flex-end', justifyContent: 'center' },
+  skip: { fontSize: 16, fontWeight: '600', color: colors.textSecondary },
   slide: {
     width,
     flex: 1,
@@ -144,7 +136,7 @@ const createStyles = (colors: any) => StyleSheet.create({
     ...shadows.glow,
   },
   title: {
-    fontSize: 28,
+    fontSize: 24, letterSpacing: -0.6,
     fontWeight: '800',
     color: colors.textPrimary,
     marginBottom: 16,
@@ -172,7 +164,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   },
   activeDot: {
     width: 32,
-    backgroundColor: colors.accentPrimary,
+    backgroundColor: colors.accentFill,
   },
   inactiveDot: {
     width: 8,

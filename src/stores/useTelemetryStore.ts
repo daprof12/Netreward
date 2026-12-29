@@ -1,31 +1,17 @@
 import { create } from 'zustand';
 
+const KEY = 'nrt_tracking';
+
 interface TelemetryState {
+  /** Whether the desktop app may count this computer's internet use. Switched in the tray menu and remembered. */
   isTracking: boolean;
-  dailyStats: {
-    total_bytes: number;
-  };
-  stats: {
-    total_nrt_earned: number;
-  };
-  toggleTracking: () => void;
-  updateStats: (bytes: number) => void;
+  setTracking: (on: boolean) => void;
 }
 
 export const useTelemetryStore = create<TelemetryState>((set) => ({
-  isTracking: false,
-  dailyStats: {
-    total_bytes: 0,
+  isTracking: localStorage.getItem(KEY) !== 'off',
+  setTracking: (on) => {
+    localStorage.setItem(KEY, on ? 'on' : 'off');
+    set({ isTracking: on });
   },
-  stats: {
-    total_nrt_earned: 0,
-  },
-  toggleTracking: () => set((state) => ({ isTracking: !state.isTracking })),
-  updateStats: (bytes) =>
-    set((state) => ({
-      dailyStats: {
-        ...state.dailyStats,
-        total_bytes: state.dailyStats.total_bytes + bytes,
-      },
-    })),
 }));

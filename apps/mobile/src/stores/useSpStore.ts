@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { customStorage } from '@/lib/storage';
 import { supabase } from '@/lib/supabase';
+import { fetchProviderKeys, replaceProviderKey } from '@/lib/providerKeys';
 import { useWalletStore } from './useWalletStore';
 
 export interface TargetLocation {
@@ -52,6 +53,9 @@ export interface SpCampaign {
   startDate: string;
   endDate: string;
   isRecurring: boolean;
+  isFeatured?: boolean;
+  featuredFeeNrt?: number;
+  customTargetIncentiveUsd?: number | null;
   status: 'active' | 'paused' | 'completed' | 'canceled';
   createdAt: string;
   country?: string;
@@ -84,6 +88,7 @@ interface SpStore {
   // Service actions
   addService: (service: Omit<SpService, 'id' | 'createdAt' | 'status' | 'verified'>) => Promise<SpService>;
   updateService: (id: string, updates: Partial<SpService>) => Promise<void>;
+  replaceServiceKey: (id: string) => Promise<string>;
   deleteService: (id: string) => Promise<void>;
   
   // Campaign actions
@@ -114,18 +119,23 @@ export const useSpStore = create<SpStore>()(
         
         try {
           let profileId = spId;
-          const { data: profile } = await supabase.from('sp_profiles').select('id, logo_url').eq('user_id', spId).single();
+          const { data: profile } = await supabase.from('sp_profiles').select('id, logo_url').eq('user_id', spId).maybeSingle();
           if (profile) {
             profileId = profile.id;
             set({ profileId: profile.id, profileLogo: profile.logo_url });
           } else {
-            const { data: newProfile } = await supabase.from('sp_profiles').insert({ user_id: spId, company_name: 'Alpha SP' }).select().single();
+            // Two screens can get here at the same time: the second insert is ignored and both read the same row.
+            await supabase.from('sp_profiles').upsert({ user_id: spId, company_name: 'Alpha SP' }, { onConflict: 'user_id', ignoreDuplicates: true });
+            const { data: newProfile } = await supabase.from('sp_profiles').select().eq('user_id', spId).single();
             if (newProfile) profileId = newProfile.id;
           }
 
-          const [servicesRes, campaignsRes] = await Promise.all([
-            supabase.from('services').select('*').eq('sp_id', profileId),
-            supabase.from('campaigns').select('*').eq('sp_id', profileId)
+          const [servicesRes, campaignsRes, keys] = await Promise.all([
+            supabase.from('services').select('*').eq('sp_id', profileId)
+              // approved first: the dashboard shows the first one
+              .order('verified', { ascending: false, nullsFirst: false }).order('created_at'),
+            supabase.from('campaigns').select('*').eq('sp_id', profileId),
+            fetchProviderKeys()
           ]);
 
           if (servicesRes.error) throw servicesRes.error;
@@ -136,7 +146,7 @@ export const useSpStore = create<SpStore>()(
             webUrl: d.web_url, androidUrl: d.android_url, iosUrl: d.ios_url,
             androidPackageName: d.android_package_name, iosBundleId: d.ios_bundle_id,
             webDomain: d.web_domain, webhookUrl: d.webhook_url, logoUrl: d.logo_url,
-            apiKey: d.api_key, secretKey: d.secret_key, webhookSecret: d.webhook_secret,
+            apiKey: keys.get(d.id), secretKey: d.secret_key, webhookSecret: d.webhook_secret,
             verified: d.verified, status: d.status, country: d.country, createdAt: d.created_at,
             playstationUrl: d.playstation_url, xboxUrl: d.xbox_url, steamUrl: d.steam_url,
             oculusUrl: d.oculus_url, nintendoUrl: d.nintendo_url,
@@ -198,6 +208,12 @@ export const useSpStore = create<SpStore>()(
         }
       },
       
+      replaceServiceKey: async (id) => {
+        const apiKey = await replaceProviderKey('service', id);
+        set((state) => ({ services: state.services.map(s => s.id === id ? { ...s, apiKey } : s) }));
+        return apiKey;
+      },
+
       updateService: async (id, updates) => {
         set({ isLoading: true, error: null });
         try {
@@ -213,7 +229,6 @@ export const useSpStore = create<SpStore>()(
           if (updates.iosBundleId !== undefined) dbUpdates.ios_bundle_id = updates.iosBundleId;
           if (updates.webhookUrl !== undefined) dbUpdates.webhook_url = updates.webhookUrl;
           if (updates.logoUrl !== undefined) dbUpdates.logo_url = updates.logoUrl;
-          if (updates.apiKey !== undefined) dbUpdates.api_key = updates.apiKey;
           if (updates.secretKey !== undefined) dbUpdates.secret_key = updates.secretKey;
           if (updates.webhookSecret !== undefined) dbUpdates.webhook_secret = updates.webhookSecret;
           if (updates.verified !== undefined) dbUpdates.verified = updates.verified;
@@ -272,7 +287,10 @@ export const useSpStore = create<SpStore>()(
             p_end_date: campaign.endDate,
             p_is_recurring: campaign.isRecurring,
             p_country: campaign.country,
-            p_target_locations: campaign.targetLocation
+            p_target_locations: campaign.targetLocation,
+            p_is_featured: campaign.isFeatured || false,
+            p_featured_fee_nrt: campaign.featuredFeeNrt || 0,
+            p_custom_target_incentive_usd: campaign.customTargetIncentiveUsd || null
           });
 
           if (error) throw error;

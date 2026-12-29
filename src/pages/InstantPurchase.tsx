@@ -4,12 +4,10 @@ import { useNavigate } from 'react-router-dom';
 import { ChevronLeft, CheckCircle2, Zap, Loader2, Globe } from 'lucide-react';
 import { useTokenPrice } from '@/hooks/useTokenPrice';
 import { useAuthStore } from '@/stores/useAuthStore';
-import { useWalletStore } from '@/stores/useWalletStore';
 import { useToastStore } from '@/stores/useToastStore';
 import { useCurrencyStore } from '@/stores/useCurrencyStore';
 import { supabase } from '@/lib/supabase';
-import { useWallet } from '@solana/wallet-adapter-react';
-import { WalletMultiButton } from '@solana/wallet-adapter-react-ui';
+import { APP_ADDRESS, isDesktopApp } from '@/lib/appAddress';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { usePaymentGateways, type LiveGateway } from '@/hooks/usePaymentGateways';
 import NrtAmount, { NrtAmountInline } from '@/components/ui/NrtAmount';
@@ -19,22 +17,47 @@ type Step = 'enter' | 'confirm' | 'processing' | 'success';
 export default function InstantPurchase() {
   usePageTitle('Instant Purchase');
   const navigate = useNavigate();
-  const NRT_RATE = useTokenPrice();
+  const NRT_USD = useTokenPrice();
+  const [fxRates, setFxRates] = useState<Record<string, number>>({ USD: 1 });
   const { user, profile } = useAuthStore();
-  const { fetchBalance } = useWalletStore();
   const { showToast } = useToastStore();
   const { getCurrencyDetails } = useCurrencyStore();
-  const { symbol } = getCurrencyDetails();
-  const { publicKey } = useWallet();
+  const { symbol, code: currencyCode } = getCurrencyDetails();
+  // Price in the currency being paid. 0 means this currency has no exchange rate yet, so it can't be used.
+  const NRT_RATE = NRT_USD * (fxRates[currencyCode] || 0);
+
+  useEffect(() => {
+    supabase.from('kv_settings').select('value').eq('key', 'fx_rates').maybeSingle().then(({ data }) => {
+      const v = typeof data?.value === 'string' ? JSON.parse(data.value) : data?.value;
+      if (v) setFxRates({ ...v, USD: 1 });
+    });
+  }, []);
 
   const { gateways, getGatewaysForUser, isLoading: gatewaysLoading } = usePaymentGateways();
 
   const [step, setStep] = useState<Step>('enter');
   const [amount, setAmount] = useState('');
   const [method, setMethod] = useState(''); // Will hold the GatewayId
-  const [solanaAddress, setSolanaAddress] = useState('');
-  const [txSignature, setTxSignature] = useState('');
-  const [sendOnChain, setSendOnChain] = useState(false);
+  const [taxRate, setTaxRate] = useState<number>(0);
+  const [taxLabel, setTaxLabel] = useState<string>('Tax');
+
+  useEffect(() => {
+    async function fetchTax() {
+      const country = profile?.country || 'Global';
+      // Normalize country
+      let c = country;
+      if (c === 'NG' || c === 'Nigeria') c = 'NG';
+      else if (c === 'US' || c === 'USA') c = 'US';
+      else if (c === 'GB' || c === 'UK') c = 'GB';
+
+      const { data } = await supabase.from('country_tax_rates').select('tax_percentage, tax_label').eq('country_code', c).eq('is_active', true).maybeSingle();
+      if (data) {
+        setTaxRate(Number(data.tax_percentage) || 0);
+        setTaxLabel(data.tax_label || 'Tax');
+      }
+    }
+    if (profile?.country) fetchTax();
+  }, [profile?.country]);
 
   // Normalize country for gateway matching
   let userCountry = profile?.country || 'Global';
@@ -113,31 +136,31 @@ export default function InstantPurchase() {
   // Legacy instruction mapping - we'll keep this as a fallback or extra info, but rely on gateway description
   const instruction = PAYMENT_INSTRUCTIONS[userCountry]?.[method] || PAYMENT_INSTRUCTIONS['Global']?.['card'];
 
-  // Auto-fill address if wallet connects
-  useEffect(() => {
-    if (publicKey) {
-      setSolanaAddress(publicKey.toBase58());
-      setSendOnChain(true);
-    }
-  }, [publicKey]);
-
-  const nrt = amount ? (parseFloat(amount) / NRT_RATE) : 0;
+  const nrt = amount && NRT_RATE > 0 ? (parseFloat(amount) / NRT_RATE) : 0;
   const selectedGateway = availableGateways.find(g => g.id === method) || availableGateways[0];
+
+  const openPaymentPage = (url: string) => {
+    if (!isDesktopApp) { window.location.href = url; return; }
+    // The desktop app opens other websites in the person's own browser.
+    window.open(url, '_blank', 'noopener');
+    showToast('Finish the payment in your browser. Your NRT arrives once it is confirmed.', 'success');
+    setStep('confirm');
+  };
 
   const handleConfirm = async () => {
     if (!user?.id || !amount || parseFloat(amount) <= 0 || !selectedGateway) return;
-    
-    // Only require Solana address if user opted for on-chain transfer
-    if (sendOnChain && !solanaAddress) {
-      showToast('Please provide a Solana wallet address for on-chain transfer', 'warning');
+    if (!(NRT_RATE > 0)) {
+      showToast(`Purchases in ${currencyCode} are not available yet. Switch currency and try again.`, 'warning');
       return;
     }
+    
     setStep('processing');
 
     try {
       const nrtAmount = parseFloat(amount) / NRT_RATE;
-      const amountFiat = parseFloat(amount);
-      const currencyCode = symbol === '\u20a6' ? 'NGN' : symbol === '$' ? 'USD' : symbol === '\u20ac' ? 'EUR' : symbol === '\u00a3' ? 'GBP' : 'USD'; // default to USD if unknown
+      const baseFiat = parseFloat(amount);
+      const taxAmount = baseFiat * (taxRate / 100);
+      const amountFiat = baseFiat + taxAmount;
 
       // ── GATEWAY ROUTING ──
       
@@ -150,13 +173,13 @@ export default function InstantPurchase() {
             pay_method: '', // blank shows all options
             fee_fiat: 0, // platform absorbs fee for OPay
             user_email: user.email || '',
-            user_name: profile?.full_name || profile?.username || '',
+            user_name: profile?.display_name || '',
           }
         });
 
         if (edgeError || !edgeData?.success) throw new Error(edgeError?.message || edgeData?.error || 'Failed to initiate OPay payment');
         if (edgeData.cashierUrl) {
-          window.location.href = edgeData.cashierUrl;
+          openPaymentPage(edgeData.cashierUrl);
           return;
         } else throw new Error('No checkout URL returned from OPay');
       } 
@@ -172,29 +195,18 @@ export default function InstantPurchase() {
             currency: currencyCode,
             user_id: user.id,
             user_email: user.email || '',
-            user_name: profile?.full_name || profile?.username || '',
-            return_url: `${window.location.origin}/wallet/deposit/callback/${selectedGateway.id}`
+            user_name: profile?.display_name || '',
+            return_url: `${APP_ADDRESS}/wallet/deposit/callback/${selectedGateway.id}`
           }
         });
 
         if (intentError || !intentData?.success) {
-           console.error("Gateway Init Error:", intentError || intentData);
-           // Fallback to simulation/mock for UI testing if edge function isn't deployed yet
-           // In production, this throw is required.
-           // throw new Error(intentError?.message || intentData?.error || `Failed to initiate ${selectedGateway.name} payment`);
-           
-           showToast(`Simulation: Initiating ${selectedGateway.name} payment...`, 'info');
-           // Proceed to fallback standard flow for now to allow UI to complete
+           throw new Error(intentData?.error || `${selectedGateway.name} is not available right now. You have not been charged.`);
         } else {
            // 2. Handle gateway specific checkout flow
-           if (selectedGateway.method === 'redirect' && intentData.checkoutUrl) {
-             window.location.href = intentData.checkoutUrl;
+           if (intentData.checkoutUrl) {
+             openPaymentPage(intentData.checkoutUrl);
              return;
-           } else if (selectedGateway.method === 'popup') {
-             // Handle popup logic (e.g. Paystack Inline JS)
-             // This would normally initialize the SDK with intentData.clientSecret
-             showToast(`${selectedGateway.name} popup would open here`, 'info');
-             // Proceed to fallback standard flow for now to allow UI to complete
            } else if (selectedGateway.method === 'async') {
              showToast('Payment request sent to your phone. Please authorize.', 'info');
              setStep('success');
@@ -203,55 +215,8 @@ export default function InstantPurchase() {
         }
       }
 
-      // ── Standard Flow (Mock/Simulation or non-redirect callback handling) ──
-      // Calculate a mock fee for simulation
-      let feeFiat = 0;
-      if (selectedGateway.fees.includes('%')) {
-         feeFiat = amountFiat * (parseFloat(selectedGateway.fees) / 100);
-      }
-      
-      const { data: rpcData, error } = await supabase.rpc('process_instant_purchase', {
-        p_amount_nrt: nrtAmount,
-        p_amount_fiat: amountFiat,
-        p_fee_fiat: feeFiat,
-        p_currency: currencyCode,
-        p_provider_name: selectedGateway.name
-      });
-
-      if (error) throw error;
-      
-      const { wallet_id } = rpcData as any;
-
-      // OPTIONAL: If user opted for on-chain transfer, dispense tokens to their Solana wallet
-      if (sendOnChain && solanaAddress) {
-        try {
-          const { data: mintData } = await supabase.from('kv_settings').select('value').eq('key', 'nrt_mint_address').single();
-          if (!mintData || !mintData.value) throw new Error('NRT Mint Address not configured.');
-
-          const { data: dispenseData, error: dispenseError } = await supabase.functions.invoke('dispense-nrt', {
-            body: { 
-              amount_nrt: nrtAmount,
-              solana_address: solanaAddress,
-              nrt_mint_address: mintData.value,
-              user_id: user.id,
-              wallet_id: wallet_id
-            }
-          });
-
-          if (dispenseError || !dispenseData?.success) {
-            console.warn('On-chain transfer failed, tokens remain in platform wallet:', dispenseError?.message || dispenseData?.error);
-            showToast('On-chain transfer failed. Tokens are safe in your platform wallet.', 'warning');
-          } else {
-            setTxSignature(dispenseData.signature);
-          }
-        } catch (chainErr: any) {
-          console.warn('On-chain dispatch error:', chainErr);
-        }
-      }
-
-      await fetchBalance(user.id);
-      setStep('success');
-      showToast('Purchase complete!', 'success');
+      // NRT is only ever credited by the server after the provider confirms the payment.
+      throw new Error(`${selectedGateway.name} checkout is not available yet. You have not been charged.`);
     } catch (err: any) {
       console.error('Purchase error:', err);
       showToast(err.message || 'Purchase failed. Please try again.', 'error');
@@ -266,7 +231,7 @@ export default function InstantPurchase() {
       animate={{ opacity: 1, x: 0 }}
     >
       <div className="flex items-center gap-3">
-        <button onClick={() => step === 'enter' ? navigate(-1) : setStep('enter')} className="p-2 bg-bg-secondary rounded-full">
+        <button aria-label="Back" onClick={() => step === 'enter' ? navigate(-1) : setStep('enter')} className="p-2 bg-bg-secondary rounded-full">
           <ChevronLeft size={20} />
         </button>
         <div>
@@ -281,7 +246,7 @@ export default function InstantPurchase() {
             {/* Rate note */}
             <div className="flex items-center gap-2 bg-amber-500/10 border border-amber-500/20 rounded-xl px-4 py-3 text-xs text-amber-400">
               <Zap size={14} />
-              Platform rate: 1 NRT = {symbol}{NRT_RATE.toLocaleString(undefined, { maximumFractionDigits: 7 })} (instant settlement)
+              Platform rate: 1 NRT = {symbol}{NRT_RATE.toLocaleString(undefined, { maximumFractionDigits: 7 })} (credited once payment is confirmed)
             </div>
 
             {/* Amount */}
@@ -290,7 +255,7 @@ export default function InstantPurchase() {
                 <label className="text-xs text-text-secondary font-medium">You pay ({symbol})</label>
                 <div className="flex items-center gap-2 mt-1">
                   <span className="text-text-secondary text-xl font-bold">{symbol}</span>
-                  <input
+                  <input aria-label="You pay"
                     type="number"
                     placeholder="0.00"
                     value={amount}
@@ -371,39 +336,6 @@ export default function InstantPurchase() {
               )}
             </div>
 
-            {/* Optional: Send to Solana Wallet (Advanced) */}
-            <div className="pt-4 border-t border-glass-border/50">
-              <button
-                type="button"
-                onClick={() => setSendOnChain(!sendOnChain)}
-                className="w-full flex items-center justify-between py-2"
-              >
-                <div>
-                  <p className="text-sm font-medium text-text-secondary text-left">Send directly to Solana wallet</p>
-                  <p className="text-[10px] text-text-secondary/70 text-left">Optional — leave off to keep NRT in your platform balance</p>
-                </div>
-                <div className={`w-10 h-6 rounded-full transition-colors flex items-center px-1 ${sendOnChain ? 'bg-accent-primary' : 'bg-bg-secondary border border-glass-border'}`}>
-                  <div className={`w-4 h-4 rounded-full bg-white shadow transition-transform ${sendOnChain ? 'translate-x-4' : 'translate-x-0'}`} />
-                </div>
-              </button>
-              {sendOnChain && (
-                <div className="mt-3 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-medium text-text-secondary">Destination Wallet</label>
-                    <WalletMultiButton className="!h-7 !px-2 !text-[9px] !bg-bg-secondary !border !border-glass-border" />
-                  </div>
-                  <input
-                    type="text"
-                    placeholder="Enter your Solana wallet address..."
-                    value={publicKey ? publicKey.toBase58() : solanaAddress}
-                    onChange={e => setSolanaAddress(e.target.value)}
-                    readOnly={!!publicKey}
-                    className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-3 text-sm text-text-primary font-mono focus:outline-none focus:border-accent-primary"
-                  />
-                </div>
-              )}
-            </div>
-
             <button
               onClick={() => { if (parseFloat(amount) > 0) setStep('confirm'); }}
               disabled={!amount || parseFloat(amount) <= 0}
@@ -421,14 +353,16 @@ export default function InstantPurchase() {
             <div className="glass rounded-xl border border-glass-border p-4 space-y-3 text-sm">
               {[
                 ['You pay', `${symbol}${amount}`],
+                ...(taxRate > 0 ? [[taxLabel, `+${symbol}${(parseFloat(amount) * (taxRate/100)).toFixed(2)} (${taxRate}%)`] as [string, string]] : []),
+                ['Total with Tax', `${symbol}${(parseFloat(amount) + parseFloat(amount) * (taxRate/100)).toFixed(2)}`],
                 ['You receive', <NrtAmountInline value={nrt} />],
                 ['Rate', `1 NRT = ${symbol}${NRT_RATE.toLocaleString(undefined, { maximumFractionDigits: 7 })}`],
-                ['Destination', sendOnChain && solanaAddress ? `${solanaAddress.slice(0,6)}...${solanaAddress.slice(-4)} (Solana)` : 'Platform Wallet'],
+                ['Destination', 'Platform Wallet'],
                 ['Method', selectedGateway?.name || 'Unknown'],
                 ['Fee', selectedGateway?.fees || 'Unknown'],
                 ['Checkout Type', selectedGateway?.method || 'Standard'],
               ].map(([k, v]) => (
-                <div key={k} className="flex justify-between items-center">
+                <div key={k as string} className="flex justify-between items-center">
                   <span className="text-text-secondary">{k}</span>
                   <span className="font-bold text-text-primary">{v}</span>
                 </div>
@@ -454,7 +388,7 @@ export default function InstantPurchase() {
               </button>
               <button
                 onClick={handleConfirm}
-                disabled={!profile || (sendOnChain && !solanaAddress)}
+                disabled={!profile}
                 className="flex-2 flex-grow py-3 rounded-xl bg-accent-primary text-primary-foreground font-bold shadow-lg shadow-accent-primary/20 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {selectedGateway?.id === 'opay' ? (
@@ -502,23 +436,9 @@ export default function InstantPurchase() {
               <CheckCircle2 size={56} className="text-emerald-400" />
             </motion.div>
             <div className="space-y-2">
-              <h2 className="text-2xl font-bold">Purchase Complete!</h2>
+              <h2 className="text-2xl font-bold">Payment Received</h2>
               <NrtAmount value={nrt} className="text-4xl font-black text-accent-primary" unitClassName="text-lg ml-1 font-normal" />
-              {txSignature ? (
-                <>
-                  <p className="text-sm text-text-secondary">Tokens sent to your Solana wallet</p>
-                  <a 
-                    href={`https://explorer.solana.com/tx/${txSignature}`} 
-                    target="_blank" 
-                    rel="noopener noreferrer"
-                    className="text-xs text-blue-400 hover:text-blue-300 underline mt-2 block"
-                  >
-                    View Transaction on Explorer
-                  </a>
-                </>
-              ) : (
-                <p className="text-sm text-text-secondary">Credited to your wallet balance</p>
-              )}
+              <p className="text-sm text-text-secondary">Your NRT appears in your wallet once the provider confirms the payment.</p>
             </div>
             <button onClick={() => navigate('/wallet')} className="w-full py-4 bg-accent-primary text-primary-foreground font-bold rounded-xl shadow-lg shadow-accent-primary/20">
               Back to Wallet

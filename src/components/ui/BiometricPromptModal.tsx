@@ -1,6 +1,9 @@
+import { ModalFrame } from '@/components/ui/Modal';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Fingerprint, X, CheckCircle2 } from 'lucide-react';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { useSecurityStore } from '@/stores/useSecurityStore';
+import { checkBiometrics } from '@/lib/biometrics';
 
 interface BiometricPromptModalProps {
   isOpen: boolean;
@@ -11,40 +14,35 @@ interface BiometricPromptModalProps {
 }
 
 export default function BiometricPromptModal({ isOpen, onClose, onSuccess, title = 'Authentication Required', description = 'Verify your biometric identity to proceed' }: BiometricPromptModalProps) {
-  const [status, setStatus] = useState<'idle' | 'scanning' | 'success'>('idle');
+  const [status, setStatus] = useState<'idle' | 'scanning' | 'success' | 'failed'>('idle');
+  const done = useRef(onSuccess);
+  done.current = onSuccess;
+
+  const scan = async (isCurrent: () => boolean) => {
+    setStatus('scanning');
+    const ok = await checkBiometrics(useSecurityStore.getState().biometricKeyId);
+    if (!isCurrent()) return;
+    if (!ok) { setStatus('failed'); return; }
+    setStatus('success');
+    setTimeout(() => { if (isCurrent()) done.current(); }, 700);
+  };
+
+  const current = useRef(0);
+  const start = () => { const n = ++current.current; void scan(() => current.current === n); };
 
   useEffect(() => {
-    if (isOpen) {
-      setStatus('scanning');
-      // Simulate biometric scan
-      const timer = setTimeout(() => {
-        setStatus('success');
-        setTimeout(() => {
-          onSuccess();
-          setStatus('idle');
-        }, 1000); // Wait 1s after success before closing
-      }, 2000); // 2s scan time
-
-      return () => clearTimeout(timer);
-    } else {
-      setStatus('idle');
-    }
-  }, [isOpen, onSuccess]);
+    if (isOpen) start();
+    return () => { current.current++; setStatus('idle'); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
 
   return (
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-[110] flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4">
-          <motion.div
-            initial={{ y: '100%' }}
-            animate={{ y: 0 }}
-            exit={{ y: '100%' }}
-            transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-            className="w-full max-w-sm glass bg-bg-primary rounded-t-[2.5rem] sm:rounded-[2.5rem] border-t sm:border border-glass-border overflow-hidden shadow-2xl"
-          >
+        <ModalFrame onClose={onClose} busy={status === 'success'} backdropCloses={false} className="w-full max-w-sm glass bg-bg-primary rounded-t-[2.5rem] sm:rounded-[2.5rem] border-t sm:border border-glass-border overflow-x-hidden overflow-y-auto shadow-2xl max-h-[92dvh]">
             <div className="p-8 flex flex-col items-center text-center">
               <div className="w-full flex justify-end mb-2">
-                <button 
+                <button aria-label="Close" 
                   onClick={onClose}
                   className="p-2 hover:bg-glass-bg rounded-full transition-colors text-text-secondary"
                   disabled={status === 'success'}
@@ -88,25 +86,17 @@ export default function BiometricPromptModal({ isOpen, onClose, onSuccess, title
               </div>
 
               <h2 className="text-xl font-bold text-text-primary mb-2">
-                {status === 'success' ? 'Verified!' : title}
+                {status === 'success' ? 'Verified!' : status === 'failed' ? 'Not recognized' : title}
               </h2>
               <p className={`text-sm mb-6 ${status === 'success' ? 'text-green-500' : 'text-text-secondary'}`}>
-                {status === 'success' ? 'Identity confirmed' : description}
+                {status === 'success' ? 'Identity confirmed' : status === 'failed' ? 'Nothing was confirmed. Try again, or close this and use your PIN.' : description}
               </p>
               
-              {status === 'scanning' && (
-                <div className="w-full max-w-[200px] h-1 bg-bg-secondary rounded-full overflow-hidden mt-4">
-                  <motion.div 
-                    className="h-full bg-accent-primary"
-                    initial={{ width: 0 }}
-                    animate={{ width: '100%' }}
-                    transition={{ duration: 2, ease: 'linear' }}
-                  />
-                </div>
+              {status === 'failed' && (
+                <button onClick={start} className="w-full py-3 bg-accent-primary text-primary-foreground font-bold rounded-2xl">Try again</button>
               )}
             </div>
-          </motion.div>
-        </div>
+          </ModalFrame>
       )}
     </AnimatePresence>
   );

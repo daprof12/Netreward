@@ -1,184 +1,82 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
-import { ChevronLeft, Delete, CheckCircle2, Shield } from 'lucide-react';
+import { ChevronLeft, CheckCircle2, Shield } from 'lucide-react';
 import { useSecurityStore } from '@/stores/useSecurityStore';
+import { confirmIdentity } from '@/lib/identity';
 import { usePageTitle } from '@/hooks/usePageTitle';
+import PinPad from '@/components/ui/PinPad';
+import { PinCheck } from '@/components/ui/PinEntryModal';
+
+const EASY = /^(\d)\1{3}$|^(0123|1234|2345|3456|4567|5678|6789|9876|8765|7654|6543|5432|4321|3210)$/;
 
 export default function PinSetupPage() {
-  usePageTitle('PIN Setup');
+  usePageTitle('PIN');
   const navigate = useNavigate();
-  const { setPin, pin: currentPin } = useSecurityStore();
-  const [pin, setPinState] = useState('');
-  const [confirmPin, setConfirmPin] = useState('');
-  const [step, setStep] = useState<'enter' | 'confirm' | 'success'>('enter');
+  const setPin = useSecurityStore((s) => s.setPin);
+  const [changing] = useState(() => useSecurityStore.getState().hasPin);
+  const [step, setStep] = useState<'current' | 'enter' | 'confirm' | 'success'>(changing ? 'current' : 'enter');
+  const [first, setFirst] = useState('');
+  const [value, setValue] = useState('');
   const [error, setError] = useState('');
 
-  const handleNumber = (num: string) => {
+  const change = async (next: string) => {
     setError('');
+    setValue(next);
+    if (next.length < 4) return;
     if (step === 'enter') {
-      if (pin.length < 4) {
-        const newPin = pin + num;
-        setPinState(newPin);
-        if (newPin.length === 4) {
-          setTimeout(() => setStep('confirm'), 300);
-        }
-      }
-    } else if (step === 'confirm') {
-      if (confirmPin.length < 4) {
-        const newConfirm = confirmPin + num;
-        setConfirmPin(newConfirm);
-        if (newConfirm.length === 4) {
-          if (newConfirm === pin) {
-            setStep('success');
-            setPin(newConfirm);
-          } else {
-            setError('PINs do not match. Try again.');
-            setTimeout(() => {
-              setConfirmPin('');
-              setStep('enter');
-              setPinState('');
-            }, 1000);
-          }
-        }
-      }
-    }
-  };
-
-  const handleDelete = () => {
-    if (step === 'enter') {
-      setPinState(pin.slice(0, -1));
+      setValue('');
+      if (EASY.test(next)) { setError('That PIN is easy to guess. Choose another one.'); return; }
+      setFirst(next);
+      setStep('confirm');
+    } else if (next !== first) {
+      setValue(''); setFirst(''); setStep('enter');
+      setError('The PINs are not the same. Start again.');
     } else {
-      setConfirmPin(confirmPin.slice(0, -1));
+      // A new PIN also opens the app, so someone who locks it with only a fingerprint confirms that first.
+      if (!changing && !(await confirmIdentity('Set PIN'))) { setValue(''); setFirst(''); setStep('enter'); setError('We could not confirm that it is you. Try again.'); return; }
+      try { await setPin(next); setStep('success'); }
+      catch { setValue(''); setError('The PIN could not be saved in this browser.'); }
     }
   };
 
   return (
-    <motion.div
-      className="min-h-screen bg-bg-primary flex flex-col"
-      initial={{ opacity: 0, x: 20 }}
-      animate={{ opacity: 1, x: 0 }}
-      exit={{ opacity: 0, x: -20 }}
-    >
-      <div className="p-4 flex items-center justify-between">
-        <button 
-          onClick={() => navigate(-1)}
-          className="w-10 h-10 flex items-center justify-center rounded-full bg-bg-secondary text-text-primary hover:bg-glass-bg transition-colors"
-        >
+    <div className="min-h-screen bg-bg-primary flex flex-col">
+      <header className="p-4 flex items-center justify-between">
+        <button onClick={() => navigate(-1)} aria-label="Back" className="w-11 h-11 flex items-center justify-center rounded-full bg-bg-secondary text-text-primary">
           <ChevronLeft size={24} />
         </button>
-        <h1 className="text-xl font-bold">{currentPin ? 'Change PIN' : 'Set PIN'}</h1>
-        <div className="w-10" />
-      </div>
-
-      <div className="flex-1 flex flex-col items-center justify-center p-6 space-y-12">
+        <h1 className="text-xl font-bold">{changing ? 'Change PIN' : 'Set PIN'}</h1>
+        <div className="w-11" />
+      </header>
+      <main className="flex-1 flex flex-col items-center justify-center p-6 pb-28">
         <AnimatePresence mode="wait">
-          {step !== 'success' ? (
-            <motion.div
-              key="setup"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              className="w-full flex flex-col items-center space-y-8"
-            >
-              <div className="w-16 h-16 rounded-2xl bg-orange-500/10 flex items-center justify-center text-orange-500">
-                <Shield size={32} />
+          <motion.div key={step} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.15 }} className="w-full flex flex-col items-center">
+            {step === 'current' && (<>
+              <h2 className="text-2xl font-bold mb-6">Your current PIN</h2>
+              <PinCheck onSuccess={() => setStep('enter')} description="Enter the PIN you use now." />
+            </>)}
+            {(step === 'enter' || step === 'confirm') && (<>
+              <div className="w-14 h-14 rounded-2xl bg-accent-primary/10 flex items-center justify-center text-accent-primary mb-4"><Shield size={28} /></div>
+              <h2 className="text-2xl font-bold mb-2">{step === 'enter' ? 'Choose a 4-digit PIN' : 'Enter it once more'}</h2>
+              <p role={error ? 'alert' : undefined} className={`text-sm text-center mb-6 min-h-10 ${error ? 'text-red-500 font-medium' : 'text-text-secondary'}`}>
+                {error || (step === 'enter' ? 'It opens the app and confirms payments in this browser.' : 'So we know there is no typing mistake.')}
+              </p>
+              <PinPad value={value} onChange={change} error={!!error && !value} />
+            </>)}
+            {step === 'success' && (
+              <div className="flex flex-col items-center text-center gap-5" role="status">
+                <div className="w-20 h-20 rounded-full bg-green-500/10 flex items-center justify-center text-green-500"><CheckCircle2 size={40} /></div>
+                <div>
+                  <h2 className="text-2xl font-bold">PIN saved</h2>
+                  <p className="text-sm text-text-secondary mt-2 max-w-xs">We ask for it when you open the app and when you pay. If you forget it, sign out and sign in again.</p>
+                </div>
+                <button onClick={() => navigate(-1)} className="btn btn-primary px-12">Done</button>
               </div>
-              
-              <div className="text-center space-y-2">
-                <h2 className="text-2xl font-bold">
-                  {step === 'enter' ? 'Create a 4-Digit PIN' : 'Confirm your PIN'}
-                </h2>
-                <p className="text-sm text-text-secondary">
-                  {step === 'enter' 
-                    ? 'Enter a PIN to secure your transactions and login.' 
-                    : 'Please re-enter your PIN to confirm.'}
-                </p>
-              </div>
-
-              {/* PIN Dots */}
-              <div className="flex gap-4">
-                {[1, 2, 3, 4].map((i) => {
-                  const val = step === 'enter' ? pin : confirmPin;
-                  const isActive = val.length >= i;
-                  return (
-                    <motion.div
-                      key={i}
-                      animate={isActive ? { scale: [1, 1.2, 1] } : {}}
-                      className={`w-4 h-4 rounded-full border-2 transition-all duration-200 ${
-                        isActive 
-                          ? 'bg-accent-primary border-accent-primary shadow-[0_0_10px_var(--accent-primary)]' 
-                          : 'border-glass-border'
-                      }`}
-                    />
-                  );
-                })}
-              </div>
-
-              {error && (
-                <motion.p
-                  initial={{ opacity: 0, y: -10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="text-red-500 text-sm font-medium"
-                >
-                  {error}
-                </motion.p>
-              )}
-            </motion.div>
-          ) : (
-            <motion.div
-              key="success"
-              initial={{ opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
-              className="flex flex-col items-center space-y-6"
-            >
-              <div className="w-20 h-20 rounded-full bg-green-500/10 flex items-center justify-center text-green-500 border-4 border-green-500/20">
-                <CheckCircle2 size={40} />
-              </div>
-              <div className="text-center">
-                <h2 className="text-2xl font-bold">PIN Set Successfully!</h2>
-                <p className="text-sm text-text-secondary mt-2">
-                  Your PIN is now active and will be required for secure actions.
-                </p>
-              </div>
-              <button
-                onClick={() => navigate(-1)}
-                className="w-full py-4 bg-accent-primary text-primary-foreground font-bold rounded-2xl shadow-lg shadow-accent-primary/20 active:scale-[0.98] transition-all mt-4 px-12"
-              >
-                Done
-              </button>
-            </motion.div>
-          )}
+            )}
+          </motion.div>
         </AnimatePresence>
-
-        {step !== 'success' && (
-          <div className="grid grid-cols-3 gap-8 w-full max-w-[280px]">
-            {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'delete'].map((btn, i) => {
-              if (btn === '') return <div key={i} />;
-              if (btn === 'delete') {
-                return (
-                  <button
-                    key={i}
-                    onClick={handleDelete}
-                    className="w-16 h-16 flex items-center justify-center text-text-secondary hover:text-text-primary active:scale-90 transition-all"
-                  >
-                    <Delete size={24} />
-                  </button>
-                );
-              }
-              return (
-                <button
-                  key={i}
-                  onClick={() => handleNumber(btn)}
-                  className="w-16 h-16 flex items-center justify-center text-2xl font-bold rounded-full hover:bg-bg-secondary active:scale-90 transition-all border border-transparent hover:border-glass-border"
-                >
-                  {btn}
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </div>
-    </motion.div>
+      </main>
+    </div>
   );
 }

@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS public.crm_communications (
 );
 
 ALTER TABLE public.crm_communications ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Admins can manage crm_communications" ON public.crm_communications;
 CREATE POLICY "Admins can manage crm_communications" ON public.crm_communications USING (true) WITH CHECK (true);
 
 -- ==========================================
@@ -37,6 +38,7 @@ CREATE TABLE IF NOT EXISTS public.user_audits (
 );
 
 ALTER TABLE public.user_audits ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Admins can manage user_audits" ON public.user_audits;
 CREATE POLICY "Admins can manage user_audits" ON public.user_audits USING (true) WITH CHECK (true);
 
 -- ==========================================
@@ -59,6 +61,7 @@ CREATE TABLE IF NOT EXISTS public.crm_leads (
 );
 
 ALTER TABLE public.crm_leads ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Admins can manage crm_leads" ON public.crm_leads;
 CREATE POLICY "Admins can manage crm_leads" ON public.crm_leads USING (true) WITH CHECK (true);
 
 -- Notify trigger for updated_at
@@ -70,6 +73,7 @@ BEGIN
 END;
 $$ language 'plpgsql';
 
+DROP TRIGGER IF EXISTS update_crm_leads_modtime ON public.crm_leads;
 CREATE TRIGGER update_crm_leads_modtime
     BEFORE UPDATE ON public.crm_leads
     FOR EACH ROW EXECUTE PROCEDURE update_crm_leads_modtime();
@@ -82,6 +86,7 @@ BEGIN
 END;
 $$ language 'plpgsql';
 
+DROP TRIGGER IF EXISTS update_user_audits_modtime ON public.user_audits;
 CREATE TRIGGER update_user_audits_modtime
     BEFORE UPDATE ON public.user_audits
     FOR EACH ROW EXECUTE PROCEDURE update_user_audits_modtime();

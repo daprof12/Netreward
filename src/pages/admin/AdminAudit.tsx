@@ -1,9 +1,9 @@
+import { readableText } from '@/lib/readableId';
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Search, Filter, Clock, User, Shield, Info, ArrowRight, Calendar } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useToastStore } from '@/stores/useToastStore';
-import { usePageTitle } from '@/hooks/usePageTitle';
 
 interface AuditLog {
   id: string;
@@ -22,7 +22,6 @@ interface AuditLog {
 }
 
 export default function AdminAudit() {
-  usePageTitle('Admin — Audit Log');
   const { showToast } = useToastStore();
   const [logs, setLogs] = useState<AuditLog[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -39,7 +38,8 @@ export default function AdminAudit() {
       const { data: auditData, error } = await supabase
         .from('system_audit_logs')
         .select('*')
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false })
+        .limit(500);
 
       if (error) throw error;
 
@@ -75,7 +75,7 @@ export default function AdminAudit() {
       log.action.toLowerCase().includes(q) || 
       log.resource_type.toLowerCase().includes(q) ||
       log.admin?.email.toLowerCase().includes(q);
-    const matchAction = filterAction === 'all' || log.action.includes(filterAction);
+    const matchAction = filterAction === 'all' || (filterAction === 'delete' ? log.action === 'delete' : log.resource_type === filterAction);
     return matchQ && matchAction;
   });
 
@@ -83,7 +83,7 @@ export default function AdminAudit() {
     <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
       <div className="flex justify-between items-end">
         <div>
-          <h1 className="text-2xl font-black">Audit Logs</h1>
+          <h2 className="text-lg font-bold">Audit Logs</h2>
           <p className="text-sm text-text-secondary">Track all administrative actions and system changes</p>
         </div>
       </div>
@@ -99,17 +99,19 @@ export default function AdminAudit() {
           />
         </div>
         <div className="flex gap-2">
-          <select 
+          <select aria-label="Action"
             value={filterAction}
             onChange={e => setFilterAction(e.target.value)}
             className="bg-bg-card border border-glass-border rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-accent-primary"
           >
             <option value="all">All Actions</option>
-            <option value="kyc">KYC Reviews</option>
-            <option value="update_config">Config Changes</option>
+            <option value="kyc_submissions">KYC Reviews</option>
+            <option value="kv_settings">Config Changes</option>
+            <option value="users">Users</option>
+            <option value="withdrawal_requests">Withdrawals</option>
             <option value="delete">Deletions</option>
           </select>
-          <button onClick={fetchLogs} className="p-2 bg-bg-card border border-glass-border rounded-xl hover:bg-bg-secondary transition-colors">
+          <button aria-label="Refresh" onClick={fetchLogs} className="p-2 bg-bg-card border border-glass-border rounded-xl hover:bg-bg-secondary transition-colors">
             <Clock size={18} className="text-text-secondary" />
           </button>
         </div>
@@ -153,19 +155,24 @@ export default function AdminAudit() {
                       log.action.includes('reject') ? 'bg-red-500/10 text-red-500' :
                       'bg-accent-primary/10 text-accent-primary'
                     }`}>
-                      {log.action.replace('_', ' ')}
+                      {log.action.replace(/_/g, ' ')}
                     </span>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="flex items-center gap-1.5">
                       <Shield size={14} className="text-text-secondary" />
-                      <span className="capitalize">{log.resource_type.replace('_', ' ')}</span>
+                      <span className="capitalize">{log.resource_type.replace(/_/g, ' ')}</span>
+                      {log.resource_type === 'kv_settings' && <span className="text-xs text-text-secondary">{log.resource_id}</span>}
                     </div>
                   </td>
                   <td className="px-6 py-4">
-                    <button className="p-1.5 rounded-lg hover:bg-glass-border transition-colors group-hover:text-accent-primary">
-                      <Info size={16} />
-                    </button>
+                    <details className="text-xs text-text-secondary max-w-md">
+                      <summary className="cursor-pointer">{Object.keys(log.payload_after || log.payload_before || {}).slice(0, 4).join(', ') || 'No details'}</summary>
+                      <p className="mt-1 font-mono break-all" title={log.resource_id}>{readableText(log.resource_id)}</p>
+                      {[...new Set([...Object.keys(log.payload_before || {}), ...Object.keys(log.payload_after || {})])].map(k => (
+                        <p key={k} className="break-all"><b>{k}</b>: {log.payload_before ? JSON.stringify(log.payload_before[k] ?? null) + ' → ' : ''}{log.payload_after ? JSON.stringify(log.payload_after[k] ?? null) : 'deleted'}</p>
+                      ))}
+                    </details>
                   </td>
                 </tr>
               ))}

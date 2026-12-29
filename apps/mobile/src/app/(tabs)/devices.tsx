@@ -10,12 +10,14 @@ import IspDevicesView from '@/screens/IspDevicesView';
 export default function DevicesScreen() {
   const colors = useThemeColors();
   const styles = createStyles(colors);
-  const { role } = useAuthStore();
+  const role = useAuthStore((s) => s.active_role);
 
   return (
     <SafeAreaView style={styles.container}>
       {role === 'sp' ? (
         <SpDevicesView />
+      ) : role === 'store' ? (
+        <SpDevicesView key="store" store />
       ) : role === 'isp' ? (
         <IspDevicesView />
       ) : (

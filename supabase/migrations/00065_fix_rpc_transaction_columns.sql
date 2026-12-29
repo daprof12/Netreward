@@ -96,8 +96,8 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
-GRANT EXECUTE ON FUNCTION public.create_campaign_with_escrow TO authenticated;
-GRANT EXECUTE ON FUNCTION public.create_campaign_with_escrow TO service_role;
+GRANT EXECUTE ON FUNCTION public.create_campaign_with_escrow(UUID, UUID, UUID, UUID, UUID, TEXT, DECIMAL, DECIMAL, TIMESTAMPTZ, TIMESTAMPTZ, BOOLEAN, TEXT, JSONB) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.create_campaign_with_escrow(UUID, UUID, UUID, UUID, UUID, TEXT, DECIMAL, DECIMAL, TIMESTAMPTZ, TIMESTAMPTZ, BOOLEAN, TEXT, JSONB) TO service_role;
 
 
 -- ─── 2. create_p2p_order ──────────────────────────────────────────────────────
@@ -149,8 +149,8 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
-GRANT EXECUTE ON FUNCTION public.create_p2p_order TO authenticated;
-GRANT EXECUTE ON FUNCTION public.create_p2p_order TO service_role;
+GRANT EXECUTE ON FUNCTION public.create_p2p_order(UUID, UUID, NUMERIC, NUMERIC, TEXT) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.create_p2p_order(UUID, UUID, NUMERIC, NUMERIC, TEXT) TO service_role;
 
 
 -- ─── 3. release_p2p_escrow ────────────────────────────────────────────────────
@@ -189,8 +189,8 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
-GRANT EXECUTE ON FUNCTION public.release_p2p_escrow TO authenticated;
-GRANT EXECUTE ON FUNCTION public.release_p2p_escrow TO service_role;
+GRANT EXECUTE ON FUNCTION public.release_p2p_escrow(UUID) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.release_p2p_escrow(UUID) TO service_role;
 
 
 -- ─── 4. process_scan2pay ──────────────────────────────────────────────────────
@@ -249,5 +249,5 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
-GRANT EXECUTE ON FUNCTION public.process_scan2pay TO authenticated;
-GRANT EXECUTE ON FUNCTION public.process_scan2pay TO service_role;
+GRANT EXECUTE ON FUNCTION public.process_scan2pay(UUID, UUID) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.process_scan2pay(UUID, UUID) TO service_role;

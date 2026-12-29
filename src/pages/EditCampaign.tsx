@@ -1,3 +1,4 @@
+import { useWallet } from '@/hooks/useWallet';
 import { useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronLeft, Target, Calendar, DollarSign, RefreshCw, Calculator, Save, X, MapPin, ChevronDown, Loader2 } from 'lucide-react';
@@ -17,6 +18,7 @@ export default function EditCampaign() {
   const navigate = useNavigate();
   const { user } = useAuthStore();
   const { services, campaigns, updateCampaign, isLoading: isStoreLoading } = useSpStore();
+  useWallet(); // loads the balance shown below
   const { balanceNRT } = useWalletStore();
   const { selectedCurrency, convertNrt } = useCurrencyStore();
   const { showToast } = useToastStore();
@@ -99,7 +101,7 @@ export default function EditCampaign() {
     <div className="min-h-screen bg-bg-primary pb-24">
       {/* Header */}
       <div className="sticky top-0 z-50 bg-bg-primary/80 backdrop-blur-lg border-b border-glass-border px-4 py-4 flex items-center justify-between">
-        <button 
+        <button aria-label="Back" 
           onClick={() => navigate(-1)}
           className="w-10 h-10 flex items-center justify-center rounded-full bg-bg-secondary text-text-primary hover:bg-glass-bg transition-colors"
         >
@@ -160,7 +162,7 @@ export default function EditCampaign() {
 
           <div>
             <label className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-2 block">Campaign Name</label>
-            <input 
+            <input aria-label="Campaign Name" 
               type="text" 
               value={name}
               onChange={e => setName(e.target.value)}
@@ -190,7 +192,7 @@ export default function EditCampaign() {
               {targetLocations.map((loc, idx) => (
                 <div key={idx} className="flex items-center gap-1.5 bg-bg-secondary border border-glass-border px-3 py-1.5 rounded-full text-xs font-medium">
                   {loc.name.split(',')[0]} <span className="text-accent-primary">(+{loc.radiusKm}km)</span>
-                  <button onClick={() => removeLocation(loc.id || '')} className="text-text-secondary hover:text-destructive transition-colors">
+                  <button aria-label="Remove" onClick={() => removeLocation(loc.id || '')} className="text-text-secondary hover:text-destructive transition-colors">
                     <X size={14} />
                   </button>
                 </div>
@@ -294,7 +296,7 @@ export default function EditCampaign() {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-1 block">Start Date</label>
-              <input 
+              <input aria-label="Start Date" 
                 type="date" 
                 value={startDate}
                 onChange={e => setStartDate(e.target.value)}
@@ -303,7 +305,7 @@ export default function EditCampaign() {
             </div>
             <div>
               <label className="text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-1 block">End Date</label>
-              <input 
+              <input aria-label="End Date" 
                 type="date" 
                 value={endDate}
                 onChange={e => setEndDate(e.target.value)}

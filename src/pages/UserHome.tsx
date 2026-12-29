@@ -1,14 +1,16 @@
+import { pressOnKey } from '@/lib/pressOnKey';
+import GettingStarted from '@/components/GettingStarted';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { 
   Zap, ArrowRight, TrendingUp, 
   Wallet, Bell, ChevronRight, Flame, Award, Users, QrCode, ArrowRightLeft, History,
-  X, CheckCircle2, ArrowDownToLine, Clock, Globe, Wifi, MapPin, ShieldCheck, ShieldAlert
-} from 'lucide-react';
+  X, CheckCircle2, ArrowDownToLine, Clock, Globe, Wifi, MapPin, ShieldCheck, ShieldAlert, Megaphone } from 'lucide-react';
 import { getRoleKycStatus } from '@/lib/kycUtils';
 import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useWallet } from '@/hooks/useWallet';
+import { useUserDeviceStats } from '@/hooks/useDeviceAnalytics';
 import { useCampaigns } from '@/hooks/useCampaigns';
 import { useDevices } from '@/hooks/useDevices';
 import { useCurrencyStore } from '@/stores/useCurrencyStore';
@@ -17,11 +19,11 @@ import { useToastStore } from '@/stores/useToastStore';
 import { Loader2, Percent, Star, Activity as ActivityIcon } from 'lucide-react';
 import { useP2PStore } from '@/stores/useP2PStore';
 import NotificationBell from '@/components/ui/NotificationBell';
-import { PieChart, Pie, Cell, ResponsiveContainer } from 'recharts';
 import { useTelemetry } from '@/hooks/useTelemetry';
 import EmptyState from '@/components/ui/EmptyState';
 import EarningsDetailModal from '@/components/EarningsDetailModal';
 import { supabase } from '@/lib/supabase';
+import { onLive } from '@/lib/liveSync';
 import { useEffect, useState } from 'react';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import NrtAmount from '@/components/ui/NrtAmount';
@@ -84,6 +86,7 @@ export default function UserHome() {
   usePageTitle('Home');
   const { user, profile } = useAuthStore();
   const { wallet, isLoading: isWalletLoading, claimRewards, isClaiming } = useWallet();
+  const { data: lifetime } = useUserDeviceStats('ALL');
   const { userEnrollments, isLoading: isCampaignsLoading } = useCampaigns();
   const { selectedCurrency, convertNrt } = useCurrencyStore();
   const { showToast } = useToastStore();
@@ -93,7 +96,7 @@ export default function UserHome() {
   const hasOffers = userOffers.length > 0;
   const avgRating = hasOffers ? (userOffers.reduce((sum, o) => sum + (o.rating || 0), 0) / userOffers.length).toFixed(1) : null;
 
-  const { data: devices } = useDevices();
+  const { devices } = useDevices();
 
 
   const { userHeatmap, isUserHeatmapLoading } = useTelemetry();
@@ -120,10 +123,9 @@ export default function UserHome() {
   });
 
   useEffect(() => {
-    let intervalId: NodeJS.Timeout;
 
     const fetchActivities = async () => {
-      if (!user?.id) return;
+      if (!user?.id || !wallet?.id) return;
       
       const [sessionsRes, txRes] = await Promise.all([
         supabase.from('device_data_sessions')
@@ -132,7 +134,8 @@ export default function UserHome() {
           .limit(20),
         supabase.from('transactions')
           .select('*')
-          .or(`sender_id.eq.${user.id},receiver_id.eq.${user.id}`)
+          .eq('wallet_id', wallet.id)
+          .neq('tx_type', 'reward') // earnings are listed per campaign below
           .order('created_at', { ascending: false })
           .limit(20)
       ]);
@@ -157,7 +160,7 @@ export default function UserHome() {
       // Group earnings by campaign using userEnrollments
       if (userEnrollments) {
         userEnrollments.forEach((en: any) => {
-          const earned = (en.nrt_earned || 0) + (en.unclaimed_nrt || 0);
+          const earned = en.nrt_earned || 0;
           if (earned > 0) {
             const lastSessionTs = latestSessionMap[en.campaign_id] || new Date(en.updated_at || en.created_at || 0).getTime();
             activities.push({
@@ -176,18 +179,18 @@ export default function UserHome() {
       
       if (txRes.data) {
         txRes.data.forEach((t: any) => {
-          const isSender = t.sender_id === user.id;
+          const isSender = Number(t.amount) < 0;
           const action = isSender ? 'Sent' : 'Received';
           const icon = isSender ? ArrowRightLeft : QrCode;
           const color = isSender ? '#ef4444' : '#10b981';
-          const title = t.tx_type === 'scan2pay' ? 'Scan2Pay' : 'Transfer';
+          const title = { scan2pay: 'Scan2Pay', p2p: 'P2P trade', withdrawal: 'Withdrawal', deposit: 'Deposit', refund: 'Refund', fee: 'Fee' }[t.tx_type as string] ?? 'Transfer';
           
           activities.push({
             id: `tx_${t.id}`,
             icon,
             type: 'tx',
             action,
-            amount: Number(t.amount),
+            amount: Math.abs(Number(t.amount)),
             title,
             time: new Date(t.created_at).getTime(),
             timeStr: relativeTime(new Date(t.created_at).getTime()),
@@ -201,12 +204,8 @@ export default function UserHome() {
     };
 
     fetchActivities(); // initial fetch
-    intervalId = setInterval(fetchActivities, 10000); // Poll every 10 seconds
-
-    return () => {
-      if (intervalId) clearInterval(intervalId);
-    };
-  }, [user?.id, userEnrollments]);
+    return onLive(['transactions', 'user_campaigns'], () => void fetchActivities());
+  }, [user?.id, wallet?.id, userEnrollments]);
 
   const isLoading = isWalletLoading || isCampaignsLoading;
 
@@ -221,8 +220,10 @@ export default function UserHome() {
   const uniqueDeviceIds = new Set(activeDevices.map((d: any) => d.id));
   const deviceCount = uniqueDeviceIds.size;
 
-  const totalEarned = userEnrollments?.reduce((sum: number, en: any) => sum + (en.nrt_earned || 0) + (en.unclaimed_nrt || 0), 0) ?? 0;
-  const totalUnclaimed = userEnrollments?.reduce((sum: number, en: any) => sum + (en.unclaimed_nrt || 0), 0) ?? 0;
+  // Leaving a campaign removes its row here, but not what was earned in it. The wallet and the usage records still have it; a claim pays the larger amount.
+  const joinedSum = (key: 'nrt_earned' | 'unclaimed_nrt') => (userEnrollments || []).reduce((sum: number, en: any) => sum + Number(en[key] || 0), 0);
+  const totalEarned = Math.max(joinedSum('nrt_earned'), lifetime?.summary.totalNrt ?? 0);
+  const totalUnclaimed = Math.max(joinedSum('unclaimed_nrt'), Number((wallet as any)?.unclaimed_nrt ?? 0));
 
   async function handleClaim() {
     try {
@@ -240,7 +241,7 @@ export default function UserHome() {
   // Get time-based greeting
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
-  const displayName = user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'User';
+  const displayName = profile?.display_name || user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'User';
 
   if (isLoading) {
     return <HomeSkeleton />;
@@ -279,7 +280,7 @@ export default function UserHome() {
                 UNVERIFIED USER
               </span>
             )}
-            {hasOffers && (
+            {Number(avgRating) > 0 && (
               <div className="flex items-center gap-1 bg-accent-primary/10 px-2 py-0.5 rounded-full border border-accent-primary/20">
                 <Star size={10} className="text-accent-primary fill-accent-primary" />
                 <span className="text-[10px] font-bold text-accent-primary">{avgRating}</span>
@@ -352,11 +353,13 @@ export default function UserHome() {
           </div>
           {totalUnclaimed > 0 && (
             <p className="text-[10px] text-white/50 mt-2 text-center flex items-center justify-center gap-1">
-              <Percent size={10} /> Tax will be deducted at source base on country
+              <Percent size={10} /> If your country has a tax rate, it is taken off when you claim
             </p>
           )}
         </div>
       </motion.div>
+
+      <GettingStarted />
 
       {/* Stats Row */}
       <div className="grid grid-cols-3 gap-3">
@@ -366,8 +369,8 @@ export default function UserHome() {
         </div>
         <div className="glass rounded-xl p-3 border border-glass-border text-center">
           <p className="text-xs text-text-secondary">Earned</p>
-          <p className="text-xl font-bold text-accent-primary mt-0.5">
-            <NrtAmount value={totalEarned} hideUnit className="text-xl font-bold text-accent-primary" />
+          <p className="font-bold text-accent-primary mt-1 truncate" title={`${totalEarned} NRT`}>
+            <NrtAmount value={totalEarned >= 1 ? Math.round(totalEarned * 100) / 100 : totalEarned} hideUnit className="text-base font-bold text-accent-primary" />
           </p>
         </div>
         <div className="glass rounded-xl p-3 border border-glass-border text-center">
@@ -395,6 +398,12 @@ export default function UserHome() {
           ))}
         </div>
       </div>
+
+      <Link to="/earning-tasks" className="flex min-h-11 items-center gap-4 rounded-2xl bg-[#07380a] p-4 text-white transition-transform active:scale-[0.99]">
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/10 text-[#6fd835]"><Megaphone size={20} /></span>
+        <span className="min-w-0 flex-1"><span className="block font-bold">Earn with posts</span><span className="block text-xs text-white/80">Tell your followers about a campaign and get paid in NRT.</span></span>
+        <ArrowRight size={18} className="shrink-0" />
+      </Link>
 
       {/* Earnings Heatmap — GitHub-style */}
       <div className="glass rounded-[24px] p-5 border border-glass-border">
@@ -476,7 +485,7 @@ export default function UserHome() {
           )}
         </div>
         
-        {enrollmentCount === 0 ? (
+        {activeEnrollments.length === 0 ? (
           <div className="glass p-8 rounded-xl border border-glass-border flex flex-col items-center justify-center text-center">
             <Zap size={32} className="text-text-secondary mb-3 opacity-20" />
             <p className="text-sm font-bold text-text-primary mb-1">No Active Campaigns</p>
@@ -485,14 +494,14 @@ export default function UserHome() {
           </div>
         ) : (
           <div className="space-y-3">
-            {([...(userEnrollments || [])].sort((a: any, b: any) => {
+            {([...activeEnrollments].sort((a: any, b: any) => {
               const dateA = a.created_at || a.campaigns?.created_at || 0;
               const dateB = b.created_at || b.campaigns?.created_at || 0;
               return new Date(dateB).getTime() - new Date(dateA).getTime();
             })).slice(0, 2).map((en: any, i: number) => {
               const camp = en.campaigns;
               return (
-                <div 
+                <div role="button" tabIndex={0} onKeyDown={pressOnKey} 
                   onClick={() => {
                     setEarningCampaign(camp);
                   }}
@@ -526,7 +535,7 @@ export default function UserHome() {
                       <div className="flex-1 min-w-0">
                         <div className="flex justify-between items-start gap-2">
                           <div className="min-w-0 flex-1">
-                            <p className="font-bold text-text-primary text-sm flex items-center gap-2 min-w-0">
+                            <div className="font-bold text-text-primary text-sm flex items-center gap-2 min-w-0">
                               <MarqueeText text={camp?.title || 'Campaign'} className="min-w-0" />
                               {recentActivityRaw?.some((s: any) => s.campaign_id === camp.id && (new Date().getTime() - new Date(s.session_end).getTime() < 15 * 60 * 1000)) && (
                                 <span className="relative flex h-2 w-2 shrink-0">
@@ -534,12 +543,12 @@ export default function UserHome() {
                                   <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500"></span>
                                 </span>
                               )}
-                            </p>
-                            <p className="text-[10px] text-text-secondary mt-0.5 font-medium flex items-center gap-1 min-w-0">
+                            </div>
+                            <div className="text-[10px] text-text-secondary mt-0.5 font-medium flex items-center gap-1 min-w-0">
                               <MarqueeText text={(camp as any)?.creator_name || 'NetReward Partner'} className="max-w-[100px] inline-block text-text-secondary" />
                               <span className="shrink-0">•</span>
                               <span className="shrink-0">{(camp as any)?.category || 'General'}</span>
-                            </p>
+                            </div>
                           </div>
                           <div className="flex flex-col items-end shrink-0">
                             <p className="text-xs font-bold text-accent-primary">{Number(en.data_consumed_gb).toFixed(6)} GB</p>
@@ -555,7 +564,7 @@ export default function UserHome() {
                             />
                           </div>
                           <span className="text-[10px] font-black text-accent-primary">
-                            +<NrtAmount value={(en.nrt_earned || 0) + (en.unclaimed_nrt || 0)} hideUnit className="text-[10px] font-black text-accent-primary" /> NRT
+                            +<NrtAmount value={en.nrt_earned || 0} hideUnit className="text-[10px] font-black text-accent-primary" /> NRT
                           </span>
                         </div>
                       </div>

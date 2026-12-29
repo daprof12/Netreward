@@ -1,513 +1,195 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Search, Plus, Edit2, Trash2, X, Smartphone, Users, ShieldCheck, ShieldAlert, ShieldX, Shield, Activity, RefreshCw, MapPin, Wallet, Gift, Loader2, UserPlus } from 'lucide-react';
-import LocationSearch from '@/components/LocationSearch';
-import { useToastStore } from '@/stores/useToastStore';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { Eye, EyeOff, Loader2, Pencil, Trash2, UserCheck, UserX } from 'lucide-react';
+import { btn, Facts, Kind, List, Note, PageHead, Stats, Tag, Two, Window, type Tone } from '@/components/admin/list';
+import { count, countryOf, loadAll, sum, useRows, words } from '@/lib/adminList';
+import { confirmAction } from '@/lib/confirm';
+import { fetchProviderKeys } from '@/lib/providerKeys';
 import { supabase } from '@/lib/supabase';
+import { message, nrt, ui, when } from '@/lib/treasury';
+import { useCan } from '@/stores/useAdminAccess';
+import { useAuthStore } from '@/stores/useAuthStore';
+import { useToastStore } from '@/stores/useToastStore';
 import { usePageTitle } from '@/hooks/usePageTitle';
-import NrtAmount from '@/components/ui/NrtAmount';
 
-interface AdminUser {
-  id: string;
-  email: string;
-  role: 'user' | 'sp' | 'isp' | 'admin';
-  active_role: 'user' | 'sp' | 'isp' | 'admin';
-  is_sp: boolean;
-  is_isp: boolean;
-  display_name: string;
-  avatar_url: string | null;
-  country: string | null;
-  status: string;
-  kyc_user_status: string;
-  kyc_sp_status: string;
-  kyc_isp_status: string;
-  created_at: string;
-  nrt_balance: number;
-  device_count: number;
-  referral_count: number;
-  referral_bonus: number;
+const ROLE: Record<string, string> = { user: 'User', sp: 'Service provider', isp: 'Internet provider', store: 'Store', influencer: 'Creator', admin: 'Admin' };
+const STATUS: Record<string, [string, Tone]> = { active: ['Active', 'good'], suspended: ['Suspended', 'bad'], blocked: ['Blocked', 'bad'], pending: ['Pending', 'warn'] };
+const CHECK: Record<string, [string, Tone]> = { verified: ['Verified', 'good'], pending: ['Waiting for review', 'warn'], rejected: ['Refused', 'bad'], none: ['Not started', 'plain'] };
+const CHECKS = [['kyc_user_status', 'Person'], ['kyc_sp_status', 'Service provider'], ['kyc_isp_status', 'Internet provider'], ['kyc_store_status', 'Store']] as const;
+const ACCESS = [['is_sp', 'Service provider'], ['is_isp', 'Internet provider'], ['is_store', 'Store'], ['is_influencer', 'Creator']] as const;
+
+type CheckKey = (typeof CHECKS)[number][0];
+type AccessKey = (typeof ACCESS)[number][0];
+type Person = Record<CheckKey, string> & Record<AccessKey, boolean> & {
+  id: string; email: string; display_name: string; role: string; active_role: string; avatar_url: string | null; country: string; phone: string | null; status: string; created_at: string;
+  balance: number; devices: number; invited: number; bonus: number;
+};
+/** The most telling result of the four checks. */
+const checkOf = (u: Person) => ['pending', 'verified', 'rejected'].find(s => CHECKS.some(([k]) => u[k] === s)) ?? 'none';
+const partner = (u: Person) => (u.is_sp && u.kyc_sp_status === 'verified') || (u.is_isp && u.kyc_isp_status === 'verified') || (u.is_store && u.kyc_store_status === 'verified');
+
+async function load(): Promise<Person[]> {
+  const rows = await loadAll<any>((a, b) => supabase.from('users').select('*, wallets(nrt_balance), devices(id), referrals:referrals!referrer_id(reward_nrt)').order('created_at', { ascending: false }).order('id').range(a, b));
+  return rows.map(u => {
+    const invited = Array.isArray(u.referrals) ? u.referrals : [], wallet = Array.isArray(u.wallets) ? u.wallets[0] : u.wallets;
+    return {
+      ...u, email: u.email ?? '', display_name: u.display_name || u.email?.split('@')[0] || 'No name', active_role: u.active_role || u.role, status: u.status || 'active', country: countryOf(u.country),
+      ...Object.fromEntries(CHECKS.map(([k]) => [k, u[k] || 'none'])), ...Object.fromEntries(ACCESS.map(([k]) => [k, !!u[k]])),
+      balance: Number(wallet?.nrt_balance) || 0, devices: u.devices?.length ?? 0, invited: invited.length, bonus: sum(invited, (r: any) => r.reward_nrt),
+    };
+  });
 }
 
-const ROLES = ['user', 'sp', 'isp', 'admin'] as const;
-const STATUSES = ['active', 'suspended', 'pending'] as const;
-const KYC = ['verified', 'pending', 'rejected', 'none'] as const;
+const Face = ({ u, big }: { u: Person; big?: boolean }) => <span className={`${big ? 'w-12 h-12 text-lg' : 'w-9 h-9 text-sm'} rounded-full shrink-0 overflow-hidden bg-bg-secondary border border-glass-border flex items-center justify-center font-bold`} aria-hidden="true">{u.avatar_url ? <img src={u.avatar_url} alt="" className="w-full h-full object-cover" /> : u.display_name[0]?.toUpperCase()}</span>;
+const Status = ({ s }: { s: string }) => { const [l, t] = STATUS[s] ?? [words(s), 'plain' as Tone]; return <Tag tone={t}>{l}</Tag>; };
+const Check = ({ s }: { s: string }) => { const [l, t] = CHECK[s] ?? [words(s), 'plain' as Tone]; return <Tag tone={t}>{l}</Tag>; };
 
-const roleColor: Record<string, string> = { user: '#6366f1', sp: '#10B981', isp: '#3B82F6', admin: '#F59E0B' };
-const statusColor: Record<string, string> = { active: '#10B981', suspended: '#EF4444', pending: '#F59E0B' };
-const kycColor: Record<string, string> = { verified: '#10B981', pending: '#F59E0B', rejected: '#EF4444', none: '#6B7280' };
+export default function AdminUsers() {
+  usePageTitle('Admin — Users');
+  const owner = useCan('owner'), me = useAuthStore(s => s.user?.id);
+  const { showToast } = useToastStore();
+  const data = useRows(load, ['users']);
+  const rows = data.rows ?? [];
+  const [params] = useSearchParams();
+  const [picked, setPicked] = useState<Record<string, string>>({});
+  const [openId, setOpenId] = useState<string | null>(null), [edit, setEdit] = useState<Person | null>(null);
+  const shown = rows.find(u => u.id === openId) ?? null;
+  /** Admin accounts belong to the Owners. Nobody blocks or deletes their own account here. */
+  const mayChange = (u: Person) => owner || u.role !== 'admin';
 
-function Badge({ label, color }: { label: string; color: string }) {
+  const change = async (u: Person, updates: Partial<Person>, done: string) => {
+    const { data: hit, error } = await supabase.from('users').update(updates).eq('id', u.id).select('id');
+    if (error || !hit?.length) { showToast(error?.message || 'Nothing was changed. Refresh the page and try again.', 'error'); return false; }
+    showToast(done, 'success'); void data.reload(); return true;
+  };
+  const suspend = async (u: Person) => {
+    if (await confirmAction({ title: 'Suspend this person?', message: `${u.email} is signed out and cannot sign in or move NRT until you activate the account again.`, confirmLabel: 'Suspend', danger: true })) await change(u, { status: 'suspended' }, 'Account suspended.');
+  };
+  const remove = async (u: Person) => {
+    if (!(await confirmAction({ title: 'Delete this person?', message: `The name, email and login of ${u.email} are removed for good. Payment records stay, without the name.${u.balance > 0 ? ` This account still holds ${nrt(u.balance)}.` : ''}`, confirmLabel: 'Delete for good', typeToConfirm: 'DELETE', danger: true }))) return;
+    const { error } = await supabase.rpc('delete_user_data', { p_user_id: u.id });
+    if (error) return showToast(message(error), 'error');
+    setOpenId(null); showToast('Account deleted.', 'success'); void data.reload();
+  };
+
+  const week = rows.filter(u => Date.now() - +new Date(u.created_at) < 7 * 864e5).length;
   return (
-    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider capitalize" style={{ backgroundColor: `${color}20`, color }}>
-      {label}
-    </span>
-  );
-}
+    <div className="space-y-5">
+      <PageHead title="User Management" sub="Everyone with an account: what they may do, what they hold and whether they are verified." busy={data.busy} reload={data.reload} />
+      <Stats ready={!!data.rows} items={[
+        { label: 'All accounts', value: rows.length.toLocaleString('en-US'), note: `${week} new in 7 days`, pick: () => setPicked({}) },
+        { label: 'Verified partners', value: rows.filter(partner).length.toLocaleString('en-US'), note: 'Providers and stores' },
+        { label: 'Waiting for an identity check', value: rows.filter(u => checkOf(u) === 'pending').length.toLocaleString('en-US'), warn: rows.some(u => checkOf(u) === 'pending'), note: 'Press to see them', pick: () => setPicked({ check: 'pending' }) },
+        { label: 'Suspended or blocked', value: rows.filter(u => ['suspended', 'blocked'].includes(u.status)).length.toLocaleString('en-US'), note: 'Cannot sign in', pick: () => setPicked({ status: 'suspended' }) },
+      ]} />
+      <List data={data} name="Accounts" id={u => u.id} hint="Name, email, phone or country" start={params.get('q') ?? ''} picked={picked} setPicked={setPicked}
+        find={u => [u.display_name, u.email, u.phone, u.country]} ids={u => [u.id]} date={u => u.created_at}
+        filters={[
+          { key: 'role', label: 'Account type', of: u => u.role, names: ROLE, order: Object.keys(ROLE) },
+          { key: 'status', label: 'Status', of: u => (u.status === 'blocked' ? 'suspended' : u.status), names: s => STATUS[s]?.[0] ?? words(s) },
+          { key: 'check', label: 'Identity check', of: checkOf, names: s => CHECK[s]?.[0] ?? words(s), order: ['pending', 'verified', 'rejected', 'none'] },
+          { key: 'country', label: 'Country', of: u => u.country },
+        ]}
+        total={r => `${count(r.length, 'account')}, holding ${nrt(sum(r, u => u.balance))}`}
+        columns={[
+          { head: 'Person', sort: u => u.display_name.toLowerCase(), cell: u => <span className="flex items-center gap-3 min-w-0"><Face u={u} /><Two top={u.display_name} under={u.email} /></span> },
+          { head: 'Status', phone: 'side', sort: u => u.status, cell: u => <Status s={u.status} /> },
+          { head: 'Account type', sort: u => u.role, cell: u => <Kind>{ROLE[u.role] ?? words(u.role)}</Kind> },
+          { head: 'Identity', sort: checkOf, cell: u => <Check s={checkOf(u)} /> },
+          { head: 'Country', sort: u => u.country, cell: u => u.country },
+          { head: 'Holds', right: true, sort: u => u.balance, cell: u => <b>{nrt(u.balance)}</b> },
+          { head: 'Joined', phone: 'hide', sort: u => u.created_at, cell: u => <span className="whitespace-nowrap">{when(u.created_at)}</span> },
+        ]}
+        open={u => setOpenId(u.id)}
+        file={{ name: 'netreward-users', head: ['Name', 'Email', 'Phone', 'Country', 'Type', 'Status', 'Identity', 'NRT', 'Devices', 'Invited', 'Invite bonus NRT', 'Joined'], row: u => [u.display_name, u.email, u.phone, u.country, ROLE[u.role] ?? u.role, u.status, checkOf(u), u.balance, u.devices, u.invited, u.bonus, u.created_at] }}
+        empty="No accounts yet." />
 
-function KpiCard({ label, value, sub, icon: Icon, color, loading }: { label: string; value: string | number; sub: string; icon: any; color: string; loading?: boolean }) {
-  return (
-    <div className="glass p-4 rounded-2xl border border-glass-border">
-      <div className="flex justify-between items-start mb-2">
-        <div className="w-9 h-9 rounded-full flex items-center justify-center shrink-0" style={{ backgroundColor: `${color}20` }}>
-          <Icon size={18} style={{ color }} />
-        </div>
-        <span className="text-[10px] font-medium text-text-secondary whitespace-nowrap ml-2">{sub}</span>
-      </div>
-      <p className="text-xs text-text-secondary font-medium">{label}</p>
-      {loading ? (
-        <div className="h-7 flex items-center"><Loader2 size={16} className="animate-spin text-text-secondary" /></div>
-      ) : (
-        <h3 className="text-xl font-bold text-text-primary mt-0.5">{value}</h3>
-      )}
+      <Window open={!!shown} close={() => setOpenId(null)} title={shown?.display_name ?? 'Account'} wide>
+        {shown && <>
+          <div className="flex flex-wrap items-center gap-3"><Face u={shown} big /><div className="min-w-0 flex-1"><p className="text-sm text-text-secondary [overflow-wrap:anywhere]">{shown.email}</p><p className="flex flex-wrap gap-x-4 gap-y-1 mt-1"><Kind>{ROLE[shown.role] ?? words(shown.role)}</Kind><Status s={shown.status} /></p></div></div>
+          <Stats ready items={[{ label: 'Holds', value: nrt(shown.balance) }, { label: 'Devices', value: String(shown.devices) }, { label: 'Invited', value: String(shown.invited) }, { label: 'Invite bonus', value: nrt(shown.bonus) }]} />
+          <section><h3 className="font-bold mb-2">Identity checks</h3><dl className="grid sm:grid-cols-2 gap-2">{CHECKS.map(([k, l]) => <div key={k} className="flex justify-between items-center gap-3 border border-glass-border rounded-xl px-3.5 py-2.5 text-sm"><dt>{l}</dt><dd><Check s={shown[k]} /></dd></div>)}</dl></section>
+          <Facts rows={[
+            ['Uses the app as', ROLE[shown.active_role] ?? words(shown.active_role)], ['May also act as', ACCESS.filter(([k]) => shown[k]).map(([, l]) => l).join(', ')],
+            ['Country', shown.country], ['Phone', shown.phone], ['Joined', when(shown.created_at)], ['Account ID', shown.id.slice(0, 8).toUpperCase(), shown.id],
+          ]} />
+          <Keys u={shown} />
+          {mayChange(shown) ? <div className="flex flex-wrap gap-2">
+            <button className={btn.strong} onClick={() => { setEdit(shown); setOpenId(null); }}><Pencil size={16} aria-hidden="true" />Edit</button>
+            {shown.id !== me && (shown.status === 'active' ? <button className={btn.bad} onClick={() => suspend(shown)}><UserX size={16} aria-hidden="true" />Suspend</button> : <button className={btn.good} onClick={() => change(shown, { status: 'active' }, 'Account is active again.')}><UserCheck size={16} aria-hidden="true" />Activate</button>)}
+            {shown.id !== me && <button className={`${btn.bad} sm:ml-auto`} onClick={() => remove(shown)}><Trash2 size={16} aria-hidden="true" />Delete</button>}
+          </div> : <Note tone="plain">Only an Owner can change an admin account.</Note>}
+        </>}
+      </Window>
+      <Window open={!!edit} close={() => setEdit(null)} title={`Edit ${edit?.display_name ?? ''}`}>{edit && <Edit key={edit.id} u={edit} own={edit.id === me} save={x => change(edit, x, 'Changes saved.')} close={() => setEdit(null)} />}</Window>
     </div>
   );
 }
 
-export default function AdminUsers() {
-  usePageTitle('Admin — Users');
-  const { showToast } = useToastStore();
-  const [users, setUsers] = useState<AdminUser[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
-  const [viewUser, setViewUser] = useState<AdminUser | null>(null);
-  const [editUser, setEditUser] = useState<AdminUser | null>(null);
-  const [showCreateForm, setShowCreateForm] = useState(false);
-  const [activeTab, setActiveTab] = useState<'account' | 'sp' | 'isp'>('account');
-  const [spKeys, setSpKeys] = useState<any>(null);
-  const [ispKeys, setIspKeys] = useState<any>(null);
-
-  const fetchUsers = useCallback(async () => {
-    setLoading(true);
-    try {
-      const { data, error } = await supabase
-        .from('users')
-        .select('*, wallets(nrt_balance), devices(id), referrals:referrals!referrer_id(reward_nrt)')
-        .order('created_at', { ascending: false });
-
-      if (error) throw error;
-
-      setUsers((data || []).map((u: any) => {
-        const wallet = Array.isArray(u.wallets) ? u.wallets[0] : u.wallets;
-        const referrals = Array.isArray(u.referrals) ? u.referrals : [];
-        return {
-          ...u,
-          display_name: u.display_name || u.email?.split('@')[0] || '',
-          nrt_balance: wallet?.nrt_balance || 0,
-          device_count: u.devices?.length || 0,
-          referral_count: referrals.length,
-          referral_bonus: referrals.reduce((sum: number, r: any) => sum + (Number(r.reward_nrt) || 0), 0),
-          kyc_user_status: u.kyc_user_status || 'none',
-          kyc_sp_status: u.kyc_sp_status || 'none',
-          kyc_isp_status: u.kyc_isp_status || 'none',
-          status: u.status || 'active',
-          country: u.country || 'Unknown',
-        };
-      }));
-    } catch (e: any) { console.error('Fetch users:', e); }
-    finally { setLoading(false); }
-  }, []);
-
-  useEffect(() => { fetchUsers(); }, [fetchUsers]);
-
-  const filtered = useMemo(() => users.filter(u => {
-    const q = search.toLowerCase();
-    return !q || u.email.toLowerCase().includes(q) || (u.display_name || '').toLowerCase().includes(q) || (u.country || '').toLowerCase().includes(q);
-  }), [users, search]);
-
-  const fetchKeys = async (user: AdminUser) => {
-    setSpKeys(null);
-    setIspKeys(null);
-    if (user.is_sp) {
-      // Fetch SP profile to get sp_profiles.id, then fetch services
-      const { data: spProfile } = await supabase.from('sp_profiles').select('id').eq('user_id', user.id).maybeSingle();
-      if (spProfile) {
-        const { data: svcData } = await supabase.from('services').select('id, name, api_key, category, status, verified').eq('sp_id', spProfile.id).order('created_at', { ascending: false });
-        setSpKeys(svcData || []);
-      }
-    }
-    if (user.is_isp) {
-      // Fetch ISP profile to get isp_profiles.id, then fetch networks
-      const { data: ispProfile } = await supabase.from('isp_profiles').select('id').eq('user_id', user.id).maybeSingle();
-      if (ispProfile) {
-        const { data: netData } = await supabase.from('networks').select('id, name, api_key, category, verified').eq('isp_id', ispProfile.id).order('created_at', { ascending: false });
-        setIspKeys(netData || []);
-      }
-    }
-  };
-
+/** Services and networks of a provider. Keys stay hidden until someone asks to see one. */
+function Keys({ u }: { u: Person }) {
+  const mayServices = useCan('services'), mayNetworks = useCan('networks');
+  const sp = u.is_sp && mayServices, isp = u.is_isp && mayNetworks;
+  const [items, setItems] = useState<{ id: string; name: string; kind: string; ok: boolean; key?: string }[] | null>(null);
+  const [error, setError] = useState(''), [seen, setSeen] = useState('');
   useEffect(() => {
-    if (viewUser) {
-      setActiveTab('account');
-      fetchKeys(viewUser);
-    }
-  }, [viewUser]);
-
-  const updateUser = async (id: string, updates: Record<string, unknown>) => {
-    try {
-      const { error } = await supabase.from('users').update(updates).eq('id', id);
-      if (error) throw error;
-      setUsers(prev => prev.map(u => u.id === id ? { ...u, ...updates } as AdminUser : u));
-      showToast('User updated.', 'success');
-    } catch (e: any) { showToast(e.message || 'Update failed', 'error'); }
-  };
-
-  const handleDelete = async (user: AdminUser) => {
-    if (!confirm(`Delete user ${user.email}?`)) return;
-    try {
-      const { error } = await supabase.from('users').delete().eq('id', user.id);
-      if (error) throw error;
-      setUsers(prev => prev.filter(u => u.id !== user.id));
-      showToast('User deleted.', 'success');
-    } catch (e: any) { showToast(e.message || 'Delete failed', 'error'); }
-  };
-
+    if (!sp && !isp) return;
+    let on = true;
+    (async () => {
+      const read = async (kind: string, table: string, col: string, profile: string) => {
+        const p = await supabase.from(profile).select('id').eq('user_id', u.id).maybeSingle();
+        if (p.error) throw p.error;
+        if (!p.data) return [];
+        const r = await supabase.from(table).select('id, name, verified').eq(col, p.data.id).order('created_at', { ascending: false });
+        if (r.error) throw r.error;
+        return r.data.map(x => ({ id: x.id as string, name: x.name as string, kind, ok: !!x.verified }));
+      };
+      const [keys, a, b] = await Promise.all([fetchProviderKeys(), sp ? read('Service', 'services', 'sp_id', 'sp_profiles') : [], isp ? read('Network', 'networks', 'isp_id', 'isp_profiles') : []]);
+      if (on) setItems([...a, ...b].map(x => ({ ...x, key: keys.get(x.id) })));
+    })().catch(e => { if (on) setError(message(e)); });
+    return () => { on = false; };
+  }, [u.id, sp, isp]);
+  if (!sp && !isp) return null;
   return (
-    <motion.div className="space-y-5" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-black">User Management</h1>
-          <p className="text-sm text-text-secondary">{loading ? 'Loading...' : `${users.length} registered accounts`}</p>
-        </div>
-        <div className="flex gap-2">
-          <button onClick={fetchUsers} className="p-2 bg-bg-secondary border border-glass-border rounded-xl hover:bg-glass-bg transition-colors">
-            <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
-          </button>
-          <button onClick={() => setShowCreateForm(true)} className="flex items-center gap-2 px-4 py-2 bg-accent-primary text-white rounded-xl text-sm font-bold shadow-lg shadow-accent-primary/20 hover:opacity-90 transition-all">
-            <Plus size={16} /> Add User
-          </button>
-        </div>
+    <section><h3 className="font-bold mb-2">Services and networks</h3>
+      {error ? <p role="alert" className={`text-sm ${ui.bad}`}>{error}</p> : !items ? <Loader2 className="animate-spin text-text-secondary" size={18} /> : !items.length ? <p className="text-sm text-text-secondary">None yet.</p>
+        : <ul className="space-y-2">{items.map(x => <li key={x.id} className="border border-glass-border rounded-xl px-3.5 py-2.5 text-sm">
+          <div className="flex justify-between items-center gap-3"><Two top={x.name} under={x.kind} /><Tag tone={x.ok ? 'good' : 'warn'}>{x.ok ? 'Approved' : 'Not approved'}</Tag></div>
+          {x.key && <div className="flex items-center gap-2 mt-2"><code className="flex-1 min-w-0 text-xs break-all">{seen === x.id ? x.key : 'API key hidden'}</code><button className={`${ui.soft} !min-h-10 !px-3`} onClick={() => setSeen(s => (s === x.id ? '' : x.id))}>{seen === x.id ? <EyeOff size={15} /> : <Eye size={15} />}{seen === x.id ? 'Hide' : 'Show'}</button></div>}
+        </li>)}</ul>}
+    </section>
+  );
+}
+
+function Edit({ u, own, save, close }: { u: Person; own: boolean; save: (x: Partial<Person>) => Promise<boolean>; close: () => void }) {
+  const owner = useCan('owner'), review = useCan('kyc');
+  const [f, setF] = useState(u), [error, setError] = useState(''), [busy, setBusy] = useState(false);
+  // Only what was changed is sent, so a change made elsewhere in the meantime is not undone.
+  const changed = useMemo(() => Object.fromEntries((['display_name', 'role', 'active_role', 'status', ...CHECKS.map(c => c[0]), ...ACCESS.map(a => a[0])] as (keyof Person)[]).filter(k => f[k] !== u[k]).map(k => [k, f[k]])) as Partial<Person>, [f, u]);
+  const roles = Object.keys(ROLE).filter(r => owner || r !== 'admin');
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (f.display_name.trim().length < 2) return setError('The name needs at least 2 letters.');
+    if (!Object.keys(changed).length) return close();
+    if (changed.role === 'admin' && !(await confirmAction({ title: 'Make this person an admin?', message: `${u.email} can open the admin area. What they may do there is set under Admin roles.`, confirmLabel: 'Make admin', danger: true }))) return;
+    if (changed.status && changed.status !== 'active' && !(await confirmAction({ title: 'Lock this account?', message: `${u.email} is signed out and cannot sign in or move NRT until you activate the account again.`, confirmLabel: 'Lock account', danger: true }))) return;
+    setBusy(true); const ok = await save(changed.display_name ? { ...changed, display_name: changed.display_name.trim() } : changed); setBusy(false);
+    if (ok) close();
+  };
+  const pick = (k: keyof Person, label: string, options: [string, string][], off?: boolean) => <div><label className={ui.label} htmlFor={`u-${k}`}>{label}</label><select id={`u-${k}`} disabled={off} className={ui.input} value={String(f[k])} onChange={e => setF({ ...f, [k]: e.target.value })}>{options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>;
+  const checks = Object.entries(CHECK).map(([k, [l]]) => [k, l] as [string, string]);
+  return (
+    <form onSubmit={submit} className="space-y-4" noValidate>
+      <div><label className={ui.label} htmlFor="u-name">Name</label><input id="u-name" maxLength={60} className={ui.input} value={f.display_name} onChange={e => setF({ ...f, display_name: e.target.value })} /></div>
+      <div className="grid sm:grid-cols-2 gap-3">
+        {pick('role', 'Account type', roles.map(r => [r, ROLE[r]]), own)}
+        {pick('active_role', 'Uses the app as', roles.map(r => [r, ROLE[r]]))}
+        {pick('status', 'Status', [...new Set(['active', 'suspended', 'pending', u.status])].map(s => [s, STATUS[s]?.[0] ?? words(s)]), own)}
       </div>
-
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <KpiCard label="Total Users" value={users.length.toLocaleString()} sub="registered accounts" icon={Users} color="#3B82F6" loading={loading} />
-        <KpiCard label="Verified Partners" value={users.filter(u => u.is_sp && u.kyc_sp_status === 'verified' || u.is_isp && u.kyc_isp_status === 'verified').length.toLocaleString()} sub="SPs & ISPs" icon={ShieldCheck} color="#10B981" loading={loading} />
-        <KpiCard label="Active Status" value={users.filter(u => u.status === 'active').length.toLocaleString()} sub="currently active" icon={Activity} color="#8B5CF6" loading={loading} />
-        <KpiCard label="Pending KYC" value={users.filter(u => [u.kyc_user_status, u.kyc_sp_status, u.kyc_isp_status].includes('pending')).length.toLocaleString()} sub="requires review" icon={UserPlus} color="#F59E0B" loading={loading} />
-      </div>
-
-      <div className="flex flex-wrap gap-3">
-        <div className="relative flex-1 min-w-[200px]">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" />
-          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by name, email, or country..." className="w-full bg-bg-secondary border border-glass-border rounded-xl pl-9 pr-4 py-2.5 text-sm outline-none focus:border-accent-primary transition-colors" />
-        </div>
-      </div>
-
-      <div className="bg-bg-card border border-glass-border rounded-xl overflow-hidden shadow-sm">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-bg-secondary/50 border-b border-glass-border">
-              <tr>
-                <th className="text-left px-6 py-4 text-[10px] font-black text-text-secondary uppercase tracking-wider">User</th>
-                <th className="text-left px-6 py-4 text-[10px] font-black text-text-secondary uppercase tracking-wider">Active Role</th>
-                <th className="text-left px-6 py-4 text-[10px] font-black text-text-secondary uppercase tracking-wider">Country</th>
-                <th className="text-left px-6 py-4 text-[10px] font-black text-text-secondary uppercase tracking-wider">Balance</th>
-                <th className="text-left px-6 py-4 text-[10px] font-black text-text-secondary uppercase tracking-wider">Referrals</th>
-                <th className="text-left px-6 py-4 text-[10px] font-black text-text-secondary uppercase tracking-wider">Bonus</th>
-                <th className="text-left px-6 py-4 text-[10px] font-black text-text-secondary uppercase tracking-wider">Devices</th>
-                <th className="text-right px-6 py-4 text-[10px] font-black text-text-secondary uppercase tracking-wider">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-glass-border">
-              {filtered.map(user => (
-                <tr key={user.id} onClick={() => setViewUser(user)} className="hover:bg-bg-secondary/30 transition-colors cursor-pointer group">
-                  <td className="px-6 py-4">
-                    <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-full bg-bg-secondary border border-glass-border flex items-center justify-center overflow-hidden shrink-0">
-                        {user.avatar_url ? (
-                          <img src={user.avatar_url} alt="" className="w-full h-full object-cover" />
-                        ) : (
-                          <Users size={14} className="text-text-secondary" />
-                        )}
-                      </div>
-                      <div className="min-w-0">
-                        <p className="font-bold text-text-primary truncate">{user.display_name}</p>
-                        <p className="text-[10px] text-text-secondary truncate">{user.email}</p>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-6 py-4"><Badge label={user.active_role || user.role} color={roleColor[user.active_role || user.role]} /></td>
-                  <td className="px-6 py-4">
-                    <div className="flex items-center gap-1.5 text-text-secondary">
-                      <MapPin size={12} className="shrink-0" />
-                      <span className="truncate max-w-[80px]">{user.country}</span>
-                    </div>
-                  </td>
-                  <td className="px-6 py-4 font-bold text-accent-primary">{Number(user.nrt_balance || 0).toLocaleString()} NRT</td>
-                  <td className="px-6 py-4 text-text-primary font-medium">{user.referral_count}</td>
-                  <td className="px-6 py-4 text-emerald-500 font-bold">+{user.referral_bonus.toFixed(1)}</td>
-                  <td className="px-6 py-4">
-                    <div className="flex items-center gap-1.5 font-bold text-text-primary">
-                      <Smartphone size={12} className="text-accent-primary" />
-                      {user.device_count}
-                    </div>
-                  </td>
-                  <td className="px-6 py-4 text-right">
-                    <div className="flex items-center gap-2 justify-end opacity-0 group-hover:opacity-100 transition-opacity">
-                      {user.status === 'active'
-                        ? <button onClick={(e) => { e.stopPropagation(); updateUser(user.id, { status: 'suspended' }); }} className="px-2 py-1 bg-red-500/10 text-red-500 rounded-md text-[10px] font-bold">Suspend</button>
-                        : <button onClick={(e) => { e.stopPropagation(); updateUser(user.id, { status: 'active' }); }} className="px-2 py-1 bg-emerald-500/10 text-emerald-500 rounded-md text-[10px] font-bold">Activate</button>
-                      }
-                      <button onClick={(e) => { e.stopPropagation(); setEditUser({ ...user }); }} className="p-2 text-text-secondary hover:text-accent-primary hover:bg-accent-primary/10 rounded-lg transition-colors"><Edit2 size={14} /></button>
-                      <button onClick={(e) => { e.stopPropagation(); handleDelete(user); }} className="p-2 text-text-secondary hover:text-destructive hover:bg-destructive/10 rounded-lg transition-colors"><Trash2 size={14} /></button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* View User Modal */}
-      <AnimatePresence>
-        {viewUser && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onClick={() => setViewUser(null)}>
-            <motion.div initial={{ scale: 0.9 }} animate={{ scale: 1 }} exit={{ scale: 0.9 }}
-              className="bg-bg-card border border-glass-border rounded-2xl w-full max-w-2xl overflow-hidden max-h-[90vh] flex flex-col" onClick={e => e.stopPropagation()}>
-
-              <div className="p-5 border-b border-glass-border flex justify-between items-center bg-bg-secondary shrink-0">
-                <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-xl bg-accent-primary/20 text-accent-primary flex items-center justify-center overflow-hidden border border-accent-primary/30">
-                    {viewUser.avatar_url ? (
-                      <img src={viewUser.avatar_url} alt="" className="w-full h-full object-cover" />
-                    ) : (
-                      <span className="text-xl font-black">{viewUser.display_name[0]}</span>
-                    )}
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-lg leading-tight">{viewUser.display_name}</h3>
-                    <p className="text-xs text-text-secondary">{viewUser.email}</p>
-                  </div>
-                </div>
-                <button onClick={() => setViewUser(null)} className="p-1.5 rounded-full hover:bg-glass-border transition-colors"><X size={16} /></button>
-              </div>
-
-              {/* Tabs */}
-              <div className="flex border-b border-glass-border bg-bg-secondary px-5 shrink-0 overflow-x-auto scrollbar-hide">
-                {[
-                  { id: 'account' as const, label: 'Account Summary' },
-                  ...(viewUser.is_sp ? [{ id: 'sp' as const, label: 'Service Provider' }] : []),
-                  ...(viewUser.is_isp ? [{ id: 'isp' as const, label: 'ISP Network' }] : []),
-                ].map(t => (
-                  <button key={t.id} onClick={() => setActiveTab(t.id)}
-                    className={`px-4 py-3 text-xs font-bold uppercase tracking-wider transition-all border-b-2 whitespace-nowrap ${activeTab === t.id ? 'border-accent-primary text-accent-primary' : 'border-transparent text-text-secondary hover:text-text-primary'}`}>
-                    {t.label}
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex-1 overflow-y-auto p-5">
-                {activeTab === 'account' && (
-                  <div className="space-y-6">
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                      {[
-                        { icon: Activity, label: 'Status', value: viewUser.status, color: statusColor[viewUser.status] },
-                        { icon: Wallet, label: 'Balance', value: `${viewUser.nrt_balance.toLocaleString(undefined, { maximumFractionDigits: 7 })}`, color: '#6366f1' },
-                        { icon: Gift, label: 'Referrals', value: viewUser.referral_count.toString(), color: '#10B981' },
-                        { icon: Smartphone, label: 'Devices', value: viewUser.device_count.toString(), color: '#f59e0b' },
-                      ].map(stat => (
-                        <div key={stat.label} className="glass p-3 rounded-xl border border-glass-border flex flex-col items-center">
-                          <stat.icon size={16} style={{ color: stat.color }} className="mb-1" />
-                          <p className="text-[8px] text-text-secondary uppercase font-bold">{stat.label}</p>
-                          <p className="text-sm font-black text-text-primary">{stat.value}</p>
-                        </div>
-                      ))}
-                    </div>
-
-                    <div>
-                      <h4 className="text-[10px] font-black text-text-secondary uppercase mb-3">Role KYC Verification</h4>
-                      <div className="grid grid-cols-3 gap-3">
-                        {[
-                          { label: 'Standard User', roleKey: 'kyc_user_status', active: true, color: roleColor.user, isActiveRole: (viewUser.active_role || viewUser.role) === 'user', status: viewUser.kyc_user_status },
-                          { label: 'Service Provider', roleKey: 'kyc_sp_status', active: viewUser.is_sp, color: roleColor.sp, isActiveRole: (viewUser.active_role || viewUser.role) === 'sp', status: viewUser.kyc_sp_status },
-                          { label: 'ISP Network', roleKey: 'kyc_isp_status', active: viewUser.is_isp, color: roleColor.isp, isActiveRole: (viewUser.active_role || viewUser.role) === 'isp', status: viewUser.kyc_isp_status },
-                        ].map(r => {
-                          const s = (r.status || 'none') as string;
-                          const shieldColor = s === 'verified' ? '#10B981' : s === 'pending' ? '#F59E0B' : s === 'rejected' ? '#EF4444' : '#6B7280';
-                          const ShieldIcon = s === 'verified' ? ShieldCheck : s === 'pending' ? ShieldAlert : s === 'rejected' ? ShieldX : Shield;
-                          return (
-                            <div key={r.label} className={`p-3 rounded-xl border relative flex flex-col items-center gap-1.5 ${r.active ? 'border-glass-border' : 'border-glass-border opacity-40'}`}>
-                              {r.isActiveRole && <div className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-accent-primary shadow-[0_0_8px_rgba(var(--accent-primary-rgb),0.8)]" />}
-                              <ShieldIcon size={22} style={{ color: shieldColor }} />
-                              <span className="text-[9px] font-black text-center leading-tight uppercase">{r.label}</span>
-                              <span className="text-[8px] font-bold capitalize" style={{ color: shieldColor }}>{s === 'none' ? 'Not Started' : s}</span>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    <div className="glass rounded-xl border border-glass-border overflow-hidden">
-                      {[
-                        { label: 'User ID', value: viewUser.id },
-                        { label: 'Base Role', value: viewUser.role.toUpperCase() },
-                        { label: 'Joined Date', value: new Date(viewUser.created_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) },
-                        { label: 'Primary Email', value: viewUser.email },
-                        { label: 'Region/Country', value: viewUser.country },
-                        { label: 'Total Referral Bonus', value: `${Number(viewUser.referral_bonus || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 6 })} NRT` },
-                      ].map((item, i) => (
-                        <div key={item.label} className={`flex items-center justify-between p-3.5 ${i !== 5 ? 'border-b border-glass-border' : ''}`}>
-                          <span className="text-[10px] font-black text-text-secondary uppercase">{item.label}</span>
-                          <span className="text-xs font-bold text-text-primary">{item.value}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {activeTab === 'sp' && (
-                  <div className="space-y-6">
-                    <div className="glass p-5 rounded-xl border border-glass-border flex justify-between items-center bg-emerald-500/5">
-                      <div>
-                        <p className="text-[10px] text-text-secondary uppercase font-bold mb-1">Service Provider Verification</p>
-                        <Badge label={viewUser.kyc_sp_status || 'none'} color={kycColor[viewUser.kyc_sp_status || 'none']} />
-                      </div>
-                      {viewUser.kyc_sp_status === 'verified' ? <ShieldCheck size={32} className="text-emerald-500 opacity-60" /> : viewUser.kyc_sp_status === 'pending' ? <ShieldAlert size={32} className="text-amber-500 opacity-60" /> : <ShieldX size={32} className="text-red-500 opacity-60" />}
-                    </div>
-
-                    <div className="space-y-4">
-                      <h4 className="text-[10px] font-black text-text-secondary uppercase px-1">Services & API Keys</h4>
-                      {!spKeys || spKeys.length === 0 ? (
-                        <div className="bg-bg-secondary p-4 rounded-xl border border-glass-border text-center">
-                          <p className="text-xs text-text-secondary">No services registered</p>
-                        </div>
-                      ) : (
-                        <div className="grid gap-3">
-                          {spKeys.map((svc: any) => (
-                            <div key={svc.id} className="bg-bg-secondary p-4 rounded-xl border border-glass-border space-y-2">
-                              <div className="flex items-center justify-between">
-                                <span className="text-xs font-bold text-text-primary">{svc.name}</span>
-                                <Badge label={svc.verified ? 'Verified' : svc.status} color={svc.verified ? '#10B981' : '#F59E0B'} />
-                              </div>
-                              <p className="text-[9px] text-text-secondary uppercase font-black">API Key</p>
-                              <p className="text-xs font-mono text-text-primary break-all">{svc.api_key || 'Not generated'}</p>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                {activeTab === 'isp' && (
-                  <div className="space-y-6">
-                    <div className="glass p-5 rounded-xl border border-glass-border flex justify-between items-center bg-blue-500/5">
-                      <div>
-                        <p className="text-[10px] text-text-secondary uppercase font-bold mb-1">ISP Network Authority</p>
-                        <Badge label={viewUser.kyc_isp_status || 'none'} color={kycColor[viewUser.kyc_isp_status || 'none']} />
-                      </div>
-                      {viewUser.kyc_isp_status === 'verified' ? <ShieldCheck size={32} className="text-blue-500 opacity-60" /> : viewUser.kyc_isp_status === 'pending' ? <ShieldAlert size={32} className="text-amber-500 opacity-60" /> : <ShieldX size={32} className="text-red-500 opacity-60" />}
-                    </div>
-
-                    <div className="space-y-4">
-                      <h4 className="text-[10px] font-black text-text-secondary uppercase px-1">Networks & API Keys</h4>
-                      {!ispKeys || ispKeys.length === 0 ? (
-                        <div className="bg-bg-secondary p-4 rounded-xl border border-glass-border text-center">
-                          <p className="text-xs text-text-secondary">No networks registered</p>
-                        </div>
-                      ) : (
-                        <div className="grid gap-3">
-                          {ispKeys.map((net: any) => (
-                            <div key={net.id} className="bg-bg-secondary p-4 rounded-xl border border-glass-border space-y-2">
-                              <div className="flex items-center justify-between">
-                                <span className="text-xs font-bold text-text-primary">{net.name}</span>
-                                <Badge label={net.verified ? 'Verified' : 'Pending'} color={net.verified ? '#10B981' : '#F59E0B'} />
-                              </div>
-                              <p className="text-[9px] text-text-secondary uppercase font-black">API Key</p>
-                              <p className="text-xs font-mono text-text-primary break-all">{net.api_key || 'Not generated'}</p>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <div className="p-4 border-t border-glass-border bg-bg-secondary shrink-0 flex gap-3">
-                <button onClick={() => { setEditUser({ ...viewUser }); setViewUser(null); }}
-                  className="flex-1 py-3 bg-accent-primary text-white rounded-xl text-xs font-black uppercase tracking-widest flex items-center justify-center gap-2 hover:opacity-90 transition-all shadow-lg shadow-accent-primary/20">
-                  <Edit2 size={14} /> Update Account Records
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Edit User Modal (Simplified logic, reuse styles) */}
-      <AnimatePresence>
-        {editUser && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onClick={() => setEditUser(null)}>
-            <motion.div initial={{ scale: 0.9 }} animate={{ scale: 1 }} exit={{ scale: 0.9 }}
-              className="bg-bg-card border border-glass-border rounded-2xl w-full max-w-md overflow-hidden" onClick={e => e.stopPropagation()}>
-              <div className="p-4 border-b border-glass-border flex justify-between items-center bg-bg-secondary">
-                <h3 className="font-bold">Edit User Data</h3>
-                <button onClick={() => setEditUser(null)} className="p-1 rounded-full hover:bg-glass-border"><X size={16} /></button>
-              </div>
-              <div className="p-5 space-y-4">
-                <div>
-                  <label className="text-[10px] font-black text-text-secondary uppercase mb-1.5 block">Display Name</label>
-                  <input value={editUser.display_name} onChange={e => setEditUser({ ...editUser, display_name: e.target.value })} className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-2.5 text-sm" />
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-[10px] font-black text-text-secondary uppercase mb-1.5 block">Base Role</label>
-                    <select value={editUser.role} onChange={e => setEditUser({ ...editUser, role: e.target.value as any })} className="w-full bg-bg-secondary border border-glass-border rounded-xl px-3 py-2.5 text-sm outline-none">
-                      {ROLES.map(r => <option key={r} value={r}>{r.toUpperCase()}</option>)}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="text-[10px] font-black text-text-secondary uppercase mb-1.5 block">Active Role</label>
-                    <select value={editUser.active_role} onChange={e => setEditUser({ ...editUser, active_role: e.target.value as any })} className="w-full bg-bg-secondary border border-glass-border rounded-xl px-3 py-2.5 text-sm outline-none">
-                      {ROLES.map(r => <option key={r} value={r}>{r.toUpperCase()}</option>)}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="text-[10px] font-black text-text-secondary uppercase mb-1.5 block">Status</label>
-                    <select value={editUser.status} onChange={e => setEditUser({ ...editUser, status: e.target.value as any })} className="w-full bg-bg-secondary border border-glass-border rounded-xl px-3 py-2.5 text-sm outline-none">
-                      {STATUSES.map(s => <option key={s} value={s}>{s.toUpperCase()}</option>)}
-                    </select>
-                  </div>
-                  <div className="col-span-2 space-y-3">
-                    <p className="text-[10px] font-black text-text-secondary uppercase">Per-Role KYC Status</p>
-                    <div className="grid grid-cols-3 gap-3">
-                      {[
-                        { key: 'kyc_user_status' as const, label: 'User KYC' },
-                        { key: 'kyc_sp_status' as const, label: 'SP KYC' },
-                        { key: 'kyc_isp_status' as const, label: 'ISP KYC' },
-                      ].map(({ key, label }) => (
-                        <div key={key}>
-                          <label className="text-[10px] font-black text-text-secondary uppercase mb-1.5 block">{label}</label>
-                          <select value={(editUser as any)[key] || 'none'} onChange={e => setEditUser({ ...editUser, [key]: e.target.value } as any)} className="w-full bg-bg-secondary border border-glass-border rounded-xl px-3 py-2 text-xs outline-none">
-                            {KYC.map(k => <option key={k} value={k}>{k.toUpperCase()}</option>)}
-                          </select>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-                <div className="flex gap-4 p-3 bg-bg-secondary border border-glass-border rounded-xl">
-                  <label className="flex items-center gap-2 text-sm font-bold cursor-pointer">
-                    <input type="checkbox" checked={editUser.is_sp} onChange={e => setEditUser({ ...editUser, is_sp: e.target.checked })} className="w-4 h-4 rounded accent-emerald-500 bg-bg-primary border-glass-border" />
-                    SP Access
-                  </label>
-                  <label className="flex items-center gap-2 text-sm font-bold cursor-pointer">
-                    <input type="checkbox" checked={editUser.is_isp} onChange={e => setEditUser({ ...editUser, is_isp: e.target.checked })} className="w-4 h-4 rounded accent-blue-500 bg-bg-primary border-glass-border" />
-                    ISP Access
-                  </label>
-                </div>
-              </div>
-              <div className="p-4 border-t border-glass-border bg-bg-secondary flex gap-3">
-                <button onClick={() => setEditUser(null)} className="flex-1 py-2.5 rounded-xl bg-bg-primary border border-glass-border text-xs font-bold uppercase hover:bg-glass-bg transition-colors">Cancel</button>
-                <button onClick={() => { updateUser(editUser.id, { display_name: editUser.display_name, status: editUser.status, kyc_user_status: (editUser as any).kyc_user_status, kyc_sp_status: (editUser as any).kyc_sp_status, kyc_isp_status: (editUser as any).kyc_isp_status, role: editUser.role, active_role: editUser.active_role, is_sp: editUser.is_sp, is_isp: editUser.is_isp }); setEditUser(null); }} className="flex-1 py-2.5 rounded-xl bg-accent-primary text-white text-xs font-bold uppercase hover:opacity-90 transition-opacity">Save Changes</button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </motion.div>
+      <fieldset><legend className={ui.label}>May also act as</legend><div className="grid sm:grid-cols-2 gap-x-3">{ACCESS.map(([k, l]) => <label key={k} className="flex items-center gap-3 min-h-11 text-sm cursor-pointer"><input type="checkbox" className="w-5 h-5 accent-emerald-600" checked={f[k]} onChange={e => setF({ ...f, [k]: e.target.checked })} />{l}</label>)}</div></fieldset>
+      <fieldset><legend className={ui.label}>Identity checks</legend>{review ? <p className="text-xs text-text-secondary mb-2">Use KYC Review to decide a request. A change here skips the documents and tells nobody.</p> : <p className="text-xs text-text-secondary mb-2">Your role does not include identity checks.</p>}<div className="grid sm:grid-cols-2 gap-3">{CHECKS.map(([k, l]) => <div key={k}>{pick(k, l, checks, !review)}</div>)}</div></fieldset>
+      {error && <p role="alert" className={`text-sm ${ui.bad}`}>{error}</p>}
+      <div className="flex gap-2 justify-end"><button type="button" className={btn.soft} onClick={close}>Cancel</button><button className={btn.strong} disabled={busy}>{busy ? 'Saving' : 'Save'}</button></div>
+    </form>
   );
 }

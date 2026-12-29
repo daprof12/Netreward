@@ -5,9 +5,10 @@ import { useAuthStore } from '@/stores/useAuthStore';
 export interface UserProfile {
   id: string;
   email: string;
-  role: 'user' | 'sp' | 'isp' | 'admin';
+  role: 'user' | 'sp' | 'isp' | 'store' | 'admin';
   display_name: string | null;
   phone: string | null;
+  country: string | null;
   avatar_url: string | null;
   kyc_verified: boolean;
 }
@@ -51,7 +52,7 @@ export function useProfile() {
   });
 
   const switchRoleMutation = useMutation({
-    mutationFn: async (newRole: 'user' | 'sp' | 'isp') => {
+    mutationFn: async (newRole: 'user' | 'sp' | 'isp' | 'store') => {
       if (!user) throw new Error('Not authenticated');
       const { data, error } = await supabase.rpc('switch_user_role', { new_role: newRole });
       if (error) throw error;

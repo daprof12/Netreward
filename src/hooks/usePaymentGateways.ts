@@ -46,22 +46,15 @@ const CLIENT_KEY_FIELD: Partial<Record<GatewayId, string>> = {
 };
 
 export function usePaymentGateways() {
-  // Fetch all non-OPay gateway configs from kv_settings in one query
-  const kvKeys = GATEWAY_REGISTRY
-    .filter(g => g.id !== 'opay')
-    .map(g => g.kvKey);
-
   const { data, isLoading, error } = useQuery({
     queryKey: ['payment_gateways_config'],
     staleTime: 5 * 60 * 1000, // 5 min cache
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from('kv_settings')
-        .select('key, value')
-        .in('key', kvKeys);
+      // Returns only the public part of each gateway's settings.
+      const { data, error } = await supabase.rpc('get_public_gateway_configs');
 
       if (error) throw error;
-      return data ?? [];
+      return (data ?? []) as { key: string; value: any }[];
     },
   });
 

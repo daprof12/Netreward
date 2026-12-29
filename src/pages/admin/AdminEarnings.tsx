@@ -1,214 +1,89 @@
-import { useState, useEffect, useMemo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Coins, TrendingUp, Users, Zap, ChevronDown, Search, Loader2 } from 'lucide-react';
-import LocationSearch from '@/components/LocationSearch';
+import { useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { Kind, List, PageHead, Stats, Tabs, Two } from '@/components/admin/list';
+import { count, countryOf, loadAll, sum, useRows, words, type Rows } from '@/lib/adminList';
 import { supabase } from '@/lib/supabase';
+import { nrt, when } from '@/lib/treasury';
 import { usePageTitle } from '@/hooks/usePageTitle';
+
+interface Joined { id: string; campaign_id: string; user_id: string; user_email: string | null; user_display_name: string | null; user_country: string | null; campaign_title: string | null; category: string | null; status: string | null; data_consumed_gb: number; nrt_earned: number; unclaimed_nrt: number; unclaimed_sp_nrt: number; unclaimed_isp_nrt: number; unclaimed_store_nrt: number; sp_company_name: string | null; sp_email: string | null; isp_name: string | null; isp_email: string | null; enrolled_at: string }
+interface Campaign { id: string; title: string; category: string; people: number; gb: number; earned: number; sp: string | null; isp: string | null; wait: number }
+interface Paid { id: string; amount: number; description: string | null; status: string; created_at: string; user_email: string | null; user_display_name: string | null }
+
+const loadJoined = () => loadAll<Joined>((a, b) => supabase.from('user_campaigns').select('*').order('enrolled_at', { ascending: false }).order('id').range(a, b));
+// claim_rewards writes these words when a provider gets cashback.
+const loadPaid = () => loadAll<Paid>((a, b) => supabase.from('transactions').select('id, amount, description, status, created_at, user_email, user_display_name').ilike('description', '%cashback from campaign:%').order('created_at', { ascending: false }).order('id').range(a, b));
+const person = (r: { user_display_name: string | null; user_email: string | null }) => r.user_display_name || r.user_email || 'Deleted account';
+const cashback = (r: Joined) => Number(r.unclaimed_sp_nrt || 0) + Number(r.unclaimed_isp_nrt || 0) + Number(r.unclaimed_store_nrt || 0);
+const gb = (v: number) => `${Number(v).toLocaleString('en-US', { maximumFractionDigits: v >= 10 ? 1 : 3 })} GB`;
+const part = (p: Paid) => (/^ISP /i.test(p.description ?? '') ? 'Internet provider' : /^SP /i.test(p.description ?? '') ? 'Service provider' : 'Store');
+const title = (p: Paid) => (p.description ?? '').split(/campaign:\s*/i)[1] || 'Unknown';
 
 export default function AdminEarnings() {
   usePageTitle('Admin — Earnings');
-  const [earnings, setEarnings] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
-  const [typeFilter, setTypeFilter] = useState('All');
-  const [countryFilter, setCountryFilter] = useState('Global');
-  const [showDD, setShowDD] = useState(false);
-
-  useEffect(() => {
-    (async () => {
-      try {
-        const { data } = await supabase
-          .from('user_campaigns')
-          .select('*')
-          .order('enrolled_at', { ascending: false });
-          
-        const campaignCashbacks = new Map();
-        const rows: any[] = [];
-
-        (data || []).forEach((uc: any) => {
-          const cat = uc.category || 'General';
-          
-          // 1. User Earning Row
-          rows.push({
-            id: uc.id + '-user',
-            entityName: uc.user_display_name || uc.user_email || 'Unknown',
-            entityEmail: uc.user_email || '',
-            entityType: 'user',
-            nrtEarned: Number(uc.nrt_earned || 0),
-            cashbackPct: 0,
-            cashbackNrt: 0,
-            dataConsumedGb: Number(uc.data_consumed_gb || 0),
-            country: uc.user_country || 'Global',
-            period: new Date(uc.enrolled_at).toLocaleDateString(),
-            category: cat
-          });
-
-          // Accumulate campaign data for SP/ISP
-          const cid = uc.campaign_id;
-          if (!campaignCashbacks.has(cid)) {
-            campaignCashbacks.set(cid, {
-              campaign_title: uc.campaign_title,
-              sp_company_name: uc.sp_company_name,
-              sp_email: uc.sp_email,
-              isp_name: uc.isp_name,
-              isp_email: uc.isp_email,
-              category: cat,
-              enrolled_at: uc.enrolled_at,
-              dataGb: 0,
-              nrtEarnedSum: 0
-            });
-          }
-          const cInfo = campaignCashbacks.get(cid);
-          cInfo.dataGb += Number(uc.data_consumed_gb || 0);
-          cInfo.nrtEarnedSum += Number(uc.nrt_earned || 0);
-        });
-
-        // 2. Generate SP & ISP Cashback Rows Per Campaign
-        campaignCashbacks.forEach((cInfo, cid) => {
-          if (cInfo.sp_company_name || cInfo.sp_email) {
-            rows.push({
-              id: cid + '-sp',
-              entityName: cInfo.sp_company_name || cInfo.sp_email || 'Unknown',
-              entityEmail: cInfo.sp_email || '',
-              entityType: 'sp',
-              nrtEarned: 0,
-              cashbackPct: 10,
-              cashbackNrt: (cInfo.nrtEarnedSum / 0.85) * 0.10,
-              dataConsumedGb: cInfo.dataGb,
-              country: 'Global',
-              period: new Date(cInfo.enrolled_at).toLocaleDateString(),
-              category: cInfo.category
-            });
-          }
-          
-          if (cInfo.isp_name || cInfo.isp_email) {
-            rows.push({
-              id: cid + '-isp',
-              entityName: cInfo.isp_name || cInfo.isp_email || 'Unknown',
-              entityEmail: cInfo.isp_email || '',
-              entityType: 'isp',
-              nrtEarned: 0,
-              cashbackPct: 5,
-              cashbackNrt: (cInfo.nrtEarnedSum / 0.85) * 0.05,
-              dataConsumedGb: cInfo.dataGb,
-              country: 'Global',
-              period: new Date(cInfo.enrolled_at).toLocaleDateString(),
-              category: cInfo.category
-            });
-          }
-        });
-
-        rows.sort((a, b) => new Date(b.period).getTime() - new Date(a.period).getTime());
-        setEarnings(rows);
-      } catch (e) { console.error(e); }
-      finally { setLoading(false); }
-    })();
-  }, []);
-
-  const allCountries = useMemo(() => {
-    const uniqueCountries = new Set(earnings.map(e => e.country));
-    return ['All', ...Array.from(uniqueCountries).sort()];
-  }, [earnings]);
-
-  const filtered = useMemo(() => earnings.filter(e => {
-    const q = search.toLowerCase();
-    const matchQ = !q || (e.entityName || '').toLowerCase().includes(q) || (e.entityEmail || '').toLowerCase().includes(q);
-    const matchType = typeFilter === 'All' || e.entityType === typeFilter;
-    const matchCountry = countryFilter === 'Global' || e.country === countryFilter;
-    return matchQ && matchType && matchCountry;
-  }), [earnings, search, typeFilter, countryFilter]);
-
-  const totalNrt = filtered.reduce((s, e) => s + e.nrtEarned, 0);
-  const totalCashback = filtered.reduce((s, e) => s + e.cashbackNrt, 0);
-
+  const [params, setParams] = useSearchParams();
+  const tab = (['people', 'campaigns', 'cashback'].find(t => t === params.get('tab')) ?? 'people') as 'people' | 'campaigns' | 'cashback';
+  const joined = useRows(loadJoined, ['user_campaigns']), paid = useRows(loadPaid, ['transactions']);
+  const rows = joined.rows ?? [];
+  const campaigns = useMemo<Rows<Campaign>>(() => {
+    const by = new Map<string, Campaign>();
+    const who = new Map<string, Set<string>>();
+    for (const r of joined.rows ?? []) {
+      const c = by.get(r.campaign_id) ?? { id: r.campaign_id, title: r.campaign_title || 'Deleted campaign', category: r.category || 'other', people: 0, gb: 0, earned: 0, sp: r.sp_company_name || r.sp_email, isp: r.isp_name || r.isp_email, wait: 0 };
+      c.gb += Number(r.data_consumed_gb) || 0; c.earned += Number(r.nrt_earned) || 0; c.wait += cashback(r);
+      by.set(c.id, c); who.set(c.id, (who.get(c.id) ?? new Set()).add(r.user_id)); c.people = who.get(c.id)!.size;
+    }
+    return { ...joined, rows: joined.rows && [...by.values()], setRows: () => {} };
+  }, [joined.rows, joined.error, joined.busy]); // eslint-disable-line react-hooks/exhaustive-deps
+  const waiting = sum(rows, r => r.unclaimed_nrt), cash = (paid.rows ?? []).filter(p => p.status === 'completed');
   return (
-    <motion.div className="space-y-5" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <div>
-          <h1 className="text-2xl font-black">Earnings & Cashback</h1>
-          <p className="text-sm text-text-secondary">SP, ISP, and User revenue overview</p>
-        </div>
-        {/* Filter Dropdown */}
-        <div className="flex gap-3 items-center">
-          <div className="relative">
-            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" />
-            <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by name or email..."
-              className="bg-bg-secondary border border-glass-border rounded-xl pl-9 pr-4 py-2.5 text-sm focus:outline-none focus:border-accent-primary" />
-          </div>
-          <div className="min-w-[200px] flex-1 sm:flex-none"><LocationSearch value={countryFilter} onChange={setCountryFilter} /></div>
-          <div className="relative">
-            <button onClick={() => setShowDD(!showDD)}
-              className="bg-bg-secondary border border-glass-border rounded-xl px-4 py-2.5 text-sm text-text-primary flex items-center gap-2 min-w-[160px] justify-between h-full">
-              {typeFilter === 'All' ? 'All Entity Types' : typeFilter.toUpperCase()} <ChevronDown size={14} className="text-text-secondary" />
-            </button>
-            <AnimatePresence>
-              {showDD && (
-                <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}
-                  className="absolute z-10 w-full mt-2 bg-bg-primary border border-glass-border rounded-xl shadow-2xl max-h-60 overflow-y-auto right-0">
-                  {['All', 'sp', 'isp', 'user'].map(t => (
-                    <button key={t} onClick={() => { setTypeFilter(t); setShowDD(false); }}
-                      className={`w-full text-left px-4 py-3 hover:bg-bg-secondary transition-colors text-sm ${typeFilter === t ? 'text-accent-primary font-bold bg-accent-primary/5' : 'text-text-primary'}`}>
-                      {t === 'All' ? 'All Entity Types' : t === 'user' ? 'Standard User' : t.toUpperCase()}
-                    </button>
-                  ))}
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {[
-          { icon: Coins, label: 'Total NRT Earned', value: `${totalNrt.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 6 })} NRT`, color: '#8b5cf6', bg: 'bg-purple-500/10' },
-          { icon: TrendingUp, label: 'Total Cashback', value: `${totalCashback.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 6 })} NRT`, color: '#F59E0B', bg: 'bg-amber-500/10' },
-          { icon: Zap, label: 'SP & ISP Entities', value: earnings.filter(e => e.entityType === 'sp' || e.entityType === 'isp').length.toString(), color: '#10B981', bg: 'bg-emerald-500/10' },
-          { icon: Users, label: 'Users', value: earnings.filter(e => e.entityType === 'user').length.toString(), color: '#3B82F6', bg: 'bg-blue-500/10' },
-        ].map(({ icon: Icon, label, value, color, bg }) => (
-          <div key={label} className="glass p-4 rounded-2xl border border-glass-border">
-            <div className={`w-9 h-9 rounded-full ${bg} flex items-center justify-center mb-2`}>
-              <Icon size={18} style={{ color }} />
-            </div>
-            <p className="text-xs text-text-secondary font-medium">{label}</p>
-            <h3 className="text-xl font-bold text-text-primary mt-0.5">{value}</h3>
-          </div>
-        ))}
-      </div>
-
-      <div className="bg-bg-card border border-glass-border rounded-xl overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-glass-border bg-bg-secondary">
-                {['Entity', 'Type', 'Category', 'Data (GB)', 'NRT Earned', 'Cashback %', 'Cashback NRT', 'Country', 'Period'].map(h => (
-                  <th key={h} className="text-left px-4 py-3 text-xs font-bold text-text-secondary uppercase tracking-wider">{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-glass-border">
-              {filtered.map(e => (
-                <tr key={e.id} className="hover:bg-bg-secondary/50 transition-colors">
-                  <td className="px-4 py-3">
-                    <p className="font-semibold text-text-primary">{e.entityName}</p>
-                    <p className="text-xs text-text-secondary">{e.entityEmail}</p>
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${e.entityType === 'sp' ? 'bg-green-500/10 text-green-500' : e.entityType === 'isp' ? 'bg-blue-500/10 text-blue-500' : 'bg-purple-500/10 text-purple-500'}`}>{e.entityType}</span>
-                  </td>
-                  <td className="px-4 py-3 font-semibold capitalize text-text-primary">{e.category}</td>
-                  <td className="px-4 py-3 font-bold">{e.dataConsumedGb.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 })}</td>
-                  <td className="px-4 py-3 font-bold text-accent-primary">{e.nrtEarned.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 6 })}</td>
-                  <td className="px-4 py-3 text-text-secondary">{e.cashbackPct > 0 ? `${e.cashbackPct}%` : '—'}</td>
-                  <td className="px-4 py-3 font-bold text-amber-400">{e.cashbackNrt > 0 ? e.cashbackNrt.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 6 }) : '—'}</td>
-                  <td className="px-4 py-3 text-text-secondary">{e.country}</td>
-                  <td className="px-4 py-3 text-text-secondary text-xs">{e.period}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {filtered.length === 0 && <div className="text-center py-12 text-text-secondary">No earnings found for this filter.</div>}
-        </div>
-      </div>
-    </motion.div>
+    <div className="space-y-5">
+      <PageHead title="Earnings & Cashback" sub="What people earn by using data in campaigns, and the cashback providers get from it. Cashback is paid when the person collects the reward." busy={joined.busy || paid.busy} reload={() => { void joined.reload(); void paid.reload(); }} />
+      <Stats ready={!!joined.rows && !!paid.rows} items={[
+        { label: 'Earned by people', value: nrt(sum(rows, r => r.nrt_earned)), note: `${count(new Set(rows.map(r => r.user_id)).size, 'person', 'people')}, all campaigns` },
+        { label: 'Not collected yet', value: nrt(waiting), note: 'Still waits for the person' },
+        { label: 'Cashback paid', value: nrt(sum(cash, p => p.amount)), note: count(cash.length, 'payment') },
+        { label: 'Cashback waiting', value: nrt(sum(rows, cashback)), note: 'Paid when people collect' },
+      ]} />
+      <Tabs label="Earnings" on={tab} pick={k => setParams({ tab: k }, { replace: true })} items={[['people', 'People'], ['campaigns', 'Campaigns'], ['cashback', 'Cashback paid']]} />
+      {tab === 'people' && <List key="p" data={joined} name="Earnings of people" id={r => r.id} hint="Person or campaign" date={r => r.enrolled_at}
+        find={r => [person(r), r.user_email, r.campaign_title]}
+        filters={[{ key: 'cat', label: 'Topic', of: r => r.category || 'other', names: words }, { key: 'country', label: 'Country', of: r => countryOf(r.user_country) }, { key: 'camp', label: 'Campaign', of: r => r.campaign_title || 'Deleted campaign' }]}
+        total={r => `${count(r.length, 'row')}, ${nrt(sum(r, x => x.nrt_earned))} earned with ${gb(sum(r, x => x.data_consumed_gb))}`}
+        columns={[
+          { head: 'Person', sort: r => person(r).toLowerCase(), cell: r => <Two top={person(r)} under={r.user_display_name ? r.user_email : undefined} /> },
+          { head: 'Campaign', sort: r => r.campaign_title ?? '', cell: r => r.campaign_title || 'Deleted campaign' },
+          { head: 'Data used', right: true, sort: r => Number(r.data_consumed_gb), cell: r => gb(r.data_consumed_gb) },
+          { head: 'Earned', right: true, sort: r => Number(r.nrt_earned), cell: r => <b>{nrt(r.nrt_earned)}</b> },
+          { head: 'Not collected', right: true, sort: r => Number(r.unclaimed_nrt), cell: r => nrt(r.unclaimed_nrt || 0) },
+          { head: 'Country', phone: 'hide', sort: r => countryOf(r.user_country), cell: r => countryOf(r.user_country) },
+          { head: 'Joined', sort: r => r.enrolled_at, cell: r => <span className="whitespace-nowrap">{when(r.enrolled_at)}</span> },
+        ]}
+        file={{ name: 'netreward-earnings', head: ['Person', 'Email', 'Country', 'Campaign', 'Topic', 'GB', 'Earned NRT', 'Not collected NRT', 'Joined'], row: r => [person(r), r.user_email, countryOf(r.user_country), r.campaign_title, r.category, Number(r.data_consumed_gb), Number(r.nrt_earned), Number(r.unclaimed_nrt), r.enrolled_at] }}
+        empty="Nobody has joined a campaign yet." />}
+      {tab === 'campaigns' && <List key="c" data={campaigns} name="Earnings of campaigns" id={c => c.id} hint="Campaign or provider" find={c => [c.title, c.sp, c.isp]}
+        filters={[{ key: 'cat', label: 'Topic', of: c => c.category, names: words }]}
+        total={r => `${count(r.length, 'campaign')}, ${nrt(sum(r, x => x.earned))} earned`}
+        columns={[
+          { head: 'Campaign', sort: c => c.title.toLowerCase(), cell: c => <Two top={c.title} under={[c.sp, c.isp].filter(Boolean).join(' and ') || undefined} /> },
+          { head: 'Topic', phone: 'side', sort: c => c.category, cell: c => <Kind>{words(c.category)}</Kind> },
+          { head: 'People', right: true, sort: c => c.people, cell: c => c.people.toLocaleString('en-US') },
+          { head: 'Data used', right: true, sort: c => c.gb, cell: c => gb(c.gb) },
+          { head: 'Earned by people', right: true, sort: c => c.earned, cell: c => <b>{nrt(c.earned)}</b> },
+          { head: 'Cashback waiting', right: true, sort: c => c.wait, cell: c => nrt(c.wait) },
+        ]}
+        file={{ name: 'netreward-campaign-earnings', head: ['Campaign', 'Service provider', 'Internet provider', 'Topic', 'People', 'GB', 'Earned NRT', 'Cashback waiting NRT'], row: c => [c.title, c.sp, c.isp, c.category, c.people, c.gb, c.earned, c.wait] }}
+        empty="Nobody has joined a campaign yet." />}
+      {tab === 'cashback' && <List key="b" data={paid} name="Cashback paid" id={p => p.id} hint="Provider or campaign" date={p => p.created_at} find={p => [person(p), p.user_email, p.description]}
+        filters={[{ key: 'part', label: 'Paid to', of: part }]}
+        total={r => `${count(r.length, 'payment')}, ${nrt(sum(r, x => x.amount))}`}
+        columns={[
+          { head: 'Paid to', sort: p => person(p).toLowerCase(), cell: p => <Two top={person(p)} under={p.user_display_name ? p.user_email : undefined} /> },
+          { head: 'Kind', phone: 'side', cell: p => <Kind>{part(p)}</Kind> }, { head: 'Campaign', sort: title, cell: title },
+          { head: 'Amount', right: true, sort: p => Number(p.amount), cell: p => <b>{nrt(p.amount)}</b> }, { head: 'Date', sort: p => p.created_at, cell: p => <span className="whitespace-nowrap">{when(p.created_at)}</span> },
+        ]}
+        file={{ name: 'netreward-cashback', head: ['Paid to', 'Email', 'Kind', 'Campaign', 'NRT', 'Date'], row: p => [person(p), p.user_email, part(p), title(p), Number(p.amount), p.created_at] }}
+        empty="No cashback has been paid yet. It is paid when a person collects a reward." />}
+    </div>
   );
 }

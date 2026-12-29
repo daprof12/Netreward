@@ -2,45 +2,20 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import {
-  ChevronLeft, QrCode, CheckCircle2, ShoppingCart,
-  ArrowRight, Fingerprint, Loader2, AlertCircle, RefreshCw, XCircle,
+  ChevronLeft, Loader2, RefreshCw, XCircle,
   Camera, CameraOff, SwitchCamera, FlipHorizontal2
 } from 'lucide-react';
 import jsQR from 'jsqr';
-import { useWalletStore } from '@/stores/useWalletStore';
-import { useSecurityStore } from '@/stores/useSecurityStore';
-import { useToastStore } from '@/stores/useToastStore';
-import { useAuthStore } from '@/stores/useAuthStore';
-import { supabase } from '@/lib/supabase';
-import PinEntryModal from '@/components/ui/PinEntryModal';
-import BiometricPromptModal from '@/components/ui/BiometricPromptModal';
+import { readPaymentCode } from '@/lib/checkout';
 import { usePageTitle } from '@/hooks/usePageTitle';
-import NrtAmount from '@/components/ui/NrtAmount';
 
-type ScanStep = 'requesting' | 'scanning' | 'decoding' | 'detected' | 'authenticating' | 'success' | 'failed' | 'camera_error';
-
-interface CheckoutSession {
-  id: string;
-  merchantId: string;
-  merchantName: string;
-  amountNrt: number;
-  description: string;
-  status: string;
-  expiresAt: string;
-}
+type ScanStep = 'requesting' | 'scanning' | 'decoding' | 'failed' | 'camera_error';
 
 export default function ScanToPay() {
   usePageTitle('Scan to Pay');
   const navigate = useNavigate();
-  const { user } = useAuthStore();
-  const { balanceNRT, fiatValue, fetchBalance } = useWalletStore();
-  const { biometricsEnabled, isBiometricSetup, pin } = useSecurityStore();
-  const { showToast } = useToastStore();
 
   const [step, setStep] = useState<ScanStep>('requesting');
-  const [showPinModal, setShowPinModal] = useState(false);
-  const [showBiometricModal, setShowBiometricModal] = useState(false);
-  const [detectedSession, setDetectedSession] = useState<CheckoutSession | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
   const [cameraErrorMsg, setCameraErrorMsg] = useState('');
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
@@ -168,141 +143,22 @@ export default function ScanToPay() {
     setStep('decoding');
 
     try {
-      // QR payload is JSON: { sessionId, merchantId, amountNrt, ref, exp }
-      let payload: { sessionId?: string; ref?: string; exp?: number; amountNrt?: number } = {};
-      try {
-        payload = JSON.parse(rawData);
-      } catch {
-        // Try treating the raw string as a session ID directly
-        payload = { sessionId: rawData };
-      }
-
-      const sessionId = payload.sessionId || rawData;
-
-      // Fetch from Supabase
-      const { data, error } = await supabase
-        .from('scan2pay_sessions')
-        .select('id, merchant_id, amount_nrt, description, status, expires_at')
-        .eq('id', sessionId)
-        .eq('status', 'pending')
-        .single();
-
-      if (error || !data) {
-        throw new Error('QR code is invalid, already used, or has expired.');
-      }
-
-      // Check expiry client-side too
-      if (new Date(data.expires_at) < new Date()) {
-        throw new Error('This payment request has expired. Ask the merchant to generate a new one.');
-      }
-
-      // Fetch merchant branding — prioritize service name/logo, fallback to display_name
-      let merchantName = 'Merchant';
-
-      // Try to find the SP profile and their first service name
-      const { data: spProfile } = await supabase
-        .from('sp_profiles')
-        .select('id, company_name')
-        .eq('user_id', data.merchant_id)
-        .single();
-
-      if (spProfile) {
-        // Check if there's a service with a name under this SP
-        const { data: services } = await supabase
-          .from('services')
-          .select('name')
-          .eq('sp_id', spProfile.id)
-          .limit(1);
-
-        if (services && services.length > 0 && services[0].name) {
-          merchantName = services[0].name;
-        } else if (spProfile.company_name) {
-          merchantName = spProfile.company_name;
-        }
-      }
-
-      // Final fallback to user display_name
-      if (merchantName === 'Merchant') {
-        const { data: profile } = await supabase
-          .from('users')
-          .select('display_name')
-          .eq('id', data.merchant_id)
-          .single();
-        if (profile?.display_name) merchantName = profile.display_name;
-      }
-
-      const session: CheckoutSession = {
-        id: data.id,
-        merchantId: data.merchant_id,
-        merchantName,
-        amountNrt: data.amount_nrt,
-        description: data.description,
-        status: data.status,
-        expiresAt: data.expires_at,
-      };
-
-      // Stop camera after successful decode to save battery
+      const id = readPaymentCode(rawData);
+      if (!id) throw new Error('This is not a NetReward payment code.');
       stopCamera();
-      setDetectedSession(session);
-      setStep('detected');
+      // One payment page for links, codes and the desktop app.
+      navigate(`/pay?session=${id}`, { replace: true });
     } catch (err: any) {
       setErrorMsg(err.message || 'Failed to read QR code. Please try again.');
       setStep('failed');
     }
   };
 
-  // ── Payment flow ───────────────────────────────────────────────
-  const handlePay = () => {
-    if (!detectedSession) return;
-
-    if (balanceNRT < detectedSession.amountNrt) {
-      setErrorMsg('Insufficient NRT balance to complete this transaction.');
-      setStep('failed');
-      return;
-    }
-
-    if (biometricsEnabled && isBiometricSetup) {
-      setShowBiometricModal(true);
-    } else if (pin) {
-      setShowPinModal(true);
-    } else {
-      completePayment();
-    }
-  };
-
-  const completePayment = async () => {
-    if (!detectedSession || !user) return;
-    setStep('authenticating');
-
-    try {
-      const { data, error } = await supabase.rpc('process_scan2pay', {
-        p_session_id: detectedSession.id,
-        p_payer_id: user.id,
-      });
-
-      if (error) throw error;
-      if (data?.status === 'error') throw new Error(data.message);
-
-      await fetchBalance(user.id);
-      setStep('success');
-      showToast('Payment confirmed!', 'success');
-    } catch (err: any) {
-      console.error('Payment error:', err);
-      setErrorMsg(err.message || 'Transaction failed. Please try again.');
-      setStep('failed');
-    }
-  };
-
   const handleReset = () => {
-    setDetectedSession(null);
     setErrorMsg('');
     isProcessingRef.current = false;
     startCamera(facingMode);
   };
-
-  const amountUsd = detectedSession
-    ? (detectedSession.amountNrt * fiatValue).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 7 })
-    : '0.00';
 
   // ── Render ─────────────────────────────────────────────────────
   return (
@@ -353,7 +209,7 @@ export default function ScanToPay() {
 
       {/* Header */}
       <div className="flex items-center justify-between p-4 pt-8 z-10 relative">
-        <button
+        <button aria-label="Back"
           onClick={() => { stopCamera(); navigate(-1); }}
           className="p-2 bg-bg-secondary rounded-full"
         >
@@ -489,149 +345,6 @@ export default function ScanToPay() {
           </motion.div>
         )}
 
-        {/* ── Session detected ── */}
-        {step === 'detected' && detectedSession && (
-          <motion.div
-            key="detected"
-            initial={{ opacity: 0, y: 50 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 50 }}
-            className="flex-1 flex flex-col p-6"
-          >
-            <div className="flex-1" />
-            <div className="glass p-6 rounded-3xl border border-glass-border space-y-6 shadow-2xl relative overflow-hidden">
-              <div className="absolute top-0 right-0 opacity-5 pointer-events-none -mt-4 -mr-4">
-                <ShoppingCart size={150} />
-              </div>
-
-              <div className="relative z-10 text-center space-y-1">
-                <div className="w-14 h-14 bg-emerald-500/10 rounded-full flex items-center justify-center mx-auto mb-3 border-2 border-emerald-500/20">
-                  <QrCode size={24} className="text-emerald-400" />
-                </div>
-                <p className="text-xs text-emerald-400 font-semibold uppercase tracking-wider">QR Code Scanned</p>
-                <h2 className="text-xl font-bold">{detectedSession.description}</h2>
-                <p className="text-sm text-text-secondary">from {detectedSession.merchantName}</p>
-              </div>
-
-              <div className="relative z-10 bg-bg-secondary p-4 rounded-xl border border-glass-border space-y-2">
-                <div className="flex justify-between items-end">
-                  <span className="text-sm text-text-secondary">Amount Due</span>
-                  <div className="text-right">
-                    <span className="text-2xl font-black text-text-primary"><NrtAmount value={detectedSession.amountNrt} /></span>
-                    <p className="text-xs text-text-secondary">≈ ${amountUsd} USD</p>
-                  </div>
-                </div>
-                <div className="flex justify-between items-center pt-1 border-t border-glass-border mt-2">
-                  <span className="text-xs text-text-secondary">Your Balance</span>
-                  <span className={`text-sm font-bold ${balanceNRT < detectedSession.amountNrt ? 'text-red-400' : 'text-emerald-400'}`}>
-                    <NrtAmount value={balanceNRT} />
-                  </span>
-                </div>
-              </div>
-
-              {balanceNRT < detectedSession.amountNrt && (
-                <div className="flex items-start gap-2 bg-red-500/10 border border-red-500/20 rounded-xl p-3">
-                  <AlertCircle size={16} className="text-red-400 shrink-0 mt-0.5" />
-                  <p className="text-xs text-red-400">Insufficient NRT balance. Please top up your wallet first.</p>
-                </div>
-              )}
-
-              <div className="space-y-3">
-                <button
-                  onClick={handlePay}
-                  disabled={balanceNRT < detectedSession.amountNrt}
-                  className="relative z-10 w-full py-4 bg-accent-primary text-primary-foreground font-bold rounded-xl shadow-lg shadow-accent-primary/20 flex items-center justify-center gap-2 transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {biometricsEnabled && isBiometricSetup ? (
-                    <>Confirm with Biometrics <Fingerprint size={18} /></>
-                  ) : pin ? (
-                    <>Confirm with PIN <ArrowRight size={18} /></>
-                  ) : (
-                    <>Confirm Payment <ArrowRight size={18} /></>
-                  )}
-                </button>
-
-                {biometricsEnabled && isBiometricSetup && pin && (
-                  <button
-                    onClick={() => setShowPinModal(true)}
-                    className="relative z-10 w-full py-3 bg-bg-secondary text-text-primary font-bold rounded-xl border border-glass-border flex items-center justify-center gap-2"
-                  >
-                    Use PIN Instead
-                  </button>
-                )}
-
-                <button
-                  onClick={handleReset}
-                  className="relative z-10 w-full py-2 text-sm text-text-secondary font-medium"
-                >
-                  Cancel & Scan Again
-                </button>
-              </div>
-            </div>
-          </motion.div>
-        )}
-
-        {/* ── Authenticating / Processing ── */}
-        {step === 'authenticating' && (
-          <motion.div
-            key="authenticating"
-            initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }}
-            className="flex-1 flex flex-col items-center justify-center p-6 text-center space-y-8"
-          >
-            <div className="relative w-32 h-32">
-              <motion.div
-                animate={{ scale: [1, 1.2, 1], opacity: [0.4, 0.7, 0.4] }}
-                transition={{ repeat: Infinity, duration: 1.5 }}
-                className="absolute inset-0 rounded-full bg-accent-primary/20"
-              />
-              <div className="absolute inset-0 flex items-center justify-center text-accent-primary">
-                {biometricsEnabled && isBiometricSetup
-                  ? <Fingerprint size={64} className="animate-pulse" />
-                  : <Loader2 size={64} className="animate-spin opacity-60" />}
-              </div>
-            </div>
-            <div>
-              <h2 className="text-2xl font-bold mb-2">Processing</h2>
-              <p className="text-text-secondary">Confirming your transaction…</p>
-            </div>
-          </motion.div>
-        )}
-
-        {/* ── Success ── */}
-        {step === 'success' && detectedSession && (
-          <motion.div
-            key="success"
-            initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }}
-            className="flex-1 flex flex-col items-center justify-center p-6 text-center space-y-6"
-          >
-            <motion.div
-              initial={{ scale: 0 }} animate={{ scale: 1 }}
-              transition={{ type: 'spring', stiffness: 200, damping: 15, delay: 0.1 }}
-              className="w-28 h-28 bg-emerald-500/10 rounded-full flex items-center justify-center border-4 border-emerald-500/30"
-            >
-              <CheckCircle2 size={56} className="text-emerald-400" />
-            </motion.div>
-            <div className="space-y-2">
-              <h2 className="text-2xl font-bold">Payment Successful!</h2>
-              <p className="text-sm text-text-secondary">
-                You paid <span className="font-bold text-text-primary"><NrtAmount value={detectedSession.amountNrt} /></span> to {detectedSession.merchantName}.
-              </p>
-            </div>
-            <div className="w-full pt-4 space-y-3">
-              <button
-                onClick={() => navigate('/transactions')}
-                className="w-full py-4 bg-bg-secondary text-text-primary font-bold rounded-xl border border-glass-border"
-              >
-                View Receipt
-              </button>
-              <button
-                onClick={() => navigate('/')}
-                className="w-full py-4 bg-accent-primary text-primary-foreground font-bold rounded-xl shadow-lg shadow-accent-primary/20"
-              >
-                Back to Home
-              </button>
-            </div>
-          </motion.div>
-        )}
-
         {/* ── Failed ── */}
         {step === 'failed' && (
           <motion.div
@@ -643,7 +356,7 @@ export default function ScanToPay() {
               <XCircle size={50} className="text-red-500" />
             </div>
             <div className="space-y-2">
-              <h2 className="text-2xl font-bold">Payment Failed</h2>
+              <h2 className="text-2xl font-bold">That didn't work</h2>
               <p className="text-sm text-text-secondary leading-relaxed">
                 {errorMsg || 'We encountered an error while processing your payment. Please try again.'}
               </p>
@@ -667,22 +380,6 @@ export default function ScanToPay() {
 
       </AnimatePresence>
 
-      <PinEntryModal
-        isOpen={showPinModal}
-        onClose={() => setShowPinModal(false)}
-        onSuccess={() => { setShowPinModal(false); completePayment(); }}
-        title="Payment Confirmation"
-        description="Enter your PIN to confirm this payment"
-        expectedPin={pin}
-      />
-
-      <BiometricPromptModal
-        isOpen={showBiometricModal}
-        onClose={() => setShowBiometricModal(false)}
-        onSuccess={() => { setShowBiometricModal(false); completePayment(); }}
-        title="Confirm Payment"
-        description="Verify to approve this transaction"
-      />
     </motion.div>
   );
 }

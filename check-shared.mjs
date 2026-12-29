@@ -1,0 +1,20 @@
+// These files must be the same in every app. `node check-shared.mjs` compares them, `node check-shared.mjs --copy` copies the web version.
+import fs from 'node:fs';
+const both = ['liveSync', 'designTokens', 'links'], ext = ['gameIds', 'formatNrt'], phone = ['creatorTasks', 'legal', 'paymentDocs', 'merchantWebhooks', 'platformConstants'];
+const shared = Object.fromEntries([...both, ...ext, ...phone].map((n) => [`src/lib/${n}.ts`, [...(ext.includes(n) ? [] : ['mobile']), ...(both.includes(n) || ext.includes(n) ? ['extension-chrome'] : [])].map((app) => `apps/${app}/src/lib/${n}.ts`)]));
+let bad = 0;
+for (const [from, all] of Object.entries(shared)) for (const to of all) {
+  if (process.argv.includes('--copy')) fs.copyFileSync(from, to);
+  else if (!fs.existsSync(to) || fs.readFileSync(from, 'utf8').replace(/\r/g, '') !== fs.readFileSync(to, 'utf8').replace(/\r/g, '')) { bad++; console.log(`${to} is not the same as ${from}`); }
+}
+// The web and the extension have the colours in their css.
+const { tokens, uses } = await import('./src/lib/designTokens.ts').catch(() => ({})); // needs Node 22.18 or later
+if (tokens) for (const [file, dark] of [['src/index.css', '.dark'], ['apps/extension-chrome/src/index.css', "[data-theme='dark']"]]) {
+  const css = fs.readFileSync(file, 'utf8'), same = (v) => v.toLowerCase().replace(/\s/g, '');
+  for (const [mode, start] of [['light', ':root {'], ['dark', dark + ' {']]) {
+    const block = css.slice(css.indexOf('\n' + start) + 1).split('\n}')[0];
+    const want = { ...tokens[mode], ...(file.startsWith('apps') ? { 'accent-text': uses[mode].accentText, 'accent-fill': uses[mode].accentFill, emerald: uses[mode].emerald, amber: uses[mode].amber, orange: uses[mode].orange, red: uses[mode].red, blue: uses[mode].blue, violet: uses[mode].violet } : {}) };
+    for (const [name, value] of Object.entries(want)) { const now = block.match(new RegExp('--' + name + ':\\s*([^;]+);'))?.[1]; if (!now || same(now) !== same(value)) { bad++; console.log(`${file} (${mode}): --${name} is ${now}, the design has ${value}`); } }
+  }
+}
+console.log(bad ? 'Run: node check-shared.mjs --copy' : 'Shared files are the same.'); process.exit(bad ? 1 : 0);

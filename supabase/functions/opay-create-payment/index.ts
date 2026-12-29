@@ -1,5 +1,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { adminKey, projectPublicKey } from '../_shared/keys.ts';
+import { quotePurchase } from '../_shared/security.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -13,7 +15,7 @@ serve(async (req) => {
 
   try {
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
-    const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+    const serviceRoleKey = adminKey();
     const supabase = createClient(supabaseUrl, serviceRoleKey);
 
     // Authenticate the user from the JWT
@@ -22,15 +24,17 @@ serve(async (req) => {
 
     const { data: { user }, error: authError } = await createClient(
       supabaseUrl,
-      Deno.env.get('SUPABASE_ANON_KEY')!
+      projectPublicKey()
     ).auth.getUser(authHeader.replace('Bearer ', ''));
 
     if (authError || !user) throw new Error('Unauthorized');
 
     // Parse request body
-    const { amount_fiat, amount_nrt, currency, pay_method, fee_fiat, user_email, user_name } = await req.json();
+    const body = await req.json();
+    const { pay_method, user_email, user_name } = body;
 
-    if (!amount_fiat || amount_fiat <= 0) throw new Error('Invalid amount');
+    // The price is worked out here. The browser's NRT amount is never credited.
+    const { currency, amountFiat: amount_fiat, amountNrt: amount_nrt } = await quotePurchase(supabase, user.id, body);
 
     // Fetch OPay config from kv_settings
     const { data: settings } = await supabase
@@ -72,7 +76,7 @@ serve(async (req) => {
       reference,
       amount: {
         total: amountInCents,
-        currency: currency || 'NGN',
+        currency,
       },
       returnUrl,
       callbackUrl,
@@ -87,7 +91,7 @@ serve(async (req) => {
         {
           productId: 'nrt-token',
           name: 'NRT Token Purchase',
-          description: `Purchase ${amount_nrt?.toFixed(2) || '0'} NRT tokens`,
+          description: `Purchase ${amount_nrt.toFixed(2)} NRT tokens`,
           price: amountInCents,
           quantity: 1,
           imageUrl: `${appUrl}/icon-192.png`,
@@ -121,19 +125,20 @@ serve(async (req) => {
         user_id: user.id,
         reference,
         order_no: opayResult.data?.orderNo || null,
-        amount_fiat: amount_fiat,
-        amount_nrt: amount_nrt || 0,
-        currency: currency || 'NGN',
+        amount_fiat,
+        amount_nrt,
+        currency,
         pay_method: pay_method || null,
         status: 'INITIAL',
         cashier_url: opayResult.data?.cashierUrl || null,
-        fee_fiat: fee_fiat || 0,
+        fee_fiat: 0,
         provider_name: 'OPay',
       });
 
     if (insertError) {
       console.error('Failed to store OPay payment:', insertError);
-      // Non-fatal — the payment was created on OPay side, we should still redirect
+      // Stop here: without this record a completed payment could never be credited.
+      throw new Error('Could not start the payment. Please try again.');
     }
 
     return new Response(JSON.stringify({

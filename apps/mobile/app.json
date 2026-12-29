@@ -2,7 +2,7 @@
   "expo": {
     "name": "NetReward",
     "slug": "NRT",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/images/nrt-logo.png",
     "scheme": "netreward",
@@ -27,7 +27,7 @@
       "favicon": "./assets/images/nrt-logo.png"
     },
     "updates": {
-      "url": "https://u.expo.dev/YOUR-PROJECT-ID",
+      "url": "https://u.expo.dev/0c07c5d6-ef42-442a-a60d-e6015072b206",
       "fallbackToCacheTimeout": 0
     },
     "runtimeVersion": {
@@ -45,7 +45,29 @@
           }
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/notification-icon.png",
+          "color": "#1d7c06",
+          "defaultChannel": "default"
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "NetReward uses Face ID to unlock the app."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "NetReward needs your photos so you can attach identity documents and logos.",
+          "cameraPermission": "NetReward uses the camera to scan payment codes and to take the selfie for identity verification.",
+          "microphonePermission": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
@@ -54,9 +76,9 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "bc86e5dd-8140-4757-a829-3b199eff781c"
+        "projectId": "0c07c5d6-ef42-442a-a60d-e6015072b206"
       }
     },
-    "owner": "netreward"
+    "owner": "daprof"
   }
 }

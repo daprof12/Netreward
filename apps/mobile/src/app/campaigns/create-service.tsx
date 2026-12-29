@@ -2,8 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, TextInput, Pressable, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useThemeColors } from '@/theme';
+import { useThemeColors, shadows } from '@/theme';
 import { ChevronLeft, Image as ImageIcon, Globe, Smartphone, Play, ArrowRight, Loader2, CheckCircle2, Copy, Lock, ShieldCheck, Gamepad2 } from 'lucide-react-native';
+import * as Crypto from 'expo-crypto';
 import { useSpStore } from '@/stores/useSpStore';
 import { useToastStore } from '@/stores/useToastStore';
 import { useFormStore } from '@/stores/useFormStore';
@@ -52,7 +53,7 @@ export default function CreateServiceScreen() {
     setStep('verifying');
 
     setTimeout(async () => {
-      const generatedApiKey = 'nr_live_' + Date.now().toString(36) + Math.random().toString(36).substr(2);
+      const generatedApiKey = 'nr_live_' + Crypto.randomUUID().replace(/-/g, '');
       setCredentials({ apiKey: generatedApiKey });
 
       try {
@@ -84,7 +85,7 @@ export default function CreateServiceScreen() {
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       {/* Header */}
       <View style={styles.header}>
-        <Pressable onPress={() => router.back()} disabled={step === 'verifying'} style={styles.backBtn}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} disabled={step === 'verifying'} style={styles.backBtn}>
           <ChevronLeft size={24} color={colors.textPrimary} />
         </Pressable>
         <Text style={styles.headerTitle}>New Service</Text>
@@ -140,7 +141,7 @@ export default function CreateServiceScreen() {
           <Text style={styles.sectionTitle}>Platform URLs</Text>
           
           <View style={styles.urlGroup}>
-            <View style={styles.urlHeader}><Globe size={14} color={colors.accentPrimary} /><Text style={styles.urlLabel}>Web Platform</Text></View>
+            <View style={styles.urlHeader}><Globe size={14} color={colors.accentText} /><Text style={styles.urlLabel}>Web Platform</Text></View>
             <TextInput style={styles.input} placeholder="https://..." placeholderTextColor={colors.textSecondary} value={webUrl} onChangeText={(v) => updateServiceDraft({ webUrl: v })} keyboardType="url" autoCapitalize="none" />
           </View>
 
@@ -157,7 +158,7 @@ export default function CreateServiceScreen() {
           {isGaming && (
             <View style={{ marginTop: 16, borderTopWidth: 1, borderTopColor: colors.glassBorder, paddingTop: 16 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
-                <Gamepad2 size={16} color={colors.accentPrimary} style={{ marginRight: 8 }} />
+                <Gamepad2 size={16} color={colors.accentText} style={{ marginRight: 8 }} />
                 <Text style={styles.sectionTitle}>Console & Platform URLs</Text>
               </View>
 
@@ -191,7 +192,7 @@ export default function CreateServiceScreen() {
 
       {step === 'verifying' && (
         <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color={colors.accentPrimary} style={{ marginBottom: 20 }} />
+          <ActivityIndicator size="large" color={colors.accentText} style={{ marginBottom: 20 }} />
           <Text style={styles.headerTitle}>Registering Service</Text>
           <Text style={{ color: colors.textSecondary, marginTop: 8 }}>Setting up and generating API key...</Text>
         </View>
@@ -208,7 +209,7 @@ export default function CreateServiceScreen() {
           <View style={styles.apiKeyCard}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
               <Text style={styles.label}>API KEY</Text>
-              <Copy size={16} color={colors.accentPrimary} />
+              <Copy size={16} color={colors.accentText} />
             </View>
             <View style={styles.apiKeyValueBox}>
               <Text style={styles.apiKeyValue}>{credentials?.apiKey}</Text>
@@ -216,8 +217,8 @@ export default function CreateServiceScreen() {
           </View>
 
           <View style={styles.securityNote}>
-            <ShieldCheck size={20} color={colors.accentPrimary} style={{ marginRight: 12 }} />
-            <Text style={{ flex: 1, fontSize: 11, color: colors.textSecondary, lineHeight: 16 }}>Store this API key securely. It's used for both SDK integration and payments.</Text>
+            <ShieldCheck size={20} color={colors.accentText} style={{ marginRight: 12 }} />
+            <Text style={{ flex: 1, fontSize: 11, color: colors.textSecondary, lineHeight: 16 }}>This key names your service in usage reports and payments. To report usage, open Edit Service and create a signing secret.</Text>
           </View>
 
           <Pressable onPress={handleFinish} style={[styles.continueBtn, { width: '100%', marginTop: 'auto' }]}>
@@ -231,7 +232,7 @@ export default function CreateServiceScreen() {
 
 const createStyles = (colors: any) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bgPrimary },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: colors.glassBorder },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16, borderBottomWidth: 1, borderBottomColor: colors.glassBorder },
   headerTitle: { fontSize: 20, fontWeight: 'bold', color: colors.textPrimary },
   backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center' },
   
@@ -240,27 +241,27 @@ const createStyles = (colors: any) => StyleSheet.create({
 
   inputGroup: { marginBottom: 20 },
   label: { fontSize: 11, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase', marginBottom: 8 },
-  input: { backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 14, color: colors.textPrimary, fontSize: 14 },
+  input: { backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 14, color: colors.textPrimary, fontSize: 14 },
   
-  categoryChip: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12, backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder },
+  categoryChip: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 20, backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder },
   categoryChipActive: { backgroundColor: 'rgba(167, 139, 250, 0.1)', borderColor: colors.accentPrimary },
   categoryText: { fontSize: 13, fontWeight: 'bold', color: colors.textSecondary },
-  categoryTextActive: { color: colors.accentPrimary },
+  categoryTextActive: { color: colors.accentText },
 
   sectionTitle: { fontSize: 16, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 16 },
   urlGroup: { marginBottom: 16 },
   urlHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 8 },
   urlLabel: { fontSize: 11, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase', marginLeft: 6 },
 
-  continueBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentPrimary, paddingVertical: 16, borderRadius: 16, marginTop: 12 },
+  continueBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentFill, paddingVertical: 16, borderRadius: 16, marginTop: 12 },
   continueText: { color: '#fff', fontSize: 16, fontWeight: 'bold', marginRight: 8 },
 
   centerContainer: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20 },
   successIconBg: { width: 80, height: 80, borderRadius: 40, backgroundColor: 'rgba(16, 185, 129, 0.1)', borderWidth: 4, borderColor: 'rgba(16, 185, 129, 0.2)', alignItems: 'center', justifyContent: 'center', marginBottom: 20 },
   
-  apiKeyCard: { width: '100%', backgroundColor: colors.bgSecondary, padding: 20, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 16 },
-  apiKeyValueBox: { backgroundColor: colors.bgPrimary, padding: 12, borderRadius: 8, borderWidth: 1, borderColor: colors.glassBorder },
+  apiKeyCard: { width: '100%', backgroundColor: colors.glass, ...shadows.glass, padding: 20, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 16 },
+  apiKeyValueBox: { backgroundColor: colors.bgSecondary, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder },
   apiKeyValue: { color: colors.textPrimary, fontSize: 12, fontFamily: 'monospace' },
 
-  securityNote: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(167, 139, 250, 0.05)', padding: 16, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(167, 139, 250, 0.2)' },
+  securityNote: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(167, 139, 250, 0.05)', padding: 16, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(167, 139, 250, 0.2)' },
 });

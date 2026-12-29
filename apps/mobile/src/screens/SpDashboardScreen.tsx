@@ -1,9 +1,11 @@
+import GettingStarted from '@/components/GettingStarted';
 import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, Dimensions, ActivityIndicator, Image } from 'react-native';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { getRoleKycStatus } from '@/lib/kycUtils';
 import PulseDot from '@/components/ui/PulseDot';
 import { useSpStore } from '@/stores/useSpStore';
+import { useStoreStore } from '@/stores/useStoreStore';
 import { useSystemStore } from '@/stores/useSystemStore';
 import { useCurrencyStore } from '@/stores/useCurrencyStore';
 import { useAnalyticsStore } from '@/stores/useAnalyticsStore';
@@ -32,16 +34,20 @@ const { width } = Dimensions.get('window');
 
 type TimeFilter = '24H' | '7D' | '3M' | 'All';
 
-export default function SpDashboardScreen() {
+/** The home page of a service provider, or of a store. */
+export default function SpDashboardScreen({ store = false }: { store?: boolean }) {
   const colors = useThemeColors();
   const styles = createStyles(colors);
   const router = useRouter();
   const { user, profile } = useAuthStore();
-  const { services, campaigns, profileId: spProfileId, profileLogo } = useSpStore();
+  const useData = (store ? useStoreStore : useSpStore) as typeof useSpStore, kind = store ? 'store' : 'sp', short = store ? 'STORE' : 'SP';
+  const { services, campaigns, profileId: spProfileId, profileLogo } = useData();
   const { settings } = useSystemStore();
   const { getCurrencyDetails } = useCurrencyStore();
   const { campaignStats, fetchCampaignStats, isLoading: isStatsLoading } = useAnalyticsStore();
-  const { spTelemetry, spHeatmap, isSpHeatmapLoading, isSpTelemetryLoading } = useTelemetry();
+  const all = useTelemetry();
+  const spTelemetry = store ? all.storeTelemetry : all.spTelemetry, spHeatmap = store ? all.storeHeatmap : all.spHeatmap;
+  const isSpHeatmapLoading = store ? all.isStoreHeatmapLoading : all.isSpHeatmapLoading, isSpTelemetryLoading = store ? all.isStoreTelemetryLoading : all.isSpTelemetryLoading;
   const { showToast } = useToastStore();
 
   const [activeServiceIndex, setActiveServiceIndex] = useState(0);
@@ -62,7 +68,7 @@ export default function SpDashboardScreen() {
 
   useEffect(() => {
     if (user?.id) {
-      useSpStore.getState().initialize(user.id);
+      useData.getState().initialize(user.id);
     }
   }, [user?.id]);
 
@@ -91,7 +97,8 @@ export default function SpDashboardScreen() {
     }));
   }, [campaignStats, chartView]);
 
-  const derivedSdkStatus = services.length > 0 ? 'verified' : 'not_integrated';
+  // Usage has been paid out from a campaign, so reports are arriving.
+  const derivedSdkStatus = campaigns.some(c => Number(c.spentNrt) > 0) ? 'receiving_data' : services.length > 0 ? 'no_data_yet' : 'not_integrated';
 
   const displayName = profile?.display_name || user?.email?.split('@')[0] || 'Partner';
   const hour = new Date().getHours();
@@ -107,17 +114,17 @@ export default function SpDashboardScreen() {
             <Text style={styles.greeting}>{greeting} 👋</Text>
             <View style={styles.nameContainer}>
               <Text style={styles.name}>{displayName}</Text>
-              {getRoleKycStatus(profile, 'sp') === 'verified' ? (
+              {getRoleKycStatus(profile, kind) === 'verified' ? (
                 <View style={[styles.roleBadge, { backgroundColor: getRgba(colors.success, 0.15) }]}>
                   <ShieldCheck size={12} color={colors.success} style={{ marginRight: 4 }} />
-                  <Text style={[styles.roleText, { color: colors.success }]}>SP</Text>
+                  <Text style={[styles.roleText, { color: colors.success }]}>{short}</Text>
                 </View>
-              ) : getRoleKycStatus(profile, 'sp') === 'pending' ? (
+              ) : getRoleKycStatus(profile, kind) === 'pending' ? (
                 <View style={[styles.roleBadge, { backgroundColor: getRgba('#F59E0B', 0.15) }]}>
                   <Clock size={12} color="#F59E0B" style={{ marginRight: 4 }} />
-                  <Text style={[styles.roleText, { color: '#F59E0B' }]}>PENDING REVIEW</Text>
+                  <Text style={[styles.roleText, { color: colors.amber }]}>PENDING REVIEW</Text>
                 </View>
-              ) : getRoleKycStatus(profile, 'sp') === 'rejected' ? (
+              ) : getRoleKycStatus(profile, kind) === 'rejected' ? (
                 <View style={[styles.roleBadge, { backgroundColor: getRgba(colors.error, 0.15) }]}>
                   <ShieldAlert size={12} color={colors.error} style={{ marginRight: 4 }} />
                   <Text style={[styles.roleText, { color: colors.error }]}>REJECTED</Text>
@@ -125,7 +132,7 @@ export default function SpDashboardScreen() {
               ) : (
                 <View style={[styles.roleBadge, { backgroundColor: getRgba(colors.textSecondary, 0.15) }]}>
                   <Shield size={12} color={colors.textSecondary} style={{ marginRight: 4 }} />
-                  <Text style={[styles.roleText, { color: colors.textSecondary }]}>SP (UNVERIFIED)</Text>
+                  <Text style={[styles.roleText, { color: colors.textSecondary }]}>{short} (UNVERIFIED)</Text>
                 </View>
               )}
             </View>
@@ -134,7 +141,7 @@ export default function SpDashboardScreen() {
             <NotificationBell />
             <Pressable onPress={() => router.push('/settings')} style={styles.avatar}>
               {profileLogo ? (
-                <Text style={{ color: '#fff', fontSize: 10 }}>IMG</Text> // Handle actual image using Image component later
+                <Image source={{ uri: profileLogo }} style={{ width: '100%', height: '100%', borderRadius: 20 }} />
               ) : (
                 <Text style={styles.avatarText}>{displayName[0]?.toUpperCase()}</Text>
               )}
@@ -145,11 +152,11 @@ export default function SpDashboardScreen() {
         {/* Stats Grid */}
         <View style={styles.statsGrid}>
           <View style={styles.statBox}>
-            <Activity size={20} color={colors.accentPrimary} style={{ marginBottom: 8 }} />
+            <Activity size={20} color={colors.accentText} style={{ marginBottom: 8 }} />
             <Text style={styles.statLabel}>NRT Distributed</Text>
             <View style={{ flexDirection: 'row' }}>
               {isStatsLoading ? (
-                <ActivityIndicator size="small" color={colors.accentPrimary} />
+                <ActivityIndicator size="small" color={colors.accentText} />
               ) : (
                 <NrtAmount value={totalNrtDistributed} hideUnit style={styles.statValue} />
               )}
@@ -176,20 +183,22 @@ export default function SpDashboardScreen() {
           </View>
         </View>
 
+        <GettingStarted seller={{ role: kind, items: services, campaigns }} />
+
         {/* SDK Integration Card */}
         <View style={styles.card}>
-          {getRoleKycStatus(profile, 'sp') !== 'verified' ? (
+          {getRoleKycStatus(profile, kind) !== 'verified' ? (
             <View style={{ alignItems: 'center', paddingVertical: 16 }}>
               <View style={{ width: 64, height: 64, backgroundColor: colors.bgSecondary, borderRadius: 32, alignItems: 'center', justifyContent: 'center', marginBottom: 16 }}>
                 <Code size={32} color={colors.textSecondary} style={{ opacity: 0.5 }} />
               </View>
               <Text style={{ fontSize: 18, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 8 }}>SDK Not Connected</Text>
               <Text style={{ fontSize: 14, color: colors.textSecondary, textAlign: 'center', marginBottom: 24, lineHeight: 22 }}>
-                NetReward Tracker SDK must be active for your campaigns to correctly report data usage. Earn {settings.spCashbackPercentage}% NRT back.
+                Your server must report your users' data usage, or they earn nothing from your campaigns. Earn {settings.spCashbackPercentage}% NRT back.
               </Text>
               <Pressable
-                onPress={() => router.push({ pathname: '/settings/kyc', params: { targetRole: 'sp' } } as any)}
-                style={{ backgroundColor: colors.accentPrimary, paddingHorizontal: 32, paddingVertical: 14, borderRadius: 12 }}
+                onPress={() => router.push({ pathname: '/settings/kyc', params: { targetRole: kind } } as any)}
+                style={{ backgroundColor: colors.accentFill, paddingHorizontal: 32, paddingVertical: 14, borderRadius: 12 }}
               >
                 <Text style={{ color: '#fff', fontWeight: 'bold' }}>Get Started with Verification</Text>
               </Pressable>
@@ -198,18 +207,18 @@ export default function SpDashboardScreen() {
             <>
               <View style={styles.cardHeader}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <Code size={18} color={colors.accentPrimary} />
-                  <Text style={styles.cardTitle}>SDK Integration</Text>
-                  <View style={[styles.verifiedBadge, derivedSdkStatus !== 'verified' && { backgroundColor: 'rgba(128,128,128,0.1)' }]}>
-                    <Text style={[styles.verifiedText, derivedSdkStatus !== 'verified' && { color: colors.textSecondary }]}>{derivedSdkStatus.replace('_', ' ').toUpperCase()}</Text>
+                  <Code size={18} color={colors.accentText} />
+                  <Text style={styles.cardTitle}>Usage Reporting</Text>
+                  <View style={[styles.verifiedBadge, derivedSdkStatus !== 'receiving_data' && { backgroundColor: 'rgba(128,128,128,0.1)' }]}>
+                    <Text style={[styles.verifiedText, derivedSdkStatus !== 'receiving_data' && { color: colors.textSecondary }]}>{derivedSdkStatus.replace(/_/g, ' ').toUpperCase()}</Text>
                   </View>
-                  {derivedSdkStatus === 'verified' && (
+                  {derivedSdkStatus === 'receiving_data' && (
                     <PulseDot size={8} color="#10b981" />
                   )}
                 </View>
               </View>
               <Text style={styles.cardDescription}>
-                NetReward Tracker SDK must be active for your campaigns to correctly report data usage. Earn {settings.spCashbackPercentage}% NRT back.
+                Your server must report your users' data usage, or they earn nothing from your campaigns. Earn {settings.spCashbackPercentage}% NRT back.
               </Text>
 
               {services.length > 0 ? (
@@ -238,7 +247,7 @@ export default function SpDashboardScreen() {
                           {item?.logoUrl ? (
                             <Image source={{ uri: item.logoUrl }} style={{ width: '100%', height: '100%', borderRadius: 16 }} />
                           ) : (
-                            <Key size={14} color={colors.accentPrimary} />
+                            <Key size={14} color={colors.accentText} />
                           )}
                         </View>
                         <View style={{ flex: 1, marginLeft: 12 }}>
@@ -246,7 +255,7 @@ export default function SpDashboardScreen() {
                           <Text style={styles.networkDesc}>
                             {item?.apiKey
                               ? `${item.apiKey.slice(0, 12)}••••${item.apiKey.slice(-4)}`
-                              : 'No API key'}
+                              : store ? 'Awaiting Admin Approval' : 'No API key'}
                           </Text>
                         </View>
                       </View>
@@ -273,12 +282,12 @@ export default function SpDashboardScreen() {
               ) : (
                 <View style={styles.networkBox}>
                   <View style={styles.networkIcon}>
-                    <Key size={14} color={colors.accentPrimary} />
+                    <Key size={14} color={colors.accentText} />
                   </View>
                   <View style={{ flex: 1, marginLeft: 12 }}>
                     <Text style={styles.networkName}>NO SERVICES</Text>
-                    <Pressable onPress={() => router.push('/campaigns' as any)}>
-                      <Text style={[styles.networkDesc, { color: colors.accentPrimary, fontWeight: 'bold' }]}>Create a service to get your API key</Text>
+                    <Pressable onPress={() => router.push((store ? '/campaigns/create-store-service' : '/campaigns/create-service') as any)}>
+                      <Text style={[styles.networkDesc, { color: colors.accentText, fontWeight: 'bold' }]}>Create a service to get your API key</Text>
                     </Pressable>
                   </View>
                 </View>
@@ -286,8 +295,8 @@ export default function SpDashboardScreen() {
 
               <View style={styles.sdkFooter}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  {derivedSdkStatus === 'verified' && <PulseDot size={8} color="#10b981" />}
-                  <Text style={styles.sdkFooterText}>Last Ping: <Text style={{ color: colors.textPrimary, fontWeight: 'bold' }}>{derivedSdkStatus === 'verified' ? 'Just now' : 'Never'}</Text></Text>
+                  {derivedSdkStatus === 'receiving_data' && <PulseDot size={8} color="#10b981" />}
+                  <Text style={styles.sdkFooterText}>Usage reports: <Text style={{ color: colors.textPrimary, fontWeight: 'bold' }}>{derivedSdkStatus === 'receiving_data' ? 'Received' : 'None yet'}</Text></Text>
                 </View>
                 <Pressable onPress={() => router.push('/documentation/sdk' as any)}>
                   <Text style={styles.sdkFooterLink}>View Documentation</Text>
@@ -301,7 +310,7 @@ export default function SpDashboardScreen() {
         <View style={styles.card}>
           <View style={styles.cardHeader}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <TrendingUp size={20} color={colors.accentPrimary} />
+              <TrendingUp size={20} color={colors.accentText} />
               <Text style={styles.cardTitle}>Campaign ROI</Text>
             </View>
             <Info size={16} color={colors.textSecondary} />
@@ -312,24 +321,24 @@ export default function SpDashboardScreen() {
             <View style={styles.emptyState}>
               <TrendingUp size={24} color={colors.textSecondary} style={{ marginBottom: 12, opacity: 0.5 }} />
               <Text style={styles.emptyTitle}>Insufficient Data</Text>
-              <Text style={styles.emptyText}>Ensure your SDK is integrated correctly to start tracking campaign ROI.</Text>
+              <Text style={styles.emptyText}>This fills in once people use your service through a campaign.</Text>
             </View>
           ) : (
             <View style={{ paddingVertical: 16 }}>
               <View style={{ flexDirection: 'row', gap: 12, marginBottom: 20 }}>
                 <View style={{ flex: 1, backgroundColor: 'rgba(128,128,128,0.1)', padding: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder }}>
-                  <Text style={{ fontSize: 10, color: colors.textSecondary, fontWeight: '900', textTransform: 'uppercase', marginBottom: 4 }}>Avg. Conversion</Text>
+                  <Text style={{ fontSize: 10, color: colors.textSecondary, fontWeight: '900', textTransform: 'uppercase', marginBottom: 4 }}>Sessions Rewarded</Text>
                   <Text style={{ fontSize: 20, fontWeight: '900', color: colors.textPrimary }}>
-                    {(spTelemetry.reduce((sum, t) => sum + (t.views > 0 ? (t.conversions / t.views) * 100 : 0), 0) / spTelemetry.length).toFixed(1)}%
+                    {(100 * spTelemetry.reduce((n, t) => n + t.conversions, 0) / Math.max(1, spTelemetry.reduce((n, t) => n + t.views, 0))).toFixed(1)}%
                   </Text>
-                  <Text style={{ fontSize: 10, color: colors.success, fontWeight: 'bold', marginTop: 4 }}>Live tracking active</Text>
+                  <Text style={{ fontSize: 10, color: colors.success, fontWeight: 'bold', marginTop: 4 }}>Last 30 days</Text>
                 </View>
                 <View style={{ flex: 1, backgroundColor: 'rgba(128,128,128,0.1)', padding: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder }}>
-                  <Text style={{ fontSize: 10, color: colors.textSecondary, fontWeight: '900', textTransform: 'uppercase', marginBottom: 4 }}>Cost per Reward</Text>
+                  <Text style={{ fontSize: 10, color: colors.textSecondary, fontWeight: '900', textTransform: 'uppercase', marginBottom: 4 }}>NRT per Rewarded Session</Text>
                   <Text style={{ fontSize: 20, fontWeight: '900', color: colors.textPrimary }}>
-                    {(spTelemetry.reduce((sum, t) => sum + (t.conversions > 0 ? t.total_cost_nrt / t.conversions : 0), 0) / spTelemetry.length).toFixed(3)} NRT
+                    {(spTelemetry.reduce((n, t) => n + Number(t.total_cost_nrt), 0) / Math.max(1, spTelemetry.reduce((n, t) => n + t.conversions, 0))).toFixed(3)} NRT
                   </Text>
-                  <Text style={{ fontSize: 10, color: '#3B82F6', fontWeight: 'bold', marginTop: 4 }}>Efficient Range</Text>
+                  <Text style={{ fontSize: 10, color: '#3B82F6', fontWeight: 'bold', marginTop: 4 }}>Last 30 days</Text>
                 </View>
               </View>
 
@@ -345,7 +354,7 @@ export default function SpDashboardScreen() {
                     <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: i === 0 ? colors.success : i === 1 ? '#3B82F6' : '#8B5CF6' }} />
                     <Text style={{ fontSize: 14, fontWeight: 'bold', color: colors.textPrimary }}>{country}</Text>
                   </View>
-                  <Text style={{ fontSize: 12, color: colors.textSecondary }}>{views} views</Text>
+                  <Text style={{ fontSize: 12, color: colors.textSecondary }}>{views} sessions</Text>
                 </View>
               ))}
             </View>
@@ -356,7 +365,7 @@ export default function SpDashboardScreen() {
         <View style={styles.card}>
           <View style={styles.cardHeader}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <PieChart size={20} color={colors.accentPrimary} />
+              <PieChart size={20} color={colors.accentText} />
               <Text style={styles.cardTitle}>Audience Insights</Text>
             </View>
           </View>
@@ -366,21 +375,19 @@ export default function SpDashboardScreen() {
             <View style={styles.emptyState}>
               <Users size={24} color={colors.textSecondary} style={{ marginBottom: 12, opacity: 0.5 }} />
               <Text style={styles.emptyTitle}>Insufficient Data</Text>
-              <Text style={styles.emptyText}>Demographic breakdowns will appear here once campaigns begin receiving tracking payloads.</Text>
+              <Text style={styles.emptyText}>This fills in once people use your service through a campaign.</Text>
             </View>
           ) : (() => {
             const totalViews = spTelemetry.reduce((s, t) => s + t.views, 0);
             if (totalViews === 0) return (
               <View style={styles.emptyState}>
                 <Users size={24} color={colors.textSecondary} style={{ marginBottom: 12, opacity: 0.5 }} />
-                <Text style={styles.emptyTitle}>No views yet</Text>
-                <Text style={styles.emptyText}>Your campaigns have not generated tracking events.</Text>
+                <Text style={styles.emptyTitle}>No sessions yet</Text>
+                <Text style={styles.emptyText}>Nobody has used your service through a campaign yet.</Text>
               </View>
             );
 
-            const mobile = spTelemetry.filter(t => t.device_type === 'Mobile App').reduce((s, t) => s + t.views, 0);
-            const ext = spTelemetry.filter(t => t.device_type === 'Chrome Extension').reduce((s, t) => s + t.views, 0);
-            const desktop = spTelemetry.filter(t => t.device_type === 'Desktop App').reduce((s, t) => s + t.views, 0);
+            const share = (type: string) => ((100 * spTelemetry.filter(t => t.device_type === type).reduce((s, t) => s + t.views, 0)) / totalViews).toFixed(1);
             const categories = Array.from(new Set(spTelemetry.map(t => t.interest_category).filter(Boolean)));
 
             return (
@@ -390,9 +397,11 @@ export default function SpDashboardScreen() {
                   <Text style={{ fontSize: 10, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase' }}>% Total</Text>
                 </View>
                 {[
-                  { label: 'Mobile App', value: ((mobile / totalViews) * 100).toFixed(1), color: colors.accentPrimary },
-                  { label: 'Chrome Extension', value: ((ext / totalViews) * 100).toFixed(1), color: '#3B82F6' },
-                  { label: 'Desktop App', value: ((desktop / totalViews) * 100).toFixed(1), color: '#8B5CF6' },
+                  { label: 'Mobile App', value: share('Mobile App'), color: colors.accentText },
+                  { label: 'Chrome Extension', value: share('Chrome Extension'), color: '#3B82F6' },
+                  { label: 'Desktop App', value: share('Desktop App'), color: '#8B5CF6' },
+                  { label: 'Partner Report', value: share('Partner Report'), color: '#F59E0B' },
+                  { label: 'Other', value: share('Other'), color: colors.textSecondary },
                 ].map(item => (
                   <View key={item.label} style={{ marginBottom: 12 }}>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
@@ -408,7 +417,7 @@ export default function SpDashboardScreen() {
                 <View style={{ borderTopWidth: 1, borderTopColor: colors.glassBorder, paddingTop: 16, marginTop: 8 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 }}>
                     <MapPin size={14} color={colors.textSecondary} />
-                    <Text style={{ fontSize: 10, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase' }}>Top Interest Categories</Text>
+                    <Text style={{ fontSize: 10, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase' }}>Campaigns</Text>
                   </View>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                     {categories.map((tag: any) => (
@@ -436,13 +445,13 @@ export default function SpDashboardScreen() {
               <View style={[styles.heatmapDot, { backgroundColor: getRgba(colors.accentPrimary, 0.25) }]} />
               <View style={[styles.heatmapDot, { backgroundColor: getRgba(colors.accentPrimary, 0.5) }]} />
               <View style={[styles.heatmapDot, { backgroundColor: getRgba(colors.accentPrimary, 0.75) }]} />
-              <View style={[styles.heatmapDot, { backgroundColor: colors.accentPrimary }]} />
+              <View style={[styles.heatmapDot, { backgroundColor: colors.accentFill }]} />
               <Text style={styles.heatmapLegendText}>More</Text>
             </View>
           </View>
 
           {isSpHeatmapLoading ? (
-            <View style={{ paddingVertical: 32 }}><ActivityIndicator color={colors.accentPrimary} /></View>
+            <View style={{ paddingVertical: 32 }}><ActivityIndicator color={colors.accentText} /></View>
           ) : (!spHeatmap || spHeatmap.length === 0) ? (
             <View style={styles.emptyState}>
               <Activity size={24} color={colors.textSecondary} style={{ marginBottom: 12, opacity: 0.5 }} />
@@ -497,10 +506,10 @@ export default function SpDashboardScreen() {
           <View style={styles.cardHeader}>
             <Text style={styles.cardTitle}>Analytics</Text>
             <View style={{ flexDirection: 'row', gap: 4 }}>
-              <Pressable onPress={() => setChartType('line')} style={chartType === 'line' ? styles.chartToggleActive : styles.chartToggleInactive}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Line chart" onPress={() => setChartType('line')} style={chartType === 'line' ? styles.chartToggleActive : styles.chartToggleInactive}>
                 <TrendingUp size={16} color={chartType === 'line' ? '#fff' : colors.textSecondary} />
               </Pressable>
-              <Pressable onPress={() => setChartType('bar')} style={chartType === 'bar' ? styles.chartToggleActive : styles.chartToggleInactive}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Bar chart" onPress={() => setChartType('bar')} style={chartType === 'bar' ? styles.chartToggleActive : styles.chartToggleInactive}>
                 <BarChart3 size={16} color={chartType === 'bar' ? '#fff' : colors.textSecondary} />
               </Pressable>
             </View>
@@ -525,7 +534,7 @@ export default function SpDashboardScreen() {
               <WebViewChart
                 data={chartData}
                 xKey="name"
-                series={[{ key: 'value', color: colors.accentPrimary, name: chartView }]}
+                series={[{ key: 'value', color: colors.accentText, name: chartView }]}
                 height={180}
                 type={chartType === 'line' ? 'area' : 'bar'}
               />
@@ -623,18 +632,18 @@ const createStyles = (colors: any) => StyleSheet.create({
   greeting: { fontSize: 12, color: colors.textSecondary, marginBottom: 4 },
   nameContainer: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   name: { fontSize: 24, fontWeight: 'bold', color: colors.textPrimary, textTransform: 'capitalize' },
-  roleBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(59, 130, 246, 0.1)', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6, borderWidth: 1, borderColor: 'rgba(59, 130, 246, 0.2)' },
-  roleText: { color: '#3b82f6', fontSize: 10, fontWeight: '900' },
+  roleBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(59, 130, 246, 0.1)', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(59, 130, 246, 0.2)' },
+  roleText: { color: colors.blue, fontSize: 10, fontWeight: '900' },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-  avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.accentPrimary, alignItems: 'center', justifyContent: 'center' },
+  avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.accentFill, alignItems: 'center', justifyContent: 'center' },
   avatarText: { color: '#fff', fontWeight: 'bold', fontSize: 16 },
 
   statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 24 },
-  statBox: { flex: 1, minWidth: '45%', backgroundColor: colors.bgSecondary, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder, ...shadows.sm },
+  statBox: { flex: 1, minWidth: '45%', backgroundColor: colors.glass, ...shadows.glass, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder, ...shadows.sm },
   statLabel: { fontSize: 12, color: colors.textSecondary, marginBottom: 4, fontWeight: '500' },
   statValue: { fontSize: 20, fontWeight: 'bold', color: colors.textPrimary },
 
-  card: { backgroundColor: colors.bgSecondary, padding: 20, borderRadius: 20, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 20, ...shadows.sm },
+  card: { backgroundColor: colors.glass, ...shadows.glass, padding: 20, borderRadius: 20, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 20, ...shadows.sm },
   cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
   cardTitle: { fontSize: 16, fontWeight: 'bold', color: colors.textPrimary },
   cardSubtitle: { fontSize: 10, color: colors.textSecondary, marginTop: 2 },
@@ -643,14 +652,14 @@ const createStyles = (colors: any) => StyleSheet.create({
   verifiedBadge: { backgroundColor: 'rgba(16, 185, 129, 0.1)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
   verifiedText: { color: colors.success, fontSize: 8, fontWeight: '900', letterSpacing: 0.5 },
 
-  networkBox: { flexDirection: 'row', alignItems: 'center', backgroundColor: getRgba(colors.bgSecondary, 0.5), padding: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 16 },
+  networkBox: { flexDirection: 'row', alignItems: 'center', backgroundColor: getRgba(colors.bgSecondary, 0.5), padding: 12, borderRadius: 20, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 16 },
   networkIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(5, 150, 104, 0.12)', alignItems: 'center', justifyContent: 'center' },
   networkName: { fontSize: 10, fontWeight: '800', color: colors.textSecondary, letterSpacing: 1, marginBottom: 2, textTransform: 'uppercase' },
   networkDesc: { fontSize: 12, color: colors.textSecondary },
 
   sdkFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderTopWidth: 1, borderTopColor: colors.glassBorder, paddingTop: 16 },
   sdkFooterText: { fontSize: 12, color: colors.textSecondary },
-  sdkFooterLink: { fontSize: 12, fontWeight: 'bold', color: colors.accentPrimary },
+  sdkFooterLink: { fontSize: 12, fontWeight: 'bold', color: colors.accentText },
 
   emptyState: { alignItems: 'center', justifyContent: 'center', paddingVertical: 32 },
   emptyTitle: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 8 },
@@ -667,30 +676,30 @@ const createStyles = (colors: any) => StyleSheet.create({
   heatmapCol: { justifyContent: 'space-between', gap: 4 },
   heatmapCell: { width: 12, height: 12, backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: 3 },
 
-  chartToggleActive: { backgroundColor: colors.accentPrimary, padding: 6, borderRadius: 6 },
-  chartToggleInactive: { backgroundColor: 'transparent', padding: 6, borderRadius: 6 },
+  chartToggleActive: { backgroundColor: colors.accentFill, padding: 6, borderRadius: 14 },
+  chartToggleInactive: { backgroundColor: 'transparent', padding: 6, borderRadius: 14 },
 
   segmentControl: { flexDirection: 'row', backgroundColor: 'rgba(0,0,0,0.2)', borderRadius: 10, padding: 4, marginBottom: 16 },
-  segmentTab: { flex: 1, paddingVertical: 6, alignItems: 'center', borderRadius: 8 },
+  segmentTab: { flex: 1, paddingVertical: 6, alignItems: 'center', borderRadius: 16 },
   segmentTabActive: { backgroundColor: '#3b82f6' },
   segmentTabText: { fontSize: 12, color: colors.textSecondary, fontWeight: '600' },
   segmentTabTextActive: { color: '#fff' },
 
   timeFilterContainer: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 16 },
-  timeFilterTab: { flex: 1, paddingVertical: 6, alignItems: 'center', borderRadius: 8 },
-  timeFilterTabActive: { backgroundColor: colors.accentPrimary },
+  timeFilterTab: { flex: 1, paddingVertical: 6, alignItems: 'center', borderRadius: 16 },
+  timeFilterTabActive: { backgroundColor: colors.accentFill },
   timeFilterText: { fontSize: 12, color: colors.textSecondary, fontWeight: '600' },
   timeFilterTextActive: { color: '#fff' },
 
-  liveCampCard: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.bgSecondary, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 12 },
-  liveCampLogo: { width: 44, height: 44, borderRadius: 12, backgroundColor: colors.bgPrimary, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: 1, borderColor: colors.glassBorder },
-  liveCampLogoText: { fontSize: 18, fontWeight: 'bold', color: colors.accentPrimary },
+  liveCampCard: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.glass, ...shadows.glass, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 12 },
+  liveCampLogo: { width: 44, height: 44, borderRadius: 20, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: 1, borderColor: colors.glassBorder },
+  liveCampLogoText: { fontSize: 18, fontWeight: 'bold', color: colors.accentText },
   liveCampName: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary },
-  livePulse: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.accentPrimary },
-  liveCampBudget: { fontSize: 13, fontWeight: 'bold', color: colors.accentPrimary },
+  livePulse: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.accentFill },
+  liveCampBudget: { fontSize: 13, fontWeight: 'bold', color: colors.accentText },
   liveCampBudgetLabel: { fontSize: 10, color: colors.textSecondary, marginTop: 2 },
 
   sectionTitle: { fontSize: 18, fontWeight: 'bold', color: colors.textPrimary },
-  manageLink: { fontSize: 14, fontWeight: '600', color: colors.accentPrimary },
-  createLink: { fontSize: 12, fontWeight: 'bold', color: colors.accentPrimary, marginTop: 4 }
+  manageLink: { fontSize: 14, fontWeight: '600', color: colors.accentText },
+  createLink: { fontSize: 12, fontWeight: 'bold', color: colors.accentText, marginTop: 4 }
 });

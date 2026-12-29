@@ -16,22 +16,24 @@ export interface DeviceAppUsage {
   service_category: string;
   duration_seconds: number;
   total_data_gb: number;
+  gb_up: number;
+  gb_down: number;
   nrt_earned: number;
   status: string;
 }
 
-export function useUserDeviceStats(timeFilter: TimeFilter) {
+/** Use and earnings over time: of one device, or of everything the person used, also on devices they removed. */
+export function useUserDeviceStats(timeFilter: TimeFilter, deviceId?: string) {
   const { user } = useAuthStore();
 
   return useQuery({
-    queryKey: ['user_device_stats', user?.id, timeFilter],
+    queryKey: ['user_device_stats', user?.id, timeFilter, deviceId],
     queryFn: async () => {
       if (!user) return { chartData: [], summary: { totalData: 0, totalNrt: 0 } };
 
-      const { data, error } = await supabase.rpc('get_user_device_stats', {
-        p_user_id: user.id,
-        p_time_filter: timeFilter,
-      });
+      const { data, error } = deviceId
+        ? await supabase.rpc('get_device_chart', { p_device_id: deviceId, p_time_filter: timeFilter })
+        : await supabase.rpc('get_user_device_stats', { p_user_id: user.id, p_time_filter: timeFilter });
 
       if (error) throw error;
 
@@ -75,66 +77,13 @@ export function useDeviceAppUsage(deviceId: string, timeFilter: TimeFilter = 'AL
     queryFn: async () => {
       if (!user || !deviceId) return [];
 
-      let query = supabase
-        .from('device_data_sessions')
-        .select(`
-          duration_seconds,
-          bytes_up,
-          bytes_down,
-          nrt_awarded,
-          session_end,
-          campaign_id,
-          category,
-          campaign:campaigns (
-            id,
-            title,
-            status,
-            service:services (
-              category
-            )
-          )
-        `)
-        .eq('device_id', deviceId);
-
-      if (timeFilter !== 'ALL') {
-        const date = new Date();
-        if (timeFilter === '24H') date.setHours(date.getHours() - 24);
-        else if (timeFilter === '7D') date.setDate(date.getDate() - 7);
-        else if (timeFilter === '1M') date.setMonth(date.getMonth() - 1);
-        query = query.gte('session_end', date.toISOString());
-      }
-
-      const { data, error } = await query;
-
+      const { data, error } = await supabase.rpc('get_device_usage', { p_time_filter: timeFilter, p_device_id: deviceId });
       if (error) throw error;
-
-      const aggregated = new Map<string, DeviceAppUsage>();
-
-      for (const row of (data || [])) {
-        const camp = Array.isArray(row.campaign) ? row.campaign[0] : row.campaign;
-        if (!camp) continue;
-        const svc = Array.isArray(camp.service) ? camp.service[0] : camp.service;
-        
-        const cid = camp.id;
-        if (!aggregated.has(cid)) {
-          aggregated.set(cid, {
-            campaign_id: cid,
-            app_name: camp.title,
-            service_category: row.category || svc?.category || 'Network',
-            duration_seconds: 0,
-            total_data_gb: 0,
-            nrt_earned: 0,
-            status: camp.status
-          });
-        }
-        
-        const acc = aggregated.get(cid)!;
-        acc.duration_seconds += Number(row.duration_seconds || 0);
-        acc.total_data_gb += (Number(row.bytes_up || 0) + Number(row.bytes_down || 0)) / 1e9;
-        acc.nrt_earned += Number(row.nrt_awarded || 0);
-      }
-
-      return Array.from(aggregated.values()).sort((a, b) => b.nrt_earned - a.nrt_earned);
+      return ((data as any[]) || []).map((d): DeviceAppUsage => ({
+        campaign_id: d.campaign_id, app_name: d.app_name, service_category: d.category, status: d.status,
+        duration_seconds: Number(d.duration_seconds), gb_up: Number(d.gb_up), gb_down: Number(d.gb_down),
+        total_data_gb: Number(d.gb_up) + Number(d.gb_down), nrt_earned: Number(d.nrt_earned),
+      }));
     },
     enabled: !!user && !!deviceId,
   });
@@ -156,37 +105,14 @@ export function useDeviceSummaries(timeFilter: TimeFilter = 'ALL') {
     queryFn: async () => {
       if (!user) return {};
 
-      let query = supabase
-        .from('device_data_sessions')
-        .select('device_id, bytes_up, bytes_down, nrt_awarded, session_end')
-        .in('device_id', (
-          await supabase
-            .from('devices')
-            .select('id')
-            .eq('user_id', user.id)
-        ).data?.map(d => d.id) || []);
-
-      if (timeFilter !== 'ALL') {
-        const date = new Date();
-        if (timeFilter === '24H') date.setHours(date.getHours() - 24);
-        else if (timeFilter === '7D') date.setDate(date.getDate() - 7);
-        else if (timeFilter === '1M') date.setMonth(date.getMonth() - 1);
-        query = query.gte('session_end', date.toISOString());
-      }
-
-      const { data, error } = await query;
-
+      const { data, error } = await supabase.rpc('get_device_usage', { p_time_filter: timeFilter });
       if (error) throw error;
-
-      // Aggregate per device
       const map: Record<string, DeviceSummary> = {};
-      for (const row of (data || [])) {
-        if (!map[row.device_id]) {
-          map[row.device_id] = { device_id: row.device_id, total_data_gb: 0, total_nrt_earned: 0, session_count: 0 };
-        }
-        map[row.device_id].total_data_gb += (Number(row.bytes_up || 0) + Number(row.bytes_down || 0)) / 1e9;
-        map[row.device_id].total_nrt_earned += Number(row.nrt_awarded || 0);
-        map[row.device_id].session_count += 1;
+      for (const d of (data as any[]) || []) {
+        const m = (map[d.device_id] ??= { device_id: d.device_id, total_data_gb: 0, total_nrt_earned: 0, session_count: 0 });
+        m.total_data_gb += Number(d.gb_up) + Number(d.gb_down);
+        m.total_nrt_earned += Number(d.nrt_earned);
+        m.session_count += Number(d.sessions);
       }
       return map;
     },

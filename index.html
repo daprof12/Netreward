@@ -2,28 +2,26 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/nrt-logo.svg" />
-    <link rel="apple-touch-icon" href="/nrt-logo.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="NetReward — Earn NRT tokens by sharing your bandwidth. Join campaigns, manage devices, and track rewards in real time." />
-    <meta name="theme-color" content="#7C3AED" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: blob:; connect-src 'self' wss: https:;" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="Earn NRT for the apps, games and internet you already use. Join campaigns from your providers, track your rewards and pay with NRT." />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#FFFFFF" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0D1117" />
+    <meta property="og:title" content="NetReward" />
+    <meta property="og:description" content="Earn NRT for the apps, games and internet you already use. Join campaigns from your providers, track your rewards and pay with NRT." />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="https://netreward.online/icons/icon-512.png" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: blob:; connect-src 'self' wss: https:; font-src 'self' data: https://fonts.gstatic.com; media-src 'self' blob: https:;" />
     <title>NetReward</title>
-    <script src="/buffer.min.js"></script>
-    <script>
-      window.Buffer = window.buffer ? window.buffer.Buffer : undefined;
-      window.global = window;
-      window.process = {
-        env: {},
-        browser: true,
-        version: '',
-        versions: {},
-        nextTick: function(cb) { setTimeout(cb, 0); }
-      };
-    </script>
+    <!-- First paint: same look as src/components/ui/NrtLoader.tsx -->
+    <script>try{var t=(JSON.parse(localStorage.getItem('theme-store'))||{state:{}}).state.theme;if(t==='Dark'||(t!=='Light'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark')}catch(e){}</script>
+    <style>body{margin:0}.dark .nrt-load{background:#0D1117;--text-secondary:#8b949e}.nrtl{display:block;overflow:visible;flex:none;}.nrtl-line{fill:none;stroke:#fff;stroke-width:13;stroke-linecap:round;stroke-linejoin:round;}.nrtl-bow{stroke-width:15;transform-origin:258px 158px;}.nrtl-node{fill:#fff;transform-box:fill-box;transform-origin:center;}.nrtl-faint{opacity:.26;}.nrtl-loop .nrtl-line{stroke-dasharray:1 1;animation:nrtl-loop 2.4s cubic-bezier(.6,0,.3,1) infinite both;animation-delay:calc(var(--i) * .05s);}.nrtl-loop .nrtl-node{animation:nrtl-pulse 2.4s ease-in-out infinite both;animation-delay:calc(var(--i) * .06s);}@keyframes nrtl-loop{0%{stroke-dashoffset:1;opacity:0;}4%{opacity:1;}42%,68%{stroke-dashoffset:0;opacity:1;}96%{opacity:1;}100%{stroke-dashoffset:-1;opacity:0;}}@keyframes nrtl-pulse{0%,100%{opacity:.45;transform:scale(.8);}45%,65%{opacity:1;transform:scale(1.1);}}@media (prefers-reduced-motion:reduce){.nrtl *{animation:none!important}}.nrt-load{position:fixed;inset:0;z-index:9999;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;background:var(--bg-primary,#fff);font-family:Inter,system-ui,sans-serif;}.nrt-load-mark{position:relative;}.nrt-load-mark::before{content:'';position:absolute;inset:-45%;border-radius:50%;background:radial-gradient(circle,rgba(34,170,10,.32),transparent 65%);animation:nrt-load-glow 2.4s ease-in-out infinite;}.nrt-load-mark > *{position:relative;}.nrt-load-text{min-height:1.4em;margin:0;font-size:14px;color:var(--text-secondary,#57606a);}.nrt-load-bar{width:132px;height:3px;border-radius:3px;overflow:hidden;background:rgba(34,170,10,.18);}.nrt-load-bar::after{content:'';display:block;width:40%;height:100%;border-radius:3px;background:linear-gradient(90deg,#6fd41c,#0a9900);animation:nrt-load-bar 1.2s ease-in-out infinite;}@keyframes nrt-load-glow{0%,100%{opacity:.5;transform:scale(.92);}55%{opacity:1;transform:scale(1.06);}}@keyframes nrt-load-bar{from{transform:translateX(-100%);}to{transform:translateX(250%);}}@media (prefers-reduced-motion:reduce){.nrt-load-mark::before{animation:none;}.nrt-load-bar::after{width:100%;animation:none;opacity:.6;}}</style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="nrt-load" role="status"><div class="nrt-load-mark"><svg viewBox="0 0 512 512" width="96" height="96" class="nrtl nrtl-loop" aria-hidden="true"><linearGradient id="nrtl-g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#6fd41c"/><stop offset=".55" stop-color="#1ca404"/><stop offset="1" stop-color="#008c00"/></linearGradient><rect width="512" height="512" rx="100" fill="url(#nrtl-g)"/><path class="nrtl-line nrtl-faint" style="animation:none;stroke-dasharray:none" d="M258 160H413V392L258 456L103 392V160ZM258 158L179 210L103 160L152 268L103 392L179 340L258 381M258 158L337 210L413 160L364 268L413 392L337 340L258 381M258 456L179 340L152 268L179 210L258 268L179 340M258 456L337 340L364 268L337 210L258 268L337 340M258 158V456M152 268H364M258 158C218 144 156 120 156 91C156 73 179 66 199 72C225 81 241 116 258 158M258 158C298 144 360 120 360 91C360 73 337 66 317 72C291 81 275 116 258 158"/><path class="nrtl-line" pathLength="1" d="M258 160H413V392L258 456L103 392V160Z" style="--i:0"/><path class="nrtl-line" pathLength="1" d="M258 158L179 210L103 160L152 268L103 392L179 340L258 381" style="--i:1"/><path class="nrtl-line" pathLength="1" d="M258 158L337 210L413 160L364 268L413 392L337 340L258 381" style="--i:2"/><path class="nrtl-line" pathLength="1" d="M258 456L179 340L152 268L179 210L258 268L179 340" style="--i:3"/><path class="nrtl-line" pathLength="1" d="M258 456L337 340L364 268L337 210L258 268L337 340" style="--i:4"/><path class="nrtl-line" pathLength="1" d="M258 158V456" style="--i:5"/><path class="nrtl-line" pathLength="1" d="M152 268H364" style="--i:6"/><path class="nrtl-line nrtl-bow" pathLength="1" d="M258 158C218 144 156 120 156 91C156 73 179 66 199 72C225 81 241 116 258 158" style="--i:9"/><path class="nrtl-line nrtl-bow" pathLength="1" d="M258 158C298 144 360 120 360 91C360 73 337 66 317 72C291 81 275 116 258 158" style="--i:9"/><circle class="nrtl-node" cx="258" cy="158" r="17" style="--i:0"/><circle class="nrtl-node" cx="102" cy="162" r="15" style="--i:1"/><circle class="nrtl-node" cx="414" cy="162" r="15" style="--i:2"/><circle class="nrtl-node" cx="179" cy="210" r="13" style="--i:3"/><circle class="nrtl-node" cx="337" cy="210" r="13" style="--i:4"/><circle class="nrtl-node" cx="152" cy="268" r="13" style="--i:5"/><circle class="nrtl-node" cx="258" cy="268" r="14" style="--i:6"/><circle class="nrtl-node" cx="364" cy="268" r="13" style="--i:7"/><circle class="nrtl-node" cx="179" cy="340" r="13" style="--i:8"/><circle class="nrtl-node" cx="337" cy="340" r="13" style="--i:9"/><circle class="nrtl-node" cx="103" cy="392" r="15" style="--i:10"/><circle class="nrtl-node" cx="413" cy="392" r="15" style="--i:11"/><circle class="nrtl-node" cx="258" cy="381" r="13" style="--i:12"/><circle class="nrtl-node" cx="258" cy="454" r="16" style="--i:13"/></svg></div><p class="nrt-load-text">Loading…</p><div class="nrt-load-bar"></div></div></div>
+    <script>document.querySelector('.nrt-load').getAnimations?.({subtree:true}).forEach(function(a){a.startTime=0})</script>
+    <noscript>NetReward needs JavaScript. Please switch it on and load this page again.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

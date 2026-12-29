@@ -1,12 +1,14 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Share } from 'react-native';;
+import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Share, TextInput } from 'react-native';;
 import { useRouter } from 'expo-router';
+import { Button, Card } from '@/components/ui/Kit';
 import { ChevronLeft, Gift, Users, TrendingUp, Copy, Check, Share2, ShieldCheck, Zap, Inbox } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Clipboard from 'expo-clipboard';
 import { useReferrals } from '@/hooks/useReferrals';
-import { useThemeColors } from '@/theme';
+import { useToastStore } from '@/stores/useToastStore';
+import { useThemeColors, shadows } from '@/theme';
 import { formatNrtText } from '@/lib/formatNrt';
 import NrtAmount from '@/components/ui/NrtAmount';
 
@@ -17,7 +19,12 @@ export default function ReferralScreen() {
   const colors = useThemeColors();
   const styles = createStyles(colors);
 
-  const { referrals, referralCode, isLoading, totalReferred, totalEarned, pendingRewards, bonusNrt, condition } = useReferrals();
+  const { referrals, referralCode, isLoading, totalReferred, totalEarned, pendingRewards, bonusNrt, condition, canUseCode, submitCode } = useReferrals();
+  const { showToast } = useToastStore();
+  const [friendCode, setFriendCode] = useState('');
+  const handleFriendCode = async () => {
+    try { showToast(await submitCode(friendCode), 'success'); } catch (e: any) { showToast(e.message || 'The code was not accepted', 'danger'); }
+  };
   const [copied, setCopied] = useState(false);
 
   const referralLink = `https://netreward.online/join?ref=${referralCode}`;
@@ -44,7 +51,7 @@ export default function ReferralScreen() {
     return (
       <SafeAreaView style={styles.safeArea}>
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={colors.accentPrimary} />
+          <ActivityIndicator size="large" color={colors.accentText} />
         </View>
       </SafeAreaView>
     );
@@ -53,7 +60,7 @@ export default function ReferralScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.header}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} style={styles.backBtn}>
           <ChevronLeft size={24} color={colors.textPrimary} />
         </Pressable>
         <View>
@@ -74,7 +81,7 @@ export default function ReferralScreen() {
           style={styles.heroCard}
         >
           <View style={styles.heroBgIcon}>
-            <Gift size={200} color="rgba(255,255,255,0.08)" strokeWidth={1.5} />
+            <Gift size={160} color="rgba(255,255,255,0.1)" strokeWidth={1} />
           </View>
           <View style={styles.heroIconWrapper}>
             <Gift size={40} color="#fff" />
@@ -104,8 +111,8 @@ export default function ReferralScreen() {
             <Text style={styles.statValue}>{totalReferred}</Text>
           </View>
           <View style={styles.statCard}>
-            <TrendingUp size={20} color={colors.accentPrimary} style={styles.statIcon} />
-            <Text style={styles.statLabel}>Earned</Text>
+            <TrendingUp size={20} color={colors.accentText} style={styles.statIcon} />
+            <Text style={styles.statLabel}>Total Earned</Text>
             <NrtAmount value={totalEarned} style={styles.statValue} unitStyle={styles.statUnit} />
           </View>
           <View style={styles.statCard}>
@@ -115,6 +122,13 @@ export default function ReferralScreen() {
           </View>
         </View>
 
+        {canUseCode && (
+          <Card style={{ flexDirection: 'row', gap: 8, marginBottom: 24 }}>
+            <TextInput accessibilityLabel="Code from a friend" style={{ flex: 1, minWidth: 0, minHeight: 40, borderRadius: 16, paddingHorizontal: 12, fontSize: 14, backgroundColor: colors.bgSecondary, color: colors.textPrimary }} value={friendCode} onChangeText={setFriendCode} autoCapitalize="characters" autoCorrect={false} placeholder="Code from a friend, like NR-1A2B3C4D" placeholderTextColor={colors.textSecondary} />
+            <Button disabled={!friendCode.trim()} onPress={() => void handleFriendCode()} style={{ minHeight: 40, paddingHorizontal: 16 }}>Use code</Button>
+          </Card>
+        )}
+
         {/* Referral Link Card */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Your Referral Code</Text>
@@ -123,7 +137,7 @@ export default function ReferralScreen() {
 
             <View style={styles.linkRow}>
               <Text style={styles.linkText} numberOfLines={1} ellipsizeMode="middle">{referralLink}</Text>
-              <Pressable onPress={handleCopy} style={styles.iconCopyBtn}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Copy" onPress={handleCopy} style={styles.iconCopyBtn}>
                 {copied ? <Check size={16} color={colors.success} /> : <Copy size={16} color={colors.textSecondary} />}
               </Pressable>
             </View>
@@ -221,15 +235,15 @@ const createStyles = (colors: any) => StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.bgPrimary },
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
 
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 20 },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 16, paddingBottom: 20 },
   backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center', marginRight: 16 },
   headerTitle: { fontSize: 20, fontWeight: 'bold', color: colors.textPrimary },
   headerSubtitle: { fontSize: 12, color: colors.textSecondary },
 
-  container: { flex: 1, paddingHorizontal: 20 },
+  container: { flex: 1, paddingHorizontal: 16 },
 
   heroCard: { borderRadius: 24, padding: 32, alignItems: 'center', marginBottom: 24, overflow: 'hidden', position: 'relative', shadowColor: '#d97706', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.3, shadowRadius: 16, elevation: 8 },
-  heroBgIcon: { position: 'absolute', right: -40, top: -10 },
+  heroBgIcon: { position: 'absolute', right: 0, top: 0 },
   heroIconWrapper: { marginBottom: 16 },
   heroTitle: { fontSize: 28, fontWeight: '900', color: '#fff', marginBottom: 8 },
   heroSubtitle: { fontSize: 13, color: 'rgba(255,255,255,0.9)', textAlign: 'center', marginBottom: 16, paddingHorizontal: 20 },
@@ -237,7 +251,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   conditionText: { color: '#fff', fontSize: 10, fontWeight: 'bold', letterSpacing: 1 },
 
   statsGrid: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, marginBottom: 32 },
-  statCard: { flex: 1, backgroundColor: colors.bgSecondary, borderRadius: 16, padding: 16, alignItems: 'center', borderWidth: 1, borderColor: colors.glassBorder },
+  statCard: { flex: 1, backgroundColor: colors.glass, ...shadows.glass, borderRadius: 16, padding: 16, alignItems: 'center', borderWidth: 1, borderColor: colors.glassBorder },
   statIcon: { marginBottom: 8 },
   statLabel: { fontSize: 11, color: colors.textSecondary, marginBottom: 4 },
   statValue: { fontSize: 14, fontWeight: '900', color: colors.textPrimary },
@@ -246,35 +260,35 @@ const createStyles = (colors: any) => StyleSheet.create({
   section: { marginBottom: 32 },
   sectionTitle: { fontSize: 14, fontWeight: 'bold', color: colors.textSecondary, marginBottom: 12 },
 
-  linkCard: { backgroundColor: colors.bgSecondary, borderRadius: 20, padding: 20, borderWidth: 1, borderColor: colors.glassBorder },
-  referralCodeText: { fontSize: 32, fontWeight: '900', color: colors.accentPrimary, textAlign: 'center', letterSpacing: 2, marginBottom: 20 },
-  linkRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.bgPrimary, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 12, marginBottom: 16 },
+  linkCard: { backgroundColor: colors.glass, ...shadows.glass, borderRadius: 20, padding: 20, borderWidth: 1, borderColor: colors.glassBorder },
+  referralCodeText: { fontSize: 32, fontWeight: '900', color: colors.accentText, textAlign: 'center', letterSpacing: 2, marginBottom: 20 },
+  linkRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.bgSecondary, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 12, marginBottom: 16 },
   linkText: { flex: 1, fontSize: 12, fontFamily: 'monospace', color: colors.textSecondary, marginRight: 12 },
   iconCopyBtn: { padding: 4 },
   actionRow: { flexDirection: 'row', gap: 12 },
-  copyBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 16, backgroundColor: colors.bgPrimary, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder },
+  copyBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 16, backgroundColor: colors.bgSecondary, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder },
   actionBtnText: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary },
-  inviteBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 16, backgroundColor: colors.accentPrimary, borderRadius: 16, shadowColor: colors.accentPrimary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 6 },
+  inviteBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 16, backgroundColor: colors.accentFill, borderRadius: 16, shadowColor: colors.accentPrimary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 6 },
   inviteBtnText: { fontSize: 14, fontWeight: 'bold', color: '#fff' },
 
   stepsContainer: { gap: 12 },
-  stepCard: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.bgSecondary, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: colors.glassBorder },
-  stepNumberBadge: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.accentPrimary, alignItems: 'center', justifyContent: 'center' },
+  stepCard: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.glass, ...shadows.glass, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: colors.glassBorder },
+  stepNumberBadge: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.accentFill, alignItems: 'center', justifyContent: 'center' },
   stepNumberText: { color: '#fff', fontSize: 14, fontWeight: 'bold' },
   stepText: { flex: 1, fontSize: 13, color: colors.textSecondary, lineHeight: 20 },
 
-  referredList: { backgroundColor: colors.bgSecondary, borderRadius: 20, borderWidth: 1, borderColor: colors.glassBorder, overflow: 'hidden' },
+  referredList: { backgroundColor: colors.glass, ...shadows.glass, borderRadius: 20, borderWidth: 1, borderColor: colors.glassBorder, overflow: 'hidden' },
   emptyContainer: { alignItems: 'center', justifyContent: 'center', paddingVertical: 40 },
   emptyTitle: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary, marginTop: 16, marginBottom: 4 },
   emptyText: { fontSize: 12, color: colors.textSecondary },
   referredUserCard: { flexDirection: 'row', alignItems: 'center', padding: 16, borderBottomWidth: 1, borderBottomColor: colors.glassBorder },
   referredUserIconWrapper: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(5, 150, 105, 0.1)', alignItems: 'center', justifyContent: 'center', marginRight: 12 },
-  referredUserInitials: { fontSize: 14, fontWeight: 'bold', color: colors.accentPrimary },
+  referredUserInitials: { fontSize: 14, fontWeight: 'bold', color: colors.accentText },
   referredUserDetails: { flex: 1 },
   referredUserName: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 2 },
   referredUserDate: { fontSize: 11, color: colors.textSecondary },
   referredUserRight: { alignItems: 'flex-end' },
-  referredUserAmount: { fontSize: 14, fontWeight: 'bold', color: colors.accentPrimary, marginBottom: 4 },
-  statusBadge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8 },
+  referredUserAmount: { fontSize: 14, fontWeight: 'bold', color: colors.accentText, marginBottom: 4 },
+  statusBadge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 16 },
   statusText: { fontSize: 10, fontWeight: 'bold' },
 });

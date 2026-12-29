@@ -1,32 +1,43 @@
+import { ModalFrame } from '@/components/ui/Modal';
+import { GAME_IDS, gameIdProblem, gameAccountError } from '@/lib/gameIds';
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Gamepad2, Plus, Pencil, Trash2, X, Check, Loader2,
-  ArrowLeft, AlertTriangle, Link2
+  ArrowLeft, AlertTriangle, Link2, Search, ShieldCheck,   Building2
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { useGamingAccounts, GAMING_PLATFORMS, type GamingPlatform } from '@/hooks/useGamingAccounts';
+import { useLinkedAccounts, LEGACY_PLATFORMS, type LegacyPlatformKey } from '@/hooks/useLinkedAccounts';
+import { SERVICE_CATEGORIES, type ServiceCategory } from '@/lib/platformConstants';
 import { PlatformLogoCircle } from '@/components/ui/PlatformLogos';
 import { useToastStore } from '@/stores/useToastStore';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import EmptyState from '@/components/ui/EmptyState';
 
-const ALL_PLATFORMS = Object.keys(GAMING_PLATFORMS) as GamingPlatform[];
+// Generic OAuth simulation config
 
-export default function GamingAccounts() {
-  usePageTitle('Gaming Accounts');
+const ALL_PLATFORMS = Object.keys(LEGACY_PLATFORMS) as LegacyPlatformKey[];
+
+export default function MyAccounts() {
+  usePageTitle('My Accounts');
   const navigate = useNavigate();
   const { showToast } = useToastStore();
+  
   const {
-    gamingAccounts, linkedPlatforms, isLoading,
+    linkedAccounts, linkedPlatforms, isLoading: isLoadingLinked,
     linkAccount, isLinking,
     unlinkAccount, isUnlinking,
     updateAccount, isUpdating,
-  } = useGamingAccounts();
+  } = useLinkedAccounts();
+
+  // Category filter
+  const [activeCategory, setActiveCategory] = useState<ServiceCategory>('All');
+  const [searchQuery, setSearchQuery] = useState('');
 
   // Link sheet state
   const [showLinkSheet, setShowLinkSheet] = useState(false);
-  const [selectedPlatform, setSelectedPlatform] = useState<GamingPlatform | null>(null);
+  const [linkStep, setLinkStep] = useState<'select' | 'username'>('select');
+  const [selectedPlatformId, setSelectedPlatformId] = useState<LegacyPlatformKey | null>(null);
   const [usernameInput, setUsernameInput] = useState('');
 
   // Edit state
@@ -36,359 +47,404 @@ export default function GamingAccounts() {
   // Remove confirmation
   const [removingId, setRemovingId] = useState<string | null>(null);
 
-  const availablePlatforms = ALL_PLATFORMS.filter(p => !linkedPlatforms.has(p));
+  // Filter available platforms not yet linked, matching category/search
+  const filteredPlatforms = ALL_PLATFORMS.filter(pKey => {
+    if (linkedPlatforms.has(pKey)) return false;
+    const info = LEGACY_PLATFORMS[pKey];
+    if (!info) return false;
+    
+    // Category match
+    const categoryMatches = activeCategory === 'All' || info.category === activeCategory;
+    
+    // Search match
+    const searchMatches = info.label.toLowerCase().includes(searchQuery.toLowerCase());
+    
+    return categoryMatches && searchMatches;
+  });
+
+  // Render linked accounts filtered by search
+  const filteredLinkedAccounts = linkedAccounts.filter(a => {
+    const info = LEGACY_PLATFORMS[a.platform];
+    const name = info?.label || a.platform;
+    return name.toLowerCase().includes(searchQuery.toLowerCase()) || 
+           a.platform_username.toLowerCase().includes(searchQuery.toLowerCase());
+  });
+
+  const isLoading = isLoadingLinked;
+
+  const resetLinkState = () => {
+    setLinkStep('select');
+    setSelectedPlatformId(null);
+    setUsernameInput('');
+  };
 
   const handleLink = async () => {
-    if (!selectedPlatform || !usernameInput.trim()) {
-      showToast('Enter your username', 'warning');
-      return;
-    }
+    if (!selectedPlatformId || !usernameInput.trim()) return;
     try {
-      await linkAccount({ platform: selectedPlatform, username: usernameInput });
-      showToast(`${GAMING_PLATFORMS[selectedPlatform].label} account linked!`, 'success');
+      await linkAccount({
+        platform: selectedPlatformId,
+        username: usernameInput,
+        displayName: LEGACY_PLATFORMS[selectedPlatformId].label
+      });
+      showToast('Account linked successfully!', 'success');
       setShowLinkSheet(false);
-      setSelectedPlatform(null);
-      setUsernameInput('');
+      resetLinkState();
     } catch (err: any) {
-      if (err.code === '23505') {
-        showToast('This platform is already linked', 'warning');
-      } else {
-        showToast(err.message || 'Failed to link account', 'danger');
-      }
+      showToast(gameAccountError(err), 'danger');
     }
   };
 
-  const handleUpdate = async (accountId: string) => {
-    if (!editUsername.trim()) return;
+  const handleUpdate = async () => {
+    if (!editingId || !editUsername.trim()) return;
     try {
-      await updateAccount({ accountId, username: editUsername });
-      showToast('Username updated', 'success');
+      await updateAccount({ accountId: editingId, username: editUsername });
+      showToast('Username updated successfully!', 'success');
       setEditingId(null);
     } catch (err: any) {
-      showToast(err.message || 'Failed to update', 'danger');
+      showToast(err.message || 'Failed to update username', 'danger');
     }
   };
 
-  const handleUnlink = async () => {
-    if (!removingId) return;
+  const handleUnlink = async (id: string) => {
     try {
-      await unlinkAccount(removingId);
-      showToast('Account unlinked', 'success');
+      await unlinkAccount(id);
+      showToast('Account unlinked.', 'success');
       setRemovingId(null);
     } catch (err: any) {
-      showToast(err.message || 'Failed to unlink', 'danger');
+      showToast(err.message || 'Failed to unlink account', 'danger');
     }
   };
 
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-bg-primary flex items-center justify-center">
+        <Loader2 size={32} className="text-accent-primary animate-spin" />
+      </div>
+    );
+  }
+
+  const activePlatformInfo = selectedPlatformId ? LEGACY_PLATFORMS[selectedPlatformId] : null;
+
   return (
-    <motion.div
-      className="space-y-6 pb-24 p-4 pt-8"
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-    >
+    <div className="min-h-screen bg-bg-primary pb-24">
       {/* Header */}
-      <div className="flex items-center gap-3">
-        <button
-          onClick={() => navigate(-1)}
-          className="p-2 bg-bg-secondary rounded-full hover:bg-glass-border transition-colors"
-        >
-          <ArrowLeft size={18} />
-        </button>
-        <div className="flex-1">
-          <h1 className="text-2xl font-bold tracking-tight">Gaming Accounts</h1>
-          <p className="text-sm text-text-secondary mt-0.5">Link your console & mobile gaming accounts to earn NRT</p>
-        </div>
-        {availablePlatforms.length > 0 && (
+      <div className="sticky top-0 z-40 bg-bg-primary/80 backdrop-blur-lg border-b border-glass-border px-4 py-4 flex flex-col gap-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <button aria-label="Back"
+              onClick={() => navigate(-1)}
+              className="w-10 h-10 flex items-center justify-center rounded-full bg-bg-secondary text-text-primary hover:bg-glass-bg transition-colors"
+            >
+              <ArrowLeft size={20} />
+            </button>
+            <div>
+              <h1 className="text-xl font-bold">My Accounts</h1>
+              <p className="text-xs text-text-secondary">Add your usernames on other platforms</p>
+            </div>
+          </div>
           <button
             onClick={() => {
-              setSelectedPlatform(availablePlatforms[0]);
-              setUsernameInput('');
+              resetLinkState();
               setShowLinkSheet(true);
             }}
-            className="p-2 bg-accent-primary text-primary-foreground rounded-full shadow-lg shadow-accent-primary/20 active:scale-95 transition-transform"
+            className="flex items-center gap-1.5 px-3 py-2 bg-accent-primary text-primary-foreground text-sm font-bold rounded-xl shadow-lg shadow-accent-primary/20 active:scale-[0.98] transition-transform"
           >
-            <Plus size={20} />
+            <Plus size={16} /> Link
           </button>
-        )}
-      </div>
-
-      {/* Info banner */}
-      <div className="glass rounded-xl border border-glass-border p-4 flex items-start gap-3">
-        <div className="w-10 h-10 rounded-full bg-accent-primary/10 flex items-center justify-center shrink-0">
-          <Gamepad2 size={20} className="text-accent-primary" />
         </div>
-        <div>
-          <p className="text-sm font-semibold text-text-primary">How it works</p>
-          <p className="text-xs text-text-secondary leading-relaxed mt-0.5">
-            Link your gaming accounts once and they'll be automatically detected when you join Gaming campaigns. Game publishers with NRT SDK will match your platform ID to reward you.
-          </p>
-        </div>
-      </div>
 
-      {/* Linked Accounts List */}
-      {isLoading ? (
-        <div className="space-y-3">
-          {[1, 2].map(i => (
-            <div key={i} className="glass rounded-xl border border-glass-border p-4 h-20 animate-pulse" />
+        {/* Search */}
+        <div className="relative">
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" />
+          <input
+            value={searchQuery}
+            onChange={e => setSearchQuery(e.target.value)}
+            placeholder="Search accounts or platforms..."
+            className="w-full bg-bg-secondary border border-glass-border rounded-xl pl-9 pr-4 py-3 text-sm focus:outline-none focus:border-accent-primary transition-colors"
+          />
+        </div>
+
+        {/* Categories */}
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 -mx-4 px-4">
+          {SERVICE_CATEGORIES.map(cat => (
+            <button
+              key={cat}
+              onClick={() => setActiveCategory(cat)}
+              className={`whitespace-nowrap px-4 py-2 rounded-full text-xs font-bold transition-all ${activeCategory === cat
+                ? 'bg-accent-primary text-primary-foreground shadow-lg shadow-accent-primary/20'
+                : 'bg-bg-secondary text-text-secondary border border-glass-border hover:bg-glass-bg'
+                }`}
+            >
+              {cat}
+            </button>
           ))}
         </div>
-      ) : gamingAccounts.length === 0 ? (
-        <EmptyState
-          icon={<Gamepad2 size={28} />}
-          title="No Gaming Accounts Linked"
-          message="Link your PlayStation, Xbox, Steam, or other gaming platform accounts to start earning NRT on gaming campaigns."
-          action={{
-            label: 'Link Gaming Account',
-            onClick: () => {
-              setSelectedPlatform(availablePlatforms[0] || 'playstation');
-              setUsernameInput('');
-              setShowLinkSheet(true);
-            },
-          }}
-        />
-      ) : (
-        <div className="space-y-3">
-          <h3 className="text-sm font-semibold text-text-secondary uppercase tracking-wider ml-1">
-            Linked Platforms ({gamingAccounts.length}/{ALL_PLATFORMS.length})
-          </h3>
-          {gamingAccounts.map(account => {
-            const meta = GAMING_PLATFORMS[account.platform];
-            const isEditing = editingId === account.id;
+      </div>
 
-            return (
-              <motion.div
-                layout
-                key={account.id}
-                className="glass rounded-xl border border-glass-border p-4 relative overflow-hidden"
-              >
-                <div className="flex items-center gap-3">
-                  <PlatformLogoCircle platform={account.platform} size={44} />
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <h4 className="font-bold text-text-primary text-sm">{meta.label}</h4>
-                      <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-md bg-green-500/10 text-green-500 flex items-center gap-1">
-                        <Link2 size={8} /> Linked
-                      </span>
+      <div className="p-4 space-y-4">
+        {/* Status Banner */}
+        <div className="flex items-center justify-between bg-bg-secondary border border-glass-border rounded-2xl p-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-green-500/10 flex items-center justify-center">
+              <ShieldCheck size={20} className="text-green-500" />
+            </div>
+            <div>
+              <p className="text-xs text-text-secondary font-bold uppercase tracking-wider">Linked</p>
+              <p className="font-black text-lg">{linkedAccounts.length}</p>
+            </div>
+          </div>
+          <div className="w-px h-10 bg-glass-border" />
+        </div>
+
+        {/* Accounts List */}
+        {filteredLinkedAccounts.length === 0 ? (
+          <EmptyState
+            icon={<Gamepad2 size={32} />}
+            title="No accounts found"
+            message={searchQuery || activeCategory !== 'All'
+              ? "Try adjusting your filters or search."
+              : "Link your platform accounts to join campaigns and earn NRT."}
+            action={!searchQuery && activeCategory === 'All' ? { label: 'Link Account', onClick: () => setShowLinkSheet(true) } : undefined}
+          />
+        ) : (
+          <div className="space-y-3">
+            {filteredLinkedAccounts.map(account => {
+              const info = LEGACY_PLATFORMS[account.platform as LegacyPlatformKey];
+              const pName = info?.label || account.platform;
+              const isEditing = editingId === account.id;
+
+              return (
+                <motion.div
+                  key={account.id}
+                  layout
+                  className="glass border border-glass-border rounded-2xl p-4 flex flex-col gap-3"
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 border border-glass-border overflow-hidden bg-bg-primary">
+                        <PlatformLogoCircle platform={account.platform as any} size={28} iconSize={14} />
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <p className="font-bold text-base text-text-primary">{pName}</p>
+                        </div>
+                        <p className="text-xs text-text-secondary">{info?.category || 'Service'}</p>
+                      </div>
                     </div>
+                    
+                  </div>
+
+                  <div className="bg-bg-secondary rounded-xl p-3 flex items-center justify-between group">
                     {isEditing ? (
-                      <div className="flex items-center gap-2 mt-1.5">
+                      <div className="flex-1 flex items-center gap-2">
                         <input
                           type="text"
                           value={editUsername}
                           onChange={e => setEditUsername(e.target.value)}
-                          placeholder={meta.usernamePlaceholder}
-                          className="flex-1 bg-bg-secondary border border-glass-border rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-accent-primary"
+                          className="flex-1 bg-bg-primary border border-accent-primary rounded-lg px-3 py-1.5 text-sm focus:outline-none"
                           autoFocus
+                          placeholder="Username"
                         />
-                        <button
-                          onClick={() => handleUpdate(account.id)}
-                          disabled={isUpdating}
-                          className="p-1.5 bg-accent-primary text-primary-foreground rounded-lg"
+                        <button aria-label="Copy"
+                          onClick={handleUpdate}
+                          disabled={isUpdating || !editUsername.trim() || !!gameIdProblem(account.platform, editUsername) || editUsername === account.platform_username}
+                          className="w-8 h-8 rounded-lg bg-accent-primary text-primary-foreground flex items-center justify-center disabled:opacity-50"
                         >
                           {isUpdating ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
                         </button>
-                        <button
+                        <button aria-label="Close"
                           onClick={() => setEditingId(null)}
-                          className="p-1.5 bg-bg-secondary text-text-secondary rounded-lg"
+                          className="w-8 h-8 rounded-lg bg-glass-bg flex items-center justify-center text-text-secondary"
                         >
                           <X size={14} />
                         </button>
                       </div>
                     ) : (
-                      <p className="text-xs text-text-secondary mt-0.5">
-                        <span className="font-medium text-text-primary">{meta.usernameLabel}:</span> {account.platform_username}
-                      </p>
+                      <>
+                        <div className="flex flex-col">
+                          <span className="text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-0.5">Username</span>
+                          <span className="text-sm font-semibold text-text-primary">{account.platform_username}</span>
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <button
+                            onClick={() => {
+                              setEditingId(account.id);
+                              setEditUsername(account.platform_username);
+                            }}
+                            className="w-8 h-8 rounded-lg hover:bg-glass-bg flex items-center justify-center text-text-secondary hover:text-text-primary transition-colors"
+                            title="Edit"
+                          >
+                            <Pencil size={14} />
+                          </button>
+                          <button
+                            onClick={() => setRemovingId(account.id)}
+                            className="w-8 h-8 rounded-lg hover:bg-red-500/10 flex items-center justify-center text-text-secondary hover:text-red-500 transition-colors"
+                            title="Unlink"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      </>
                     )}
                   </div>
-                  {!isEditing && (
-                    <div className="flex items-center gap-1">
-                      <button
-                        onClick={() => {
-                          setEditingId(account.id);
-                          setEditUsername(account.platform_username);
-                        }}
-                        className="p-2 text-text-secondary hover:text-accent-primary hover:bg-accent-primary/10 rounded-lg transition-colors"
-                      >
-                        <Pencil size={14} />
-                      </button>
-                      <button
-                        onClick={() => setRemovingId(account.id)}
-                        className="p-2 text-text-secondary hover:text-red-500 hover:bg-red-500/10 rounded-lg transition-colors"
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </motion.div>
-            );
-          })}
-
-          {/* Link more prompt */}
-          {availablePlatforms.length > 0 && (
-            <button
-              onClick={() => {
-                setSelectedPlatform(availablePlatforms[0]);
-                setUsernameInput('');
-                setShowLinkSheet(true);
-              }}
-              className="w-full glass rounded-xl border border-dashed border-glass-border p-4 flex items-center justify-center gap-2 text-sm text-text-secondary hover:text-accent-primary hover:border-accent-primary/50 transition-colors"
-            >
-              <Plus size={16} />
-              Link another platform ({availablePlatforms.length} available)
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* ── Link Platform Bottom Sheet ──────────────────────────────────── */}
-      <AnimatePresence>
-        {showLinkSheet && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[100] flex items-end justify-center bg-black/50 backdrop-blur-sm"
-            onClick={() => setShowLinkSheet(false)}
-          >
-            <motion.div
-              initial={{ y: '100%' }}
-              animate={{ y: 0 }}
-              exit={{ y: '100%' }}
-              transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-              className="w-full max-w-md glass rounded-t-[24px] border-t border-glass-border flex flex-col max-h-[85vh]"
-              onClick={e => e.stopPropagation()}
-            >
-              <div className="p-5 space-y-5 overflow-y-auto flex-1">
-                {/* Header */}
-                <div className="flex justify-between items-center">
-                  <h3 className="font-bold text-lg">Link Gaming Account</h3>
-                  <button onClick={() => setShowLinkSheet(false)} className="p-1.5 bg-bg-secondary rounded-full">
-                    <X size={16} />
-                  </button>
-                </div>
-
-                {/* Platform Selector */}
-                <div>
-                  <p className="text-[10px] font-black text-text-secondary uppercase tracking-wider mb-3">Select Platform</p>
-                  <div className="grid grid-cols-2 gap-2">
-                    {availablePlatforms.map(platform => {
-                      const meta = GAMING_PLATFORMS[platform];
-                      const isSelected = selectedPlatform === platform;
-                      return (
-                        <button
-                          key={platform}
-                          onClick={() => {
-                            setSelectedPlatform(platform);
-                            setUsernameInput('');
-                          }}
-                          className={`flex items-center gap-3 p-3 rounded-xl border transition-all text-left ${
-                            isSelected
-                              ? 'bg-accent-primary/10 border-accent-primary ring-1 ring-accent-primary'
-                              : 'glass border-glass-border hover:bg-glass-bg'
-                          }`}
-                        >
-                          <PlatformLogoCircle platform={platform} size={32} iconSize={14} />
-                          <div className="flex-1 min-w-0">
-                            <p className="font-semibold text-sm text-text-primary truncate">{meta.label}</p>
-                          </div>
-                          {isSelected && <Check size={16} className="text-accent-primary shrink-0" />}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Username Input */}
-                {selectedPlatform && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="space-y-2"
-                  >
-                    <label className="text-[10px] font-black text-text-secondary uppercase tracking-wider">
-                      {GAMING_PLATFORMS[selectedPlatform].usernameLabel}
-                    </label>
-                    <div className="relative">
-                      <input
-                        type="text"
-                        value={usernameInput}
-                        onChange={e => setUsernameInput(e.target.value)}
-                        placeholder={GAMING_PLATFORMS[selectedPlatform].usernamePlaceholder}
-                        className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-accent-primary transition-colors"
-                        autoFocus
-                      />
-                    </div>
-                    <p className="text-[10px] text-text-secondary">
-                      Enter the username you use on {GAMING_PLATFORMS[selectedPlatform].label}. Game publishers will use this to track your sessions.
-                    </p>
-                  </motion.div>
-                )}
-              </div>
-
-              {/* Bottom CTA */}
-              <div className="px-5 pt-4 pb-10 border-t border-glass-border/50">
-                <button
-                  onClick={handleLink}
-                  disabled={isLinking || !selectedPlatform || !usernameInput.trim()}
-                  className="w-full py-3.5 bg-accent-primary text-primary-foreground font-bold rounded-xl shadow-lg shadow-accent-primary/20 flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] transition-transform"
-                >
-                  {isLinking ? (
-                    <><Loader2 size={16} className="animate-spin" /> Linking...</>
-                  ) : (
-                    <><Link2 size={16} /> Link Account</>
-                  )}
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
+                </motion.div>
+              );
+            })}
+          </div>
         )}
-      </AnimatePresence>
+      </div>
 
-      {/* ── Remove Confirmation Modal ──────────────────────────────────── */}
+      {/* Remove Confirmation Modal */}
       <AnimatePresence>
         {removingId && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[110] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
-            onClick={() => !isUnlinking && setRemovingId(null)}
-          >
-            <motion.div
-              initial={{ scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
-              onClick={e => e.stopPropagation()}
-              className="glass max-w-sm w-full rounded-2xl border border-glass-border p-6 shadow-2xl"
-            >
-              <div className="w-12 h-12 rounded-full bg-red-500/20 text-red-500 flex items-center justify-center mb-4 mx-auto">
-                <AlertTriangle size={24} />
+          <ModalFrame onClose={() => setRemovingId(null)} position="center" backdropCloses={false} className="w-full max-w-sm glass rounded-2xl border border-glass-border p-6 flex flex-col items-center text-center shadow-2xl overflow-y-auto max-h-[92dvh]">
+              <div className="w-16 h-16 rounded-full bg-red-500/10 flex items-center justify-center mb-4">
+                <AlertTriangle size={32} className="text-red-500" />
               </div>
-              <h3 className="text-lg font-bold text-center mb-2">Unlink Account?</h3>
-              <p className="text-text-secondary text-sm text-center mb-6">
-                This gaming platform will no longer be detected when joining campaigns. You can link it again later.
+              <h3 className="text-lg font-bold mb-2">Unlink Account?</h3>
+              <p className="text-sm text-text-secondary leading-relaxed mb-6">
+                You will lose access to any active campaigns requiring this platform account.
               </p>
-              <div className="flex gap-3">
+              <div className="flex gap-3 w-full">
                 <button
                   onClick={() => setRemovingId(null)}
                   disabled={isUnlinking}
-                  className="flex-1 py-2.5 rounded-xl font-bold text-sm bg-bg-secondary text-text-primary"
+                  className="flex-1 py-3 bg-bg-secondary text-text-primary font-bold rounded-xl border border-glass-border"
                 >
                   Cancel
                 </button>
                 <button
-                  onClick={handleUnlink}
+                  onClick={() => handleUnlink(removingId)}
                   disabled={isUnlinking}
-                  className="flex-1 py-2.5 rounded-xl font-bold text-sm bg-red-500 text-white shadow-lg shadow-red-500/20 flex items-center justify-center"
+                  className="flex-1 py-3 bg-red-500 text-white font-bold rounded-xl shadow-lg shadow-red-500/20 flex items-center justify-center gap-2"
                 >
                   {isUnlinking ? <Loader2 size={16} className="animate-spin" /> : 'Unlink'}
                 </button>
               </div>
-            </motion.div>
-          </motion.div>
+            </ModalFrame>
         )}
       </AnimatePresence>
-    </motion.div>
+
+      {/* Link Account Bottom Sheet */}
+      <AnimatePresence>
+        {showLinkSheet && (
+          <ModalFrame onClose={() => { if (isLinking) return; resetLinkState(); setShowLinkSheet(false); }} position="bottom" className="w-full max-w-md glass rounded-t-[24px] border-t border-glass-border flex flex-col max-h-[85vh]">
+              <div className="p-5 border-b border-glass-border/50 flex justify-between items-center bg-bg-primary/50 rounded-t-[24px]">
+                <h3 className="font-bold text-lg">Connect Account</h3>
+                <button aria-label="Close" onClick={() => setShowLinkSheet(false)} disabled={isLinking} className="p-1.5 bg-bg-secondary rounded-full disabled:opacity-50">
+                  <X size={16} />
+                </button>
+              </div>
+
+              <div className="p-5 space-y-6 overflow-y-auto flex-1">
+                {linkStep === 'select' && (
+                  <div>
+                    <div className="relative mb-6">
+                      <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" />
+                      <input
+                        placeholder="Search platforms..."
+                        className="w-full bg-bg-secondary border border-glass-border rounded-xl pl-9 pr-4 py-2 text-sm focus:outline-none focus:border-accent-primary"
+                        onChange={e => setSearchQuery(e.target.value)}
+                      />
+                    </div>
+                    
+                    <p className="text-[10px] font-black text-text-secondary uppercase tracking-wider mb-3">Select Platform</p>
+                    
+                    {filteredPlatforms.length === 0 ? (
+                      <div className="text-center py-10 px-4 bg-accent-primary/5 border border-accent-primary/20 rounded-xl">
+                        <Building2 size={32} className="mx-auto text-accent-primary mb-3" />
+                        <p className="text-sm font-bold text-text-primary mb-1">Service Not Found</p>
+                        <p className="text-xs text-text-secondary leading-relaxed">
+                          No matching platforms found.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        {filteredPlatforms.map(pKey => {
+                          const info = LEGACY_PLATFORMS[pKey];
+                          return (
+                            <button
+                              key={pKey}
+                              onClick={() => {
+                                setSelectedPlatformId(pKey);
+                                setLinkStep('username');
+                              }}
+                              className="w-full flex items-center gap-4 p-4 rounded-xl border border-glass-border glass hover:bg-glass-bg transition-all text-left group"
+                            >
+                              <div className="w-12 h-12 rounded-full flex items-center justify-center shrink-0 border border-glass-border overflow-hidden bg-bg-primary group-hover:scale-105 transition-transform">
+                                <PlatformLogoCircle platform={pKey} size={28} iconSize={14} />
+                              </div>
+                              <div className="flex-1">
+                                <p className="font-bold text-base text-text-primary">{info.label}</p>
+                                <p className="text-xs text-text-secondary mt-0.5">{info.category}</p>
+                              </div>
+                              <Plus size={18} className="text-text-secondary group-hover:text-accent-primary transition-colors" />
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {linkStep === 'username' && activePlatformInfo && (
+                  <div className="space-y-4">
+                    <button
+                      onClick={() => setLinkStep('select')}
+                      className="text-xs font-bold text-accent-primary flex items-center gap-1 hover:underline"
+                    >
+                      <ArrowLeft size={12} /> Back to platforms
+                    </button>
+
+                    <div className="space-y-2">
+                      <p className="text-sm font-bold text-text-primary">Connect {activePlatformInfo.label}</p>
+                      <p className="text-xs text-text-secondary mt-0.5 leading-relaxed">
+                        Link & verify your {activePlatformInfo.label} account to enable automated reward tracking.
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-4 p-4 bg-bg-secondary border border-glass-border rounded-xl">
+                      <div className="w-12 h-12 rounded-full border border-glass-border flex items-center justify-center shrink-0 overflow-hidden bg-bg-primary">
+                        <PlatformLogoCircle platform={selectedPlatformId!} size={28} iconSize={14} />
+                      </div>
+                      <div>
+                        <p className="font-bold text-base">{activePlatformInfo.label}</p>
+                        <p className="text-xs text-text-secondary">{activePlatformInfo.category}</p>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <label className="text-[10px] font-black text-text-secondary uppercase tracking-wider">{GAME_IDS[selectedPlatformId!]?.label ?? 'Username or ID'}</label>
+                      <input
+                        type="text"
+                        value={usernameInput}
+                        onChange={e => setUsernameInput(e.target.value)}
+                        placeholder={GAME_IDS[selectedPlatformId!]?.example ?? `Enter ${activePlatformInfo.label} username`}
+                        className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-accent-primary transition-colors"
+                        autoFocus
+                      />
+                      <p className={`text-xs ${gameIdProblem(selectedPlatformId!, usernameInput) ? 'text-red-500' : 'text-text-secondary'}`}>{GAME_IDS[selectedPlatformId!]?.help}</p>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {linkStep === 'username' && (
+                <div className="p-5 border-t border-glass-border/50 bg-bg-primary/50">
+                  <button
+                    onClick={handleLink}
+                    disabled={isLinking || !usernameInput.trim() || !!gameIdProblem(selectedPlatformId!, usernameInput)}
+                    className="w-full py-3.5 bg-accent-primary text-primary-foreground font-bold rounded-xl shadow-lg shadow-accent-primary/20 flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] transition-transform"
+                  >
+                    {isLinking ? <Loader2 size={16} className="animate-spin" /> : <Link2 size={16} />}
+                    Link Account
+                  </button>
+                </div>
+              )}
+            </ModalFrame>
+        )}
+      </AnimatePresence>
+
+    </div>
   );
 }

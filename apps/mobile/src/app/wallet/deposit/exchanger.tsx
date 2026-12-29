@@ -13,7 +13,7 @@ export default function VerifiedExchangerScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.header}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} style={styles.backBtn}>
           <ChevronLeft size={24} color={colors.textPrimary} />
         </Pressable>
         <View>
@@ -45,12 +45,12 @@ export default function VerifiedExchangerScreen() {
 const createStyles = (colors: any) => StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.bgPrimary },
   
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 20 },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 16, paddingBottom: 20 },
   backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center', marginRight: 16 },
   headerTitle: { fontSize: 20, fontWeight: 'bold', color: colors.textPrimary },
   headerSubtitle: { fontSize: 12, color: colors.textSecondary },
   
-  container: { flex: 1, paddingHorizontal: 20, paddingBottom: 40 },
+  container: { flex: 1, paddingHorizontal: 16, paddingBottom: 40 },
   
   banner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(16, 185, 129, 0.05)', paddingHorizontal: 16, paddingVertical: 12, borderRadius: 30, borderWidth: 1, borderColor: 'rgba(16, 185, 129, 0.3)', marginBottom: 40 },
   bannerText: { fontSize: 11, fontWeight: 'bold', color: colors.success },

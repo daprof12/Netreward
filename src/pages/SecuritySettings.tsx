@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { ChevronLeft, Fingerprint, KeyRound, ShieldCheck } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useSecurityStore } from '@/stores/useSecurityStore';
+import { confirmIdentity } from '@/lib/identity';
 import BiometricSetupModal from '@/components/ui/BiometricSetupModal';
 import { usePageTitle } from '@/hooks/usePageTitle';
 
@@ -13,12 +14,14 @@ export default function SecuritySettings() {
     biometricsEnabled, 
     isBiometricSetup, 
     setBiometricsEnabled,
-    pin
+    hasPin
   } = useSecurityStore();
 
   const [showSetupModal, setShowSetupModal] = useState(false);
 
-  const handleToggleBiometrics = () => {
+  const handleToggleBiometrics = async () => {
+    // Off removes a lock, and on adds a way around the PIN. Both need the person who set the lock.
+    if (!(await confirmIdentity(biometricsEnabled ? 'Turn off biometric login' : 'Turn on biometric login'))) return;
     if (!biometricsEnabled && !isBiometricSetup) {
       setShowSetupModal(true);
     } else {
@@ -34,13 +37,13 @@ export default function SecuritySettings() {
       exit={{ opacity: 0, x: -20 }}
     >
       <div className="sticky top-0 z-50 bg-bg-primary/80 backdrop-blur-lg border-b border-glass-border px-4 py-4 flex items-center justify-between">
-        <button 
+        <button aria-label="Back" 
           onClick={() => navigate(-1)}
           className="w-10 h-10 flex items-center justify-center rounded-full bg-bg-secondary text-text-primary hover:bg-glass-bg transition-colors"
         >
           <ChevronLeft size={24} />
         </button>
-        <h1 className="text-xl font-bold">Security & 2FA</h1>
+        <h1 className="text-xl font-bold">Security</h1>
         <div className="w-10" />
       </div>
 
@@ -67,9 +70,9 @@ export default function SecuritySettings() {
             </label>
           </div>
 
-          <div 
+          <button type="button"
             onClick={() => navigate('/settings/security/pin')}
-            className="p-5 bg-bg-card flex items-center justify-between cursor-pointer hover:bg-bg-secondary transition-colors group"
+            className="w-full text-left p-5 bg-bg-card flex items-center justify-between cursor-pointer hover:bg-bg-secondary transition-colors group"
           >
             <div className="flex items-center gap-4">
               <div className="w-12 h-12 rounded-2xl bg-orange-500/10 flex items-center justify-center text-orange-500 shadow-inner">
@@ -77,13 +80,13 @@ export default function SecuritySettings() {
               </div>
               <div>
                 <h3 className="font-bold text-text-primary">Transaction PIN</h3>
-                <p className="text-xs text-text-secondary">{pin ? 'Change your 4-digit PIN' : 'Set a 4-digit PIN'}</p>
+                <p className="text-xs text-text-secondary">{hasPin ? 'Change your 4-digit PIN' : 'Set a 4-digit PIN'}</p>
               </div>
             </div>
-            <button className="text-xs font-bold text-accent-primary bg-accent-primary/10 px-4 py-2 rounded-xl group-hover:bg-accent-primary group-hover:text-primary-foreground transition-all">
-              {pin ? 'Change' : 'Set PIN'}
-            </button>
-          </div>
+            <span className="text-xs font-bold text-accent-primary bg-accent-primary/10 px-4 py-2 rounded-xl group-hover:bg-accent-primary group-hover:text-primary-foreground transition-all">
+              {hasPin ? 'Change' : 'Set PIN'}
+            </span>
+          </button>
         </div>
 
         <div className="glass rounded-[1.5rem] border border-green-500/20 p-5 flex gap-4 bg-green-500/[0.03]">
@@ -91,7 +94,7 @@ export default function SecuritySettings() {
             <ShieldCheck size={24} />
           </div>
           <p className="text-sm text-text-secondary leading-relaxed">
-            <span className="font-bold text-text-primary">Account Secured.</span> We use industry standard encryption and on-device biometric storage to protect your assets and private keys.
+            <span className="font-bold text-text-primary">On this device.</span> Your PIN and fingerprint or face check lock the app and confirm payments in this browser. Your fingerprint and face never leave your device.
           </p>
         </div>
       </div>

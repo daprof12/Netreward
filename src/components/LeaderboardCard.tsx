@@ -2,67 +2,35 @@ import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { Trophy, ChevronRight, Clock } from 'lucide-react';
-import { supabase } from '@/lib/supabase';
+import { eventDates, formatScore, getLeaderboard, getLeaderboardEvents, SCORE_LABEL, totalPrizes, type LeaderboardEntry, type LeaderboardEvent } from '@/lib/leaderboard';
 import { useAuthStore } from '@/stores/useAuthStore';
 
 export default function LeaderboardCard() {
   const navigate = useNavigate();
   const { user } = useAuthStore();
-  const [event, setEvent] = useState<any>(null);
-  const [myRank, setMyRank] = useState<number | null>(null);
-  const [myScore, setMyScore] = useState<number>(0);
+  const [event, setEvent] = useState<LeaderboardEvent | null>(null);
+  const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    async function fetchData() {
+    let current = true;
+    (async () => {
       try {
-        // Fetch active event
-        const { data: events, error: eventErr } = await supabase
-          .from('leaderboard_events')
-          .select('*')
-          .eq('status', 'active')
-          .order('end_time', { ascending: true })
-          .limit(1);
-
-        if (eventErr) throw eventErr;
-        
-        let activeEvent = events && events.length > 0 ? events[0] : null;
-
-        // If no active, try to get the last ended one
-        if (!activeEvent) {
-          const { data: endedEvents } = await supabase
-            .from('leaderboard_events')
-            .select('*')
-            .eq('status', 'ended')
-            .order('end_time', { ascending: false })
-            .limit(1);
-          if (endedEvents && endedEvents.length > 0) activeEvent = endedEvents[0];
-        }
-
-        setEvent(activeEvent);
-
-        if (activeEvent && user) {
-          // Fetch my rank
-          const { data: entry } = await supabase
-            .from('leaderboard_entries')
-            .select('*')
-            .eq('event_id', activeEvent.id)
-            .eq('user_id', user.id)
-            .single();
-          
-          if (entry) {
-            setMyRank(entry.rank);
-            setMyScore(entry.score);
-          }
-        }
+        const next = (await getLeaderboardEvents())[0] ?? null;
+        const list = next ? await getLeaderboard(next.id) : [];
+        if (!current) return;
+        setEvent(next);
+        setEntries(list);
       } catch (err) {
         console.error('Error fetching leaderboard data:', err);
       } finally {
-        setLoading(false);
+        if (current) setLoading(false);
       }
-    }
-    fetchData();
-  }, [user]);
+    })();
+    return () => { current = false; };
+  }, [user?.id]);
+
+  const me = entries.find(e => e.user_id === user?.id);
 
   if (loading) return null;
 
@@ -92,9 +60,6 @@ export default function LeaderboardCard() {
     );
   }
 
-  const isEnded = event?.status === 'ended';
-  const eventTitle = event?.title || "Season 1 has ended";
-  const desc = event?.description || "Winners will receive prizes by June 30. Follow our social media handles for next season challenges.";
 
   return (
     <motion.div
@@ -104,44 +69,42 @@ export default function LeaderboardCard() {
     >
       <div className="p-4 relative z-10">
         <div className="flex items-center gap-1.5 text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-2">
-          {isEnded ? (
-            <span className="flex items-center gap-1.5 bg-bg-secondary px-2 py-1 rounded-md"><Clock size={12} /> Event ended</span>
-          ) : (
-            <span className="flex items-center gap-1.5 bg-accent-primary/20 text-accent-primary px-2 py-1 rounded-md"><Trophy size={12} /> Active Event</span>
-          )}
+          <span className={`flex items-center gap-1.5 px-2 py-1 rounded-md ${event.status === 'active' ? 'bg-accent-primary/20 text-accent-primary' : 'bg-bg-secondary'}`}>
+            {event.status === 'active' ? <Trophy size={12} /> : <Clock size={12} />} {event.status === 'active' ? 'Active Event' : event.status === 'upcoming' ? 'Coming up' : 'Event ended'}
+          </span>
         </div>
         
-        <h2 className="text-xl font-black text-text-primary mb-1">{eventTitle}</h2>
-        <p className="text-xs text-text-secondary leading-relaxed mb-4">{desc}</p>
+        <h2 className="text-xl font-black text-text-primary mb-1">{event.title}</h2>
+        <p className="text-xs text-text-secondary leading-relaxed mb-4">{event.description && `${event.description} `}{eventDates(event)}</p>
         
         {/* 3 Columns */}
         <div className="grid grid-cols-3 gap-2 mb-4">
           <div className="bg-bg-secondary/50 rounded-xl p-3 flex flex-col items-center justify-center border border-glass-border">
             <div className="flex items-center gap-1 text-orange-400 font-black text-lg">
-              <Trophy size={14} /> {myRank ? myRank.toLocaleString() : '-'}
+              <Trophy size={14} /> {me ? me.rank.toLocaleString() : '-'}
             </div>
             <span className="text-[10px] text-text-secondary font-medium">my rank</span>
           </div>
           <div className="bg-bg-secondary/50 rounded-xl p-3 flex flex-col items-center justify-center border border-glass-border">
             <div className="flex items-center gap-1 text-emerald-400 font-black text-lg">
-              $100
+              {formatScore(totalPrizes(event))}
             </div>
-            <span className="text-[10px] text-text-secondary font-medium flex items-center gap-1">prize draw <span className="w-3 h-3 rounded-full bg-bg-primary flex items-center justify-center text-[8px] text-text-secondary">?</span></span>
+            <span className="text-[10px] text-text-secondary font-medium">NRT in prizes</span>
           </div>
           <div className="bg-bg-secondary/50 rounded-xl p-3 flex flex-col items-center justify-center border border-glass-border">
             <div className="flex items-center gap-1 text-accent-primary font-black text-lg">
-              {myScore > 0 ? myScore.toLocaleString() : '-'}
+              {me ? formatScore(me.score) : '-'}
             </div>
-            <span className="text-[10px] text-text-secondary font-medium">{event?.event_type === 'nrt_spent' ? 'nrt spent' : 'earned'}</span>
+            <span className="text-[10px] text-text-secondary font-medium">{SCORE_LABEL[event.event_type]}</span>
           </div>
         </div>
         
         {/* Footer */}
         <div className="flex items-center justify-between border-t border-glass-border pt-4">
           <div className="flex items-center -space-x-2">
-            {[1, 2, 3, 4, 5].map((i) => (
-              <div key={i} className={`w-8 h-8 rounded-full border-2 border-bg-card bg-bg-secondary flex items-center justify-center text-[10px] font-bold text-text-secondary z-[${10-i}] overflow-hidden`}>
-                <img src={`https://api.dicebear.com/7.x/avataaars/svg?seed=User${i}`} alt="Avatar" className="w-full h-full object-cover" />
+            {entries.slice(0, 5).map((e) => (
+              <div key={e.id} title={e.display_name} className="w-8 h-8 rounded-full border-2 border-bg-card bg-bg-secondary flex items-center justify-center text-[10px] font-bold text-text-secondary overflow-hidden">
+                {e.avatar_url ? <img src={e.avatar_url} alt="" className="w-full h-full object-cover" /> : e.display_name[0].toUpperCase()}
               </div>
             ))}
           </div>

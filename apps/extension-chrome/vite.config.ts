@@ -1,8 +1,17 @@
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import { resolve } from 'path';
 
-export default defineConfig({
+const envDir = resolve(__dirname, '../..'); // the same .env file as the web app
+
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, envDir, 'VITE_SUPABASE_');
+  const key = env.VITE_SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_ANON_KEY;
+  if (!env.VITE_SUPABASE_URL || !key) throw new Error('Fill in VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in the .env file of the project first.');
+  if (key.startsWith('sb_secret_')) throw new Error('VITE_SUPABASE_PUBLISHABLE_KEY holds a SECRET key. Use the one that starts with sb_publishable_.');
+
+  return {
+  envDir,
   plugins: [react()],
   build: {
     outDir: 'dist',
@@ -10,6 +19,7 @@ export default defineConfig({
       input: {
         popup: resolve(__dirname, 'index.html'),
         inject: resolve(__dirname, 'src/content/inject.ts'),
+        'service-worker': resolve(__dirname, 'src/service-worker.js'),
       },
       output: {
         entryFileNames: '[name].js',
@@ -25,4 +35,5 @@ export default defineConfig({
       '@': resolve(__dirname, './src'),
     },
   },
+  };
 });

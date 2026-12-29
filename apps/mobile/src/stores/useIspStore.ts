@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { customStorage } from '@/lib/storage';
 import { supabase } from '@/lib/supabase';
+import { fetchProviderKeys, replaceProviderKey } from '@/lib/providerKeys';
 import { type TargetLocation } from './useSpStore';
 import { useWalletStore } from './useWalletStore';
 
@@ -54,6 +55,7 @@ interface IspStore {
   // Network actions
   addNetwork: (network: Omit<IspNetwork, 'id' | 'createdAt' | 'verified'>) => Promise<IspNetwork>;
   updateNetwork: (id: string, updates: Partial<IspNetwork>) => Promise<void>;
+  replaceNetworkKey: (id: string) => Promise<string>;
   deleteNetwork: (id: string) => Promise<void>;
   
   // Campaign actions
@@ -85,16 +87,19 @@ export const useIspStore = create<IspStore>()(
             profileId = profile.id;
             set({ profileId: profile.id, profileLogo: profile.logo_url, ispName: profile.isp_name });
           } else {
-            const { data: newProfile } = await supabase.from('isp_profiles').insert({ user_id: ispId, isp_name: 'Alpha ISP' }).select().single();
+            // Two screens can get here at the same time: the second insert is ignored and both read the same row.
+            await supabase.from('isp_profiles').upsert({ user_id: ispId, isp_name: 'Alpha ISP' }, { onConflict: 'user_id', ignoreDuplicates: true });
+            const { data: newProfile } = await supabase.from('isp_profiles').select().eq('user_id', ispId).single();
             if (newProfile) {
               profileId = newProfile.id;
               set({ ispName: newProfile.isp_name });
             }
           }
 
-          const [networksRes, campaignsRes] = await Promise.all([
+          const [networksRes, campaignsRes, keys] = await Promise.all([
             supabase.from('networks').select('*').eq('isp_id', profileId),
-            supabase.from('campaigns').select('*').eq('isp_id', profileId)
+            supabase.from('campaigns').select('*').eq('isp_id', profileId),
+            fetchProviderKeys()
           ]);
 
           if (networksRes.error) throw networksRes.error;
@@ -106,7 +111,7 @@ export const useIspStore = create<IspStore>()(
             coverage: d.coverage, asn: d.asn, ipRanges: d.ip_ranges || [],
             handshakeUrl: d.handshake_url,
             webhookUrl: d.webhook_url,
-            apiKey: d.api_key, createdAt: d.created_at
+            apiKey: keys.get(d.id), createdAt: d.created_at
           }));
 
           const campaignsData: IspCampaign[] = campaignsRes.data.map(d => {
@@ -162,6 +167,12 @@ export const useIspStore = create<IspStore>()(
         }
       },
       
+      replaceNetworkKey: async (id) => {
+        const apiKey = await replaceProviderKey('network', id);
+        set((state) => ({ networks: state.networks.map(n => n.id === id ? { ...n, apiKey } : n) }));
+        return apiKey;
+      },
+
       updateNetwork: async (id, updates) => {
         set({ isLoading: true, error: null });
         try {
@@ -176,7 +187,6 @@ export const useIspStore = create<IspStore>()(
           if (updates.ipRanges !== undefined) dbUpdates.ip_ranges = updates.ipRanges;
           if (updates.handshakeUrl !== undefined) dbUpdates.handshake_url = updates.handshakeUrl;
           if (updates.webhookUrl !== undefined) dbUpdates.webhook_url = updates.webhookUrl;
-          if (updates.apiKey !== undefined) dbUpdates.api_key = updates.apiKey;
           if (updates.verified !== undefined) dbUpdates.verified = updates.verified;
           
           const { error } = await supabase.from('networks').update(dbUpdates).eq('id', id);

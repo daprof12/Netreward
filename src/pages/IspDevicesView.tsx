@@ -62,9 +62,9 @@ export default function IspDevicesView() {
   const filteredDevices = useMemo(() => {
     if (!devices) return [];
     return devices.filter(device => {
-      const matchesSearch = 
-        device.device_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        device.country?.toLowerCase().includes(searchQuery.toLowerCase());
+      const owner = (device.users as any)?.display_name || (device.users as any)?.email;
+      const query = searchQuery.trim().toLowerCase();
+      const matchesSearch = !query || [owner, device.device_name, device.country].some(v => v?.toLowerCase().includes(query));
         
       if (!matchesSearch) return false;
 
@@ -124,7 +124,7 @@ export default function IspDevicesView() {
           type="text" 
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Search by email, device, or location..."
+          placeholder="Search by name, device or location..."
           className="w-full bg-bg-secondary border border-glass-border rounded-xl pl-10 pr-4 py-3 text-sm text-text-primary focus:outline-none focus:border-accent-primary transition-colors"
         />
       </div>
@@ -178,24 +178,24 @@ export default function IspDevicesView() {
         <motion.div 
           initial={{ opacity: 0, height: 0 }} 
           animate={{ opacity: 1, height: 'auto' }}
-          className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide snap-x"
+          className="stat-grid md:grid-cols-4"
         >
-          <div className="glass p-4 rounded-xl border border-glass-border min-w-[140px] shrink-0 snap-start">
+          <div className="glass p-4 rounded-xl border border-glass-border min-w-0">
             <p className="text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-1">Matched Devices</p>
             <p className="text-xl font-bold truncate">{analyticsSummary.devices}</p>
           </div>
-          <div className="glass p-4 rounded-xl border border-glass-border min-w-[140px] shrink-0 snap-start">
+          <div className="glass p-4 rounded-xl border border-glass-border min-w-0">
             <p className="text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-1">Data Consumed (GB)</p>
             <p className="text-xl font-bold truncate">{analyticsSummary.dataGB}</p>
           </div>
-          <div className="glass p-4 rounded-xl border border-glass-border min-w-[140px] shrink-0 snap-start">
+          <div className="glass p-4 rounded-xl border border-glass-border min-w-0">
             <p className="text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-1">NRT Earned (Users)</p>
-            <p className="text-xl font-bold text-accent-primary truncate">{analyticsSummary.nrt}</p>
+            <p className="text-xl font-bold text-accent-primary truncate">{Number(analyticsSummary.nrt).toLocaleString(undefined, { maximumFractionDigits: 2 })}</p>
           </div>
-          <div className="glass p-4 rounded-xl border border-glass-border relative overflow-hidden min-w-[140px] shrink-0 snap-start">
+          <div className="glass p-4 rounded-xl border border-glass-border relative overflow-hidden min-w-0">
             <div className="absolute top-0 right-0 w-16 h-16 bg-[#10B981]/10 rounded-full blur-xl -mr-4 -mt-4 pointer-events-none" />
             <p className="text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-1">ISP Cashback (5%)</p>
-            <p className="text-xl font-bold text-[#10B981] truncate">{analyticsSummary.cashback}</p>
+            <p className="text-xl font-bold text-emerald-500 truncate">{Number(analyticsSummary.cashback).toLocaleString(undefined, { maximumFractionDigits: 2 })}</p>
           </div>
         </motion.div>
       )}

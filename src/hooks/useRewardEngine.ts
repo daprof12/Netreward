@@ -125,7 +125,7 @@ export function useUserDashboardStats() {
       return data as UserDashboardStats;
     },
     enabled: !!user,
-    refetchInterval: 30_000, // Refresh every 30s
+    refetchInterval: 5 * 60_000, // changes arrive live, this is only a safety net
   });
 }
 
@@ -144,7 +144,7 @@ export function useSpDashboardStats(spProfileId: string | undefined) {
       return data as SpDashboardStats;
     },
     enabled: !!spProfileId,
-    refetchInterval: 30_000,
+    refetchInterval: 5 * 60_000, // changes arrive live, this is only a safety net
   });
 }
 
@@ -163,7 +163,7 @@ export function useIspDashboardStats(ispProfileId: string | undefined) {
       return data as IspDashboardStats;
     },
     enabled: !!ispProfileId,
-    refetchInterval: 30_000,
+    refetchInterval: 5 * 60_000, // changes arrive live, this is only a safety net
   });
 }
 

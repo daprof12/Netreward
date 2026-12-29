@@ -10,12 +10,14 @@ import IspCampaignsView from '@/screens/IspCampaignsView';
 export default function CampaignsScreen() {
   const colors = useThemeColors();
   const styles = createStyles(colors);
-  const role = useAuthStore((state) => state.role);
+  const role = useAuthStore((state) => state.active_role);
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       {role === 'sp' ? (
         <SpCampaignsView />
+      ) : role === 'store' ? (
+        <SpCampaignsView key="store" store />
       ) : role === 'isp' ? (
         <IspCampaignsView />
       ) : (

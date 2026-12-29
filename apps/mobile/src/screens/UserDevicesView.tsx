@@ -1,6 +1,7 @@
+import ToastHost from '@/components/ui/ToastHost';
 import React, { useState, useMemo } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Modal, Dimensions } from 'react-native';
-import { useThemeColors } from '@/theme';
+import { useThemeColors, shadows } from '@/theme';
 import { Smartphone, Laptop, Plus, Wifi, WifiOff, ChevronRight, X, Monitor, Tablet, Check, Activity, MapPin, Trash2, AlertTriangle } from 'lucide-react-native';
 import WebViewChart from '@/components/WebViewChart';
 import { useRouter } from 'expo-router';
@@ -9,8 +10,8 @@ import { useDevices } from '@/hooks/useDevices';
 import { useDeviceManager } from '@/hooks/useDeviceManager';
 import { useUserDeviceStats, useDeviceSummaries, TimeFilter } from '@/hooks/useDeviceAnalytics';
 import { formatNrtText } from '@/lib/formatNrt';
+import MeasureCard from '@/components/MeasureCard';
 import NrtAmount from '@/components/ui/NrtAmount';
-import MarqueeText from '@/components/ui/MarqueeText';
 
 const { width: screenWidth } = Dimensions.get('window');
 
@@ -53,16 +54,6 @@ export default function UserDevicesView() {
 
   const { devices, addDevice, removeDevice, isAdding, isRemoving, isLoading } = useDevices();
   const { data: summaries = {} } = useDeviceSummaries(timeFilter);
-
-  const aggregateSummary = useMemo(() => {
-    let totalData = 0;
-    let totalNrt = 0;
-    Object.values(summaries).forEach((s: any) => {
-      totalData += s.total_data_gb;
-      totalNrt += s.total_nrt_earned;
-    });
-    return { totalData, totalNrt };
-  }, [summaries]);
 
   const sortedDevices = useMemo(() => {
     if (!devices) return [];
@@ -119,23 +110,25 @@ export default function UserDevicesView() {
       {/* Header */}
       <View style={styles.header}>
         <Text style={styles.headerTitle}>My Devices</Text>
-        <Pressable onPress={() => setShowAddDevice(true)} style={styles.addBtn}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Add" onPress={() => setShowAddDevice(true)} style={styles.addBtn}>
           <Plus size={20} color="#fff" />
         </Pressable>
       </View>
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 100 }} showsVerticalScrollIndicator={false}>
         
+        <MeasureCard style={{ marginBottom: 16 }} />
+
         {/* Stats & Chart Card */}
         <View style={styles.chartCard}>
           <View style={styles.statsRow}>
             <View>
               <Text style={styles.statLabel}>Data Consumed</Text>
-              <Text style={styles.statValueGB}>{Number(aggregateSummary.totalData).toFixed(6)} GB</Text>
+              <Text style={styles.statValueGB}>{Number(summary.totalData).toFixed(6)} GB</Text>
             </View>
             <View style={{ alignItems: 'flex-end' }}>
               <Text style={styles.statLabel}>NRT Earned</Text>
-              <NrtAmount value={aggregateSummary.totalNrt} style={styles.statValueNRT} />
+              <NrtAmount value={summary.totalNrt} style={styles.statValueNRT} />
             </View>
           </View>
 
@@ -191,7 +184,7 @@ export default function UserDevicesView() {
         <Text style={styles.sectionTitle}>Connected</Text>
         <View style={styles.devicesList}>
           {isLoading ? (
-            <ActivityIndicator size="large" color={colors.accentPrimary} style={{ marginTop: 20 }} />
+            <ActivityIndicator size="large" color={colors.accentText} style={{ marginTop: 20 }} />
           ) : sortedDevices.length === 0 ? (
             <View style={styles.emptyDevices}>
               <Smartphone size={32} color={colors.textTertiary} style={{ marginBottom: 12 }} />
@@ -210,10 +203,10 @@ export default function UserDevicesView() {
                 dynamicStatus === 'active' && styles.deviceCardActive,
                 dynamicStatus === 'idle' && { borderColor: 'rgba(245, 158, 11, 0.5)' }
               ]}>
-                {dynamicStatus === 'active' && <View style={[styles.activeIndicator, { backgroundColor: colors.accentPrimary }]} />}
+                {dynamicStatus === 'active' && <View style={[styles.activeIndicator, { backgroundColor: colors.accentFill }]} />}
                 {dynamicStatus === 'idle' && <View style={[styles.activeIndicator, { backgroundColor: '#f59e0b' }]} />}
                 
-                <Pressable onPress={() => setDeviceToRemove(device.id)} style={styles.removeBtnAbs}>
+                <Pressable accessibilityRole="button" accessibilityLabel="Delete" onPress={() => setDeviceToRemove(device.id)} style={styles.removeBtnAbs}>
                   <Trash2 size={16} color={colors.textSecondary} />
                 </Pressable>
 
@@ -241,15 +234,19 @@ export default function UserDevicesView() {
                         {dynamicStatus === 'offline' ? <WifiOff size={10} color={colors.textSecondary} /> : <Wifi size={10} color={dynamicStatus === 'active' ? colors.accentPrimary : '#f59e0b'} />}
                         <Text style={[
                           styles.metaBadgeText, 
-                          dynamicStatus === 'active' ? { color: colors.accentPrimary } : dynamicStatus === 'idle' ? { color: '#f59e0b' } : { color: colors.textSecondary }
+                          dynamicStatus === 'active' ? { color: colors.accentText } : dynamicStatus === 'idle' ? { color: colors.amber } : { color: colors.textSecondary }
                         ]}>
                           <Text style={{ textTransform: 'capitalize' }}>{dynamicStatus}</Text>
                         </Text>
                       </View>
                       <View style={[styles.metaRowItem, { maxWidth: 100 }]}>
-                        <MapPin size={10} color={colors.accentPrimary} style={{ marginRight: 4 }} />
+                        <MapPin size={10} color={colors.accentText} style={{ marginRight: 4 }} />
                         <Text style={styles.metaText} numberOfLines={1}>{device.country || 'Unknown'}</Text>
                       </View>
+                      <Text style={styles.metaDot}>•</Text>
+                      <Text style={styles.metaText}>
+                        {device.isp_name || 'Unknown ISP'}
+                      </Text>
                       <Text style={styles.metaDot}>•</Text>
                       <Text style={styles.metaText}>
                         {devSummary ? devSummary.total_data_gb.toFixed(6) : '0.00'} GB
@@ -258,14 +255,8 @@ export default function UserDevicesView() {
                     </View>
                   <View style={styles.deviceRight}>
                     <NrtAmount value={devSummary ? devSummary.total_nrt_earned : 0} showSign style={styles.deviceNrt} />
-                    <ChevronRight size={16} color={colors.textSecondary} style={{ marginTop: 8 }} />
+                    <ChevronRight size={16} color={colors.textSecondary} />
                   </View>
-                  </View>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 12, backgroundColor: 'rgba(255,255,255,0.03)', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, width: '100%' }}>
-                    <Wifi size={12} color={colors.textSecondary} style={{ marginRight: 6 }} />
-                    <View style={{ flex: 1, overflow: 'hidden' }}>
-                      <MarqueeText style={[styles.metaText, { fontSize: 11 }]}>{device.isp_name || 'Unknown ISP'}</MarqueeText>
-                    </View>
                   </View>
                 </Pressable>
             );
@@ -279,7 +270,7 @@ export default function UserDevicesView() {
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Manage Devices</Text>
-              <Pressable onPress={() => setShowAddDevice(false)} style={styles.closeBtn}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={() => setShowAddDevice(false)} style={styles.closeBtn}>
                 <X size={20} color={colors.textPrimary} />
               </Pressable>
             </View>
@@ -290,7 +281,7 @@ export default function UserDevicesView() {
                 <View style={styles.detectedCard}>
                   <View style={styles.detectedRow}>
                     <View style={styles.detectedIcon}>
-                      {(() => { const CurIcon = getDeviceIcon(currentDevice.type); return <CurIcon size={20} color={colors.accentPrimary} />; })()}
+                      {(() => { const CurIcon = getDeviceIcon(currentDevice.type); return <CurIcon size={20} color={colors.accentText} />; })()}
                     </View>
                     <View>
                       <Text style={styles.detectedName}>{currentDevice.name}</Text>
@@ -360,7 +351,7 @@ export default function UserDevicesView() {
                           <Text style={[styles.linkedItemStatus, { textTransform: 'capitalize' }]}>{getDynamicStatus(dev.updated_at, dev.status, dev.created_at)}</Text>
                         </View>
                       </View>
-                      <Pressable onPress={() => setDeviceToRemove(dev.id)} style={{ padding: 8 }}>
+                      <Pressable accessibilityRole="button" accessibilityLabel="Delete" onPress={() => setDeviceToRemove(dev.id)} style={{ padding: 8 }}>
                         <Trash2 size={16} color={colors.textSecondary} />
                       </Pressable>
                     </View>
@@ -370,6 +361,7 @@ export default function UserDevicesView() {
             </ScrollView>
           </View>
         </View>
+        <ToastHost />
       </Modal>
 
       {/* Remove Modal */}
@@ -380,7 +372,9 @@ export default function UserDevicesView() {
               <AlertTriangle size={24} color="#ef4444" />
             </View>
             <Text style={styles.removeTitle}>Remove Device?</Text>
-            <Text style={styles.removeText}>Are you sure you want to unlink this device? It will stop earning NRT and tracking data for your account.</Text>
+            <Text style={styles.removeText}>{devices?.find(d => d.id === deviceToRemove)?.fingerprint?.startsWith('member:')
+                  ? 'This is your connection to a partner. Removing it stops their reports, so you earn nothing there until you connect again with a new code. What you already earned stays.'
+                  : 'It stops earning NRT for your account. What you already earned stays, and you can add it again later.'}</Text>
             <View style={styles.removeActions}>
               <Pressable style={styles.removeCancelBtn} onPress={() => !isRemoving && setDeviceToRemove(null)}>
                 <Text style={styles.removeCancelText}>Cancel</Text>
@@ -391,6 +385,7 @@ export default function UserDevicesView() {
             </View>
           </View>
         </View>
+        <ToastHost />
       </Modal>
 
     </View>
@@ -398,20 +393,20 @@ export default function UserDevicesView() {
 }
 
 const createStyles = (colors: any) => StyleSheet.create({
-  container: { flex: 1, padding: 20 },
+  container: { flex: 1, padding: 16 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
-  headerTitle: { fontSize: 24, fontWeight: 'bold', color: colors.textPrimary },
-  addBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.accentPrimary, alignItems: 'center', justifyContent: 'center' },
+  headerTitle: { fontSize: 24, letterSpacing: -0.6, fontWeight: 'bold', color: colors.textPrimary },
+  addBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.accentFill, alignItems: 'center', justifyContent: 'center' },
   
-  chartCard: { backgroundColor: colors.bgSecondary, borderRadius: 20, padding: 20, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 24 },
+  chartCard: { backgroundColor: colors.glass, ...shadows.glass, borderRadius: 20, padding: 20, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 24 },
   statsRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 16 },
   statLabel: { fontSize: 13, color: colors.textSecondary, fontWeight: 'bold', marginBottom: 4 },
   statValueGB: { fontSize: 22, fontWeight: '900', color: colors.textPrimary },
-  statValueNRT: { fontSize: 22, fontWeight: '900', color: colors.accentPrimary },
+  statValueNRT: { fontSize: 22, fontWeight: '900', color: colors.accentText },
   
-  timeFilterContainer: { flexDirection: 'row', backgroundColor: colors.bgPrimary, borderRadius: 8, padding: 4, marginBottom: 16 },
-  timeFilterBtn: { flex: 1, paddingVertical: 6, alignItems: 'center', borderRadius: 6 },
-  timeFilterBtnActive: { backgroundColor: colors.accentPrimary },
+  timeFilterContainer: { flexDirection: 'row', backgroundColor: colors.bgSecondary, borderRadius: 16, padding: 4, marginBottom: 16 },
+  timeFilterBtn: { flex: 1, paddingVertical: 6, alignItems: 'center', borderRadius: 14 },
+  timeFilterBtnActive: { backgroundColor: colors.accentFill },
   timeFilterText: { fontSize: 11, fontWeight: 'bold', color: colors.textSecondary },
   timeFilterTextActive: { color: '#fff' },
 
@@ -429,31 +424,31 @@ const createStyles = (colors: any) => StyleSheet.create({
   devicesList: { flex: 1 },
   emptyDevices: { alignItems: 'center', paddingVertical: 40, backgroundColor: 'rgba(255,255,255,0.02)', borderRadius: 20, borderWidth: 1, borderColor: colors.glassBorder, borderStyle: 'dashed' },
   
-  deviceCard: { backgroundColor: colors.bgSecondary, borderRadius: 16, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: colors.glassBorder, overflow: 'hidden' },
+  deviceCard: { backgroundColor: colors.glass, ...shadows.glass, borderRadius: 16, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: colors.glassBorder, overflow: 'hidden' },
   deviceCardActive: { borderColor: 'rgba(16, 185, 129, 0.5)' },
-  activeIndicator: { position: 'absolute', top: 0, right: 0, width: 4, height: '100%', backgroundColor: colors.accentPrimary },
-  removeBtnAbs: { position: 'absolute', top: 4, right: 6, padding: 4, zIndex: 10 },
+  activeIndicator: { position: 'absolute', top: 0, right: 0, width: 4, height: '100%', backgroundColor: colors.accentFill },
+  removeBtnAbs: { position: 'absolute', top: 6, right: 8, padding: 10, zIndex: 10 },
   deviceCardInner: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   deviceIconWrapper: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   iconActive: { backgroundColor: 'rgba(16, 185, 129, 0.1)' },
-  iconInactive: { backgroundColor: colors.bgPrimary },
+  iconInactive: { backgroundColor: colors.bgSecondary },
   
   deviceInfo: { flex: 1, marginRight: 10, overflow: 'hidden' },
   deviceNameRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
   deviceName: { fontSize: 15, fontWeight: 'bold', color: colors.textPrimary, flexShrink: 1 },
   thisDeviceBadge: { backgroundColor: 'rgba(16, 185, 129, 0.2)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, flexShrink: 0 },
-  thisDeviceText: { fontSize: 9, fontWeight: 'bold', color: colors.accentPrimary },
-  deviceMetaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'nowrap', gap: 6, flexShrink: 1, width: '100%' },
-  metaBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, flexShrink: 0 },
+  thisDeviceText: { fontSize: 9, fontWeight: 'bold', color: colors.accentText },
+  deviceMetaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
+  metaBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 14, flexShrink: 0 },
   metaBadgeActive: { backgroundColor: 'rgba(16, 185, 129, 0.1)' },
-  metaBadgeInactive: { backgroundColor: colors.bgPrimary },
+  metaBadgeInactive: { backgroundColor: colors.bgSecondary },
   metaBadgeText: { fontSize: 10, fontWeight: 'bold' },
   metaRowItem: { flexDirection: 'row', alignItems: 'center', flexShrink: 0, maxWidth: 70 },
   metaText: { fontSize: 10, color: colors.textSecondary },
   metaDot: { fontSize: 10, color: colors.textSecondary },
   
-  deviceRight: { alignItems: 'flex-end', justifyContent: 'center', marginTop: 0, paddingRight: 0, minWidth: 80, flexShrink: 0 },
-  deviceNrt: { fontSize: 13, fontWeight: 'bold', color: colors.accentPrimary },
+  deviceRight: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 0, marginTop: 24 },
+  deviceNrt: { fontSize: 13, fontWeight: 'bold', color: colors.accentText },
 
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
   modalContent: { backgroundColor: colors.bgPrimary, borderTopLeftRadius: 24, borderTopRightRadius: 24, height: '80%' },
@@ -462,33 +457,33 @@ const createStyles = (colors: any) => StyleSheet.create({
   closeBtn: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center' },
   
   modalSectionLabel: { fontSize: 13, fontWeight: 'bold', color: colors.textSecondary, marginBottom: 12 },
-  detectedCard: { backgroundColor: colors.bgSecondary, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: colors.glassBorder },
+  detectedCard: { backgroundColor: colors.glass, ...shadows.glass, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: colors.glassBorder },
   detectedRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 },
   detectedIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(16, 185, 129, 0.1)', alignItems: 'center', justifyContent: 'center' },
   detectedName: { fontSize: 15, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 2 },
   detectedMeta: { fontSize: 12, color: colors.textSecondary },
-  linkedBadge: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(16, 185, 129, 0.1)', paddingVertical: 10, borderRadius: 8 },
-  linkedBadgeText: { fontSize: 12, fontWeight: 'bold', color: '#10b981' },
-  conflictBadge: { flexDirection: 'row', alignItems: 'flex-start', backgroundColor: 'rgba(245, 158, 11, 0.1)', padding: 12, borderRadius: 8 },
-  conflictBadgeText: { fontSize: 12, color: '#f59e0b', flex: 1 },
-  linkBtn: { backgroundColor: colors.accentPrimary, paddingVertical: 12, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  linkedBadge: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(16, 185, 129, 0.1)', paddingVertical: 10, borderRadius: 16 },
+  linkedBadgeText: { fontSize: 12, fontWeight: 'bold', color: colors.success },
+  conflictBadge: { flexDirection: 'row', alignItems: 'flex-start', backgroundColor: 'rgba(245, 158, 11, 0.1)', padding: 12, borderRadius: 16 },
+  conflictBadgeText: { fontSize: 12, color: colors.amber, flex: 1 },
+  linkBtn: { backgroundColor: colors.accentFill, paddingVertical: 12, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   linkBtnText: { color: '#fff', fontSize: 14, fontWeight: 'bold' },
 
-  emptyLinked: { padding: 20, backgroundColor: colors.bgSecondary, borderRadius: 16, alignItems: 'center' },
+  emptyLinked: { padding: 20, backgroundColor: colors.glass, ...shadows.glass, borderRadius: 16, alignItems: 'center' },
   emptyLinkedText: { fontSize: 13, color: colors.textSecondary },
-  linkedItem: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.bgSecondary, padding: 12, borderRadius: 12, marginBottom: 12, borderWidth: 1, borderColor: colors.glassBorder },
-  linkedItemIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.bgPrimary, alignItems: 'center', justifyContent: 'center' },
+  linkedItem: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.glass, ...shadows.glass, padding: 12, borderRadius: 20, marginBottom: 12, borderWidth: 1, borderColor: colors.glassBorder },
+  linkedItemIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center' },
   linkedItemName: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary },
   linkedItemStatus: { fontSize: 11, color: colors.textSecondary, marginTop: 2 },
 
   removeOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', alignItems: 'center', padding: 20 },
-  removeModal: { width: '100%', maxWidth: 320, backgroundColor: colors.bgSecondary, borderRadius: 24, padding: 24, alignItems: 'center' },
+  removeModal: { width: '100%', maxWidth: 320, backgroundColor: colors.bgPrimary, borderRadius: 24, padding: 24, alignItems: 'center' },
   removeIconWrapper: { width: 48, height: 48, borderRadius: 24, backgroundColor: 'rgba(239, 68, 68, 0.2)', alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
   removeTitle: { fontSize: 18, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 8 },
   removeText: { fontSize: 13, color: colors.textSecondary, textAlign: 'center', marginBottom: 24, lineHeight: 20 },
   removeActions: { flexDirection: 'row', gap: 12, width: '100%' },
-  removeCancelBtn: { flex: 1, paddingVertical: 12, borderRadius: 12, backgroundColor: colors.bgPrimary, alignItems: 'center' },
+  removeCancelBtn: { flex: 1, paddingVertical: 12, borderRadius: 20, backgroundColor: colors.bgSecondary, alignItems: 'center' },
   removeCancelText: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary },
-  removeConfirmBtn: { flex: 1, paddingVertical: 12, borderRadius: 12, backgroundColor: '#ef4444', alignItems: 'center' },
+  removeConfirmBtn: { flex: 1, paddingVertical: 12, borderRadius: 20, backgroundColor: '#ef4444', alignItems: 'center' },
   removeConfirmText: { fontSize: 14, fontWeight: 'bold', color: '#fff' },
 });

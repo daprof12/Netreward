@@ -89,7 +89,7 @@ export default function CreateP2POfferScreen() {
     <SafeAreaView style={styles.safeArea}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
         <View style={styles.header}>
-          <Pressable onPress={() => router.back()} style={styles.backBtn}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} style={styles.backBtn}>
             <ChevronLeft size={24} color={colors.textPrimary} />
           </Pressable>
           <View>
@@ -108,13 +108,13 @@ export default function CreateP2POfferScreen() {
                 onPress={() => setType('buy')}
                 style={[styles.segmentBtn, type === 'buy' && styles.segmentBtnActiveBuy]}
               >
-                <Text style={[styles.segmentText, type === 'buy' && { color: '#10b981' }]}>Buy {asset}</Text>
+                <Text style={[styles.segmentText, type === 'buy' && { color: colors.success }]}>Buy {asset}</Text>
               </Pressable>
               <Pressable
                 onPress={() => setType('sell')}
                 style={[styles.segmentBtn, type === 'sell' && styles.segmentBtnActiveSell]}
               >
-                <Text style={[styles.segmentText, type === 'sell' && { color: '#ef4444' }]}>Sell {asset}</Text>
+                <Text style={[styles.segmentText, type === 'sell' && { color: colors.error }]}>Sell {asset}</Text>
               </Pressable>
             </View>
           </View>
@@ -123,7 +123,7 @@ export default function CreateP2POfferScreen() {
           <View style={styles.card}>
             <View style={styles.cardHeader}>
               <View style={styles.cardTitleRow}>
-                <DollarSign size={18} color={colors.accentPrimary} />
+                <DollarSign size={18} color={colors.accentText} />
                 <Text style={styles.cardTitle}>Pricing</Text>
               </View>
               <View style={styles.segmentedControlSmall}>
@@ -151,12 +151,12 @@ export default function CreateP2POfferScreen() {
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>
                     <Text style={styles.pricingLabel}>Your Price</Text>
-                    <Text style={[styles.pricingValue, { color: colors.accentPrimary }]}>${calculatedPrice.toLocaleString(undefined, { maximumFractionDigits: 7 })}</Text>
+                    <Text style={[styles.pricingValue, { color: colors.accentText }]}>${calculatedPrice.toLocaleString(undefined, { maximumFractionDigits: 7 })}</Text>
                   </View>
                 </View>
                 <View style={styles.offsetRow}>
                   <Text style={styles.offsetLabel}>Price Offset</Text>
-                  <Text style={[styles.offsetValue, parseFloat(offset) >= 0 ? { color: '#10b981' } : { color: '#ef4444' }]}>
+                  <Text style={[styles.offsetValue, parseFloat(offset) >= 0 ? { color: colors.error } : { color: '#ef4444' }]}>
                     {parseFloat(offset) >= 0 ? '+' : ''}{offset || '0'}%
                   </Text>
                 </View>
@@ -196,7 +196,7 @@ export default function CreateP2POfferScreen() {
           <View style={styles.card}>
             <View style={styles.cardHeader}>
               <View style={styles.cardTitleRow}>
-                <ArrowRight size={18} color={colors.accentPrimary} />
+                <ArrowRight size={18} color={colors.accentText} />
                 <Text style={styles.cardTitle}>Order Limits</Text>
               </View>
             </View>
@@ -257,7 +257,7 @@ export default function CreateP2POfferScreen() {
                         <Text style={styles.paymentAccount}>{acc.accountNumber}</Text>
                       </View>
                     </View>
-                    {selectedPayments.includes(acc.provider) && <CheckCircle2 size={20} color={colors.accentPrimary} />}
+                    {selectedPayments.includes(acc.provider) && <CheckCircle2 size={20} color={colors.accentText} />}
                   </Pressable>
                 ))}
               </View>
@@ -292,28 +292,28 @@ export default function CreateP2POfferScreen() {
 const createStyles = (colors: any) => StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.bgPrimary },
   
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 20 },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 16, paddingBottom: 20 },
   backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center', marginRight: 16 },
   headerTitle: { fontSize: 20, fontWeight: 'bold', color: colors.textPrimary },
   headerSubtitle: { fontSize: 12, color: colors.textSecondary },
 
-  container: { flex: 1, paddingHorizontal: 20 },
+  container: { flex: 1, paddingHorizontal: 16 },
 
   section: { marginBottom: 20 },
   sectionLabel: { fontSize: 11, fontWeight: 'bold', color: colors.textSecondary, marginBottom: 8, letterSpacing: 0.5 },
-  segmentedControl: { flexDirection: 'row', backgroundColor: colors.bgSecondary, padding: 4, borderRadius: 12 },
-  segmentBtn: { flex: 1, paddingVertical: 12, alignItems: 'center', borderRadius: 8 },
+  segmentedControl: { flexDirection: 'row', backgroundColor: colors.bgSecondary, padding: 4, borderRadius: 20 },
+  segmentBtn: { flex: 1, paddingVertical: 12, alignItems: 'center', borderRadius: 16 },
   segmentBtnActiveBuy: { backgroundColor: colors.bgPrimary, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 4, elevation: 2 },
   segmentBtnActiveSell: { backgroundColor: colors.bgPrimary, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 4, elevation: 2 },
   segmentText: { fontSize: 13, fontWeight: 'bold', color: colors.textSecondary },
 
-  card: { backgroundColor: colors.bgPrimary, borderRadius: 20, padding: 20, marginBottom: 20, borderWidth: 1, borderColor: colors.glassBorder },
+  card: { backgroundColor: colors.bgSecondary, borderRadius: 20, padding: 20, marginBottom: 20, borderWidth: 1, borderColor: colors.glassBorder },
   cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 },
   cardTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   cardTitle: { fontSize: 16, fontWeight: 'bold', color: colors.textPrimary },
   
-  segmentedControlSmall: { flexDirection: 'row', backgroundColor: colors.bgSecondary, padding: 4, borderRadius: 8 },
-  segmentBtnSmall: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6 },
+  segmentedControlSmall: { flexDirection: 'row', backgroundColor: colors.bgSecondary, padding: 4, borderRadius: 16 },
+  segmentBtnSmall: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14 },
   segmentBtnSmallActive: { backgroundColor: colors.bgPrimary, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.1, shadowRadius: 2, elevation: 1 },
   segmentTextSmall: { fontSize: 11, fontWeight: 'bold', color: colors.textSecondary },
 
@@ -327,7 +327,7 @@ const createStyles = (colors: any) => StyleSheet.create({
 
   pricingFixed: { gap: 12 },
   fixedHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  useMarketText: { fontSize: 11, fontWeight: 'bold', color: colors.accentPrimary },
+  useMarketText: { fontSize: 11, fontWeight: 'bold', color: colors.accentText },
   inputWrapper: { position: 'relative', justifyContent: 'center' },
   currencySymbol: { position: 'absolute', left: 16, fontSize: 16, fontWeight: 'bold', color: colors.textSecondary, zIndex: 1 },
   amountInput: { backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder, borderRadius: 16, paddingVertical: 14, paddingLeft: 36, paddingRight: 16, fontSize: 18, fontWeight: 'bold', color: colors.textPrimary },
@@ -336,26 +336,26 @@ const createStyles = (colors: any) => StyleSheet.create({
 
   limitsGrid: { flexDirection: 'row', gap: 12, marginBottom: 12 },
   limitCol: { flex: 1 },
-  limitsValueBox: { backgroundColor: colors.bgSecondary, padding: 12, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: colors.glassBorder },
+  limitsValueBox: { backgroundColor: colors.bgSecondary, padding: 12, borderRadius: 20, alignItems: 'center', borderWidth: 1, borderColor: colors.glassBorder },
   limitsValueText: { fontSize: 11, color: colors.textSecondary },
 
-  addPaymentText: { fontSize: 12, fontWeight: 'bold', color: colors.accentPrimary },
+  addPaymentText: { fontSize: 12, fontWeight: 'bold', color: colors.accentText },
   paymentsList: { gap: 8 },
-  paymentBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 12, borderRadius: 12, backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder },
+  paymentBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 12, borderRadius: 20, backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder },
   paymentBtnActive: { backgroundColor: 'rgba(16, 185, 129, 0.05)', borderColor: colors.accentPrimary },
   paymentBtnLeft: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  paymentIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.bgPrimary, alignItems: 'center', justifyContent: 'center' },
+  paymentIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center' },
   paymentProvider: { fontSize: 13, fontWeight: 'bold', color: colors.textPrimary },
   paymentAccount: { fontSize: 10, color: colors.textSecondary },
   
   emptyPayments: { alignItems: 'center', paddingVertical: 16 },
   emptyPaymentsText: { fontSize: 12, color: colors.textSecondary, marginBottom: 12 },
-  setupBtn: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 8, backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder },
+  setupBtn: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 16, backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder },
   setupBtnText: { fontSize: 12, fontWeight: 'bold', color: colors.textPrimary },
 
   warningBox: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(59, 130, 246, 0.05)', padding: 16, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(59, 130, 246, 0.2)', marginBottom: 24, gap: 12 },
   warningText: { flex: 1, fontSize: 11, color: colors.textSecondary, lineHeight: 18 },
 
-  submitBtn: { width: '100%', paddingVertical: 18, borderRadius: 16, backgroundColor: colors.accentPrimary, alignItems: 'center', shadowColor: colors.accentPrimary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 6 },
+  submitBtn: { width: '100%', paddingVertical: 18, borderRadius: 16, backgroundColor: colors.accentFill, alignItems: 'center', shadowColor: colors.accentPrimary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 6 },
   submitBtnText: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
 });

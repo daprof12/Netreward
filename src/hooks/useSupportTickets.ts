@@ -11,6 +11,7 @@ export interface SupportTicket {
   status: 'open' | 'in_progress' | 'resolved' | 'closed';
   created_at: string;
   updated_at: string;
+  messages: { id: string; message: string; is_admin: boolean; created_at: string }[];
 }
 
 export function useSupportTickets() {
@@ -23,11 +24,14 @@ export function useSupportTickets() {
       if (!user) return [];
       const { data, error } = await supabase
         .from('support_tickets')
-        .select('*')
+        .select('*, messages:ticket_messages(id, message, is_admin, created_at)')
         .eq('user_id', user.id)
         .order('created_at', { ascending: false });
       if (error) throw error;
-      return data as SupportTicket[];
+      return (data || []).map((t: any) => ({
+        ...t,
+        messages: [...(t.messages || [])].sort((a: any, b: any) => a.created_at.localeCompare(b.created_at)),
+      })) as SupportTicket[];
     },
     enabled: !!user,
   });
@@ -62,7 +66,25 @@ export function useSupportTickets() {
     },
   });
 
+  const replyMutation = useMutation({
+    mutationFn: async (params: { ticketId: string; message: string }) => {
+      if (!user) throw new Error('Not authenticated');
+      const { error } = await supabase.from('ticket_messages').insert({
+        ticket_id: params.ticketId,
+        sender_id: user.id,
+        message: params.message,
+        is_admin: false,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['support_tickets', user?.id] });
+    },
+  });
+
   return {
+    replyToTicket: replyMutation.mutateAsync,
+    isReplying: replyMutation.isPending,
     tickets: tickets || [],
     isLoading,
     createTicket: createTicketMutation.mutateAsync,

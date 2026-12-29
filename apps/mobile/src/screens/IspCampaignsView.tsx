@@ -1,7 +1,8 @@
+import ToastHost from '@/components/ui/ToastHost';
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Modal, TextInput, Image } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useThemeColors } from '@/theme';
+import { useThemeColors, shadows } from '@/theme';
 import { Plus, Play, Pause, Square, Trash2, X, Edit, Users, Network, Loader2, ChevronRight, Search, Filter } from 'lucide-react-native';
 import { useIspStore, type IspCampaign } from '@/stores/useIspStore';
 import { useAuthStore } from '@/stores/useAuthStore';
@@ -73,7 +74,7 @@ export default function IspCampaignsView() {
       setConfirmDialog({
         isOpen: true,
         title: 'Stop Campaign',
-        message: 'Are you sure you want to stop this campaign? Unspent NRT will be refunded and earned rewards auto-claimed.',
+        message: 'Are you sure you want to stop this campaign? Unspent NRT will be refunded. Users keep what they earned and can still claim it.',
         confirmText: 'Stop Campaign',
         confirmVariant: 'danger',
         onConfirm: async () => {
@@ -132,7 +133,7 @@ export default function IspCampaignsView() {
       {/* Header */}
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Campaign Manager</Text>
-        <Pressable onPress={() => setShowCreateSheet(true)} style={styles.addBtn}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Add" onPress={() => setShowCreateSheet(true)} style={styles.addBtn}>
           <Plus size={20} color="#fff" />
         </Pressable>
       </View>
@@ -172,9 +173,9 @@ export default function IspCampaignsView() {
                     </View>
                   </View>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginLeft: 12 }}>
-                    <View style={styles.verifiedBadge}><Text style={styles.verifiedText}>VERIFIED</Text></View>
-                    <Pressable onPress={() => router.push(`/campaigns/edit-network/${network.id}` as any)}><Edit size={18} color={colors.textSecondary} /></Pressable>
-                    <Pressable onPress={() => handleDeleteNetwork(network.id)}><Trash2 size={18} color="#ef4444" /></Pressable>
+                    <View style={styles.verifiedBadge}><Text style={[styles.verifiedText, !(network.verified) && { color: colors.amber }]}>{network.verified ? 'VERIFIED' : 'IN REVIEW'}</Text></View>
+                    <Pressable accessibilityRole="button" accessibilityLabel="Edit" onPress={() => router.push(`/campaigns/edit-network/${network.id}` as any)}><Edit size={18} color={colors.textSecondary} /></Pressable>
+                    <Pressable accessibilityRole="button" accessibilityLabel="Delete" onPress={() => handleDeleteNetwork(network.id)}><Trash2 size={18} color="#ef4444" /></Pressable>
                   </View>
                 </View>
               ))
@@ -270,7 +271,7 @@ export default function IspCampaignsView() {
           <View style={[styles.modalContent, { paddingBottom: 40 }]}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Create New</Text>
-              <Pressable onPress={() => setShowCreateSheet(false)} style={{ padding: 4 }}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={() => setShowCreateSheet(false)} style={{ padding: 4 }}>
                 <X size={20} color={colors.textPrimary} />
               </Pressable>
             </View>
@@ -297,6 +298,7 @@ export default function IspCampaignsView() {
             </View>
           </View>
         </View>
+        <ToastHost />
       </Modal>
 
       {/* Manage Campaign Sheet */}
@@ -305,7 +307,7 @@ export default function IspCampaignsView() {
           <View style={styles.manageModal}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Manage {managingCampaign?.name}</Text>
-              <Pressable onPress={() => !isProcessingAction && setManagingCampaign(null)} style={{ padding: 4 }}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={() => !isProcessingAction && setManagingCampaign(null)} style={{ padding: 4 }}>
                 <X size={20} color={colors.textPrimary} />
               </Pressable>
             </View>
@@ -329,7 +331,7 @@ export default function IspCampaignsView() {
                   </View>
                   <View>
                     <Text style={styles.actionText}>Stop Campaign</Text>
-                    <Text style={{ fontSize: 10, color: colors.textSecondary }}>Triggers auto-claim for users</Text>
+                    <Text style={{ fontSize: 10, color: colors.textSecondary }}>Refunds unspent NRT. Users keep what they earned.</Text>
                   </View>
                 </Pressable>
               )}
@@ -345,11 +347,12 @@ export default function IspCampaignsView() {
 
               <Pressable onPress={() => handleDeleteCampaign(managingCampaign!.id)} disabled={isProcessingAction} style={[styles.actionBtn, { marginTop: 8, borderColor: 'rgba(239, 68, 68, 0.2)', borderWidth: 1 }]}>
                 <View style={[styles.actionIconBg, { backgroundColor: 'rgba(239, 68, 68, 0.1)' }]}><Trash2 size={16} color="#ef4444" /></View>
-                <Text style={[styles.actionText, { color: '#ef4444' }]}>Delete Campaign</Text>
+                <Text style={[styles.actionText, { color: colors.error }]}>Delete Campaign</Text>
               </Pressable>
             </View>
           </View>
         </View>
+        <ToastHost />
       </Modal>
 
       {/* Confirmation Dialog */}
@@ -369,6 +372,7 @@ export default function IspCampaignsView() {
             </View>
           </View>
         </View>
+        <ToastHost />
       </Modal>
 
       {/* Analytics Modal */}
@@ -383,56 +387,56 @@ export default function IspCampaignsView() {
 }
 
 const createStyles = (colors: any) => StyleSheet.create({
-  container: { flex: 1, padding: 20 },
+  container: { flex: 1, padding: 16 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
-  headerTitle: { fontSize: 24, fontWeight: 'bold', color: colors.textPrimary },
-  addBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.accentPrimary, alignItems: 'center', justifyContent: 'center' },
+  headerTitle: { fontSize: 24, letterSpacing: -0.6, fontWeight: 'bold', color: colors.textPrimary },
+  addBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.accentFill, alignItems: 'center', justifyContent: 'center' },
   
-  tabContainer: { flexDirection: 'row', backgroundColor: colors.bgSecondary, borderRadius: 8, padding: 4, marginBottom: 16 },
-  tabBtn: { flex: 1, paddingVertical: 8, alignItems: 'center', borderRadius: 6 },
+  tabContainer: { flexDirection: 'row', backgroundColor: colors.bgSecondary, borderRadius: 16, padding: 4, marginBottom: 16 },
+  tabBtn: { flex: 1, paddingVertical: 8, alignItems: 'center', borderRadius: 14 },
   tabBtnActive: { backgroundColor: colors.bgPrimary },
   tabText: { fontSize: 13, fontWeight: 'bold', color: colors.textSecondary },
   tabTextActive: { color: colors.textPrimary },
 
   emptyText: { textAlign: 'center', color: colors.textSecondary, marginTop: 40, fontSize: 14 },
 
-  card: { backgroundColor: colors.bgSecondary, borderRadius: 16, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: colors.glassBorder },
-  cardIconWrapper: { width: 48, height: 48, borderRadius: 12, backgroundColor: colors.bgPrimary, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.glassBorder, marginRight: 12 },
+  card: { backgroundColor: colors.glass, ...shadows.glass, borderRadius: 16, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: colors.glassBorder },
+  cardIconWrapper: { width: 48, height: 48, borderRadius: 20, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.glassBorder, marginRight: 12 },
   cardIconText: { fontSize: 20, fontWeight: 'bold', color: colors.textPrimary, textTransform: 'uppercase' },
   cardTitle: { fontSize: 16, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 2 },
   cardMeta: { fontSize: 12, color: colors.textSecondary, textTransform: 'capitalize' },
   
   verifiedBadge: { backgroundColor: 'rgba(16, 185, 129, 0.1)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
-  verifiedText: { fontSize: 10, fontWeight: 'bold', color: '#10b981' },
+  verifiedText: { fontSize: 10, fontWeight: 'bold', color: colors.success },
 
-  manageBtn: { backgroundColor: 'rgba(167, 139, 250, 0.1)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8, height: 28, justifyContent: 'center' },
-  manageBtnText: { fontSize: 12, fontWeight: 'bold', color: colors.accentPrimary },
+  manageBtn: { backgroundColor: 'rgba(167, 139, 250, 0.1)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, height: 28, justifyContent: 'center' },
+  manageBtnText: { fontSize: 12, fontWeight: 'bold', color: colors.accentText },
 
-  progressTrack: { height: 6, backgroundColor: colors.bgPrimary, borderRadius: 3, overflow: 'hidden', marginBottom: 6 },
-  progressFill: { height: '100%', backgroundColor: colors.accentPrimary, borderRadius: 3 },
+  progressTrack: { height: 6, backgroundColor: colors.bgSecondary, borderRadius: 3, overflow: 'hidden', marginBottom: 6 },
+  progressFill: { height: '100%', backgroundColor: colors.accentFill, borderRadius: 3 },
   analyticsBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.glassBorder },
   analyticsBtnText: { fontSize: 12, fontWeight: 'bold', color: colors.textPrimary, marginRight: 4 },
 
-  searchBar: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.bgSecondary, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 10, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 12 },
+  searchBar: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.glass, ...shadows.glass, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 10, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 12 },
   searchInput: { flex: 1, color: colors.textPrimary, fontSize: 14 },
-  filterChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8, backgroundColor: colors.bgSecondary, marginRight: 8, borderWidth: 1, borderColor: colors.glassBorder },
-  filterChipActive: { backgroundColor: colors.accentPrimary, borderColor: colors.accentPrimary },
+  filterChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, backgroundColor: colors.bgSecondary, marginRight: 8, borderWidth: 1, borderColor: colors.glassBorder },
+  filterChipActive: { backgroundColor: colors.accentFill, borderColor: colors.accentPrimary },
   filterChipText: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'capitalize' },
   filterChipTextActive: { color: '#fff' },
 
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
   modalOverlayCenter: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', alignItems: 'center', padding: 20 },
   modalContent: { backgroundColor: colors.bgPrimary, borderTopLeftRadius: 24, borderTopRightRadius: 24 },
-  manageModal: { backgroundColor: colors.bgSecondary, borderRadius: 24, width: '100%', maxWidth: 360, borderWidth: 1, borderColor: colors.glassBorder },
+  manageModal: { backgroundColor: colors.bgPrimary, borderRadius: 24, width: '100%', maxWidth: 360, borderWidth: 1, borderColor: colors.glassBorder },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: colors.glassBorder },
   modalTitle: { fontSize: 18, fontWeight: 'bold', color: colors.textPrimary },
   
-  createOption: { flex: 1, backgroundColor: colors.bgSecondary, padding: 20, borderRadius: 16, alignItems: 'center', borderWidth: 1, borderColor: colors.glassBorder },
+  createOption: { flex: 1, backgroundColor: colors.glass, ...shadows.glass, padding: 20, borderRadius: 16, alignItems: 'center', borderWidth: 1, borderColor: colors.glassBorder },
   createIconBg: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
   createOptionText: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary },
 
-  actionBtn: { flexDirection: 'row', alignItems: 'center', padding: 12, backgroundColor: colors.bgPrimary, borderRadius: 12 },
+  actionBtn: { flexDirection: 'row', alignItems: 'center', padding: 12, backgroundColor: colors.bgSecondary, borderRadius: 20 },
   actionIconBg: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
   actionText: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary },
-  confirmBtn: { flex: 1, paddingVertical: 14, borderRadius: 12, alignItems: 'center' },
+  confirmBtn: { flex: 1, paddingVertical: 14, borderRadius: 20, alignItems: 'center' },
 });

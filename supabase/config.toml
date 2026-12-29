@@ -1,0 +1,69 @@
+# Read by `supabase functions deploy`. A function not listed here requires a signed-in caller.
+# These are called by payment providers, partners and merchants, who cannot sign in to Supabase.
+# Each one checks a signature or an API key itself, or confirms the event with its source.
+project_id = "pmpeyfkbqipfnhokfksl"
+
+[functions.opay-callback]
+verify_jwt = false
+
+[functions.paystack-webhook]
+verify_jwt = false
+
+[functions.flutterwave-webhook]
+verify_jwt = false
+
+[functions.bvnk-listener]
+verify_jwt = false
+
+[functions.checkout-sessions]
+verify_jwt = false
+
+[functions.dispatch-merchant-webhook]
+verify_jwt = false
+
+[functions.netreward-webhook]
+verify_jwt = false
+
+[functions.tracking]
+verify_jwt = false
+
+# These check the signed-in person themselves (requireUser, requireAdmin or getUser). The check built into the platform only knows the old keys.
+[functions.auto-generate-wallet]
+verify_jwt = false
+
+[functions.create-payment-intent]
+verify_jwt = false
+
+[functions.crm-scrape-leads]
+verify_jwt = false
+
+[functions.crm-send-message]
+verify_jwt = false
+
+[functions.dispense-nrt]
+verify_jwt = false
+
+[functions.get-location]
+verify_jwt = false
+
+[functions.opay-create-payment]
+verify_jwt = false
+
+[functions.opay-query-status]
+verify_jwt = false
+
+[functions.sp-tracking-proxy]
+verify_jwt = false
+
+[functions.validate-bank-account]
+verify_jwt = false
+
+# The new CRM. crm-worker also accepts the timer's own key; crm-connect also receives the answer of a social sign-in.
+[functions.crm-ai]
+verify_jwt = false
+
+[functions.crm-connect]
+verify_jwt = false
+
+[functions.crm-worker]
+verify_jwt = false

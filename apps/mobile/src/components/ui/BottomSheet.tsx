@@ -1,3 +1,4 @@
+import ToastHost from '@/components/ui/ToastHost';
 import React from 'react';
 import { Modal, View, Text, StyleSheet, Pressable, Animated, PanResponder, Dimensions, TouchableWithoutFeedback } from 'react-native';
 import { useThemeColors } from '@/theme';
@@ -73,7 +74,7 @@ export default function BottomSheet({ visible, onClose, title, children }: Botto
           
           <View style={styles.header}>
             <Text style={styles.title}>{title}</Text>
-            <Pressable onPress={onClose} style={styles.closeBtn}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={styles.closeBtn}>
               <X size={16} color={colors.textPrimary} />
             </Pressable>
           </View>
@@ -83,6 +84,7 @@ export default function BottomSheet({ visible, onClose, title, children }: Botto
           </View>
         </Animated.View>
       </View>
+      <ToastHost />
     </Modal>
   );
 }
@@ -114,7 +116,7 @@ const createStyles = (colors: any) => StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     marginBottom: 16,
   },
   title: {
@@ -128,6 +130,6 @@ const createStyles = (colors: any) => StyleSheet.create({
     borderRadius: 16,
   },
   content: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
   }
 });

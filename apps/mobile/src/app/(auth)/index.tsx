@@ -1,5 +1,8 @@
+import { useSocialSignIn } from '@/hooks/useSocialSignIn';
+import { forgetSignupChoices, signInWith, signupChoices } from '@/lib/socialLogin';
+import { useToastStore } from '@/stores/useToastStore';
 import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, Pressable, StyleSheet, ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, Alert, Dimensions, Image } from 'react-native';
+import { View, Text, TextInput, Pressable, StyleSheet, ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, Dimensions, Image } from 'react-native';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { Mail, Lock, User as UserIcon, ArrowRight, AlertCircle, ChevronLeft, CheckCircle2, Eye, EyeOff } from 'lucide-react-native';
 import { useForm, Controller } from 'react-hook-form';
@@ -9,7 +12,7 @@ import * as z from 'zod';
 import { useThemeColors, shadows } from '@/theme';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
-import LocationSearch from '@/components/LocationSearch';
+import CountrySelect from '@/components/CountrySelect';
 
 const { width } = Dimensions.get('window');
 
@@ -25,10 +28,12 @@ const authSchema = z.object({
 type AuthFormValues = z.infer<typeof authSchema>;
 
 export default function AuthScreen() {
+  const available = useSocialSignIn();
   const colors = useThemeColors();
   const styles = createStyles(colors);
   const [isLogin, setIsLogin] = useState(true);
   const [authView, setAuthView] = useState<'auth' | 'forgot' | 'forgot_sent'>('auth');
+  const { showToast } = useToastStore();
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [forgotEmail, setForgotEmail] = useState('');
@@ -75,10 +80,23 @@ export default function AuthScreen() {
           await supabase.from('users').update({ country: data.country }).eq('id', authData.user.id);
         }
 
-        Alert.alert('Success', 'Registration successful! Please check your email to verify your account.');
+        showToast('Almost done. Open the link in the e-mail we sent you, then sign in.', 'success');
       }
     } catch (err: any) {
-      Alert.alert('Error', err.message || 'Authentication failed');
+      showToast(err.message || 'That did not work. Try again.', 'danger');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const social = async (provider: 'google' | 'apple') => {
+    setIsLoading(true);
+    try {
+      forgetSignupChoices();
+      if (!isLogin) Object.assign(signupChoices, { country: watch('country'), displayName: watch('displayName') });
+      await signInWith(provider);
+    } catch (err: any) {
+      showToast(err.message || 'That did not work. Try again.', 'danger');
     } finally {
       setIsLoading(false);
     }
@@ -87,17 +105,17 @@ export default function AuthScreen() {
   const onForgotSubmit = async () => {
     const email = watch('email');
     if (!email) {
-      Alert.alert('Error', 'Please enter your email first');
+      showToast('Enter your e-mail address first.', 'warning');
       return;
     }
     setIsLoading(true);
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(email);
+      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: 'https://app.netreward.online/reset-password' });
       if (error) throw error;
       setForgotEmail(email);
       setAuthView('forgot_sent');
     } catch (err: any) {
-      Alert.alert('Error', err.message || 'Failed to send reset email');
+      showToast(err.message || 'The e-mail could not be sent.', 'danger');
     } finally {
       setIsLoading(false);
     }
@@ -224,10 +242,10 @@ export default function AuthScreen() {
                       control={control}
                       name="country"
                       render={({ field: { onChange, value } }) => (
-                        <LocationSearch
+                        <CountrySelect
                           value={value || ''}
                           onChange={onChange}
-                          placeholder="Search your country or city"
+                          placeholder="Select your country"
                           hasError={!!errors.country}
                         />
                       )}
@@ -275,7 +293,7 @@ export default function AuthScreen() {
                     />
                   )}
                 />
-                <Pressable onPress={() => setShowPassword(!showPassword)} style={styles.eyeIcon}>
+                <Pressable accessibilityRole="button" accessibilityLabel="Show or hide" onPress={() => setShowPassword(!showPassword)} style={styles.eyeIcon}>
                   {showPassword ? <EyeOff color={colors.textSecondary} size={20} /> : <Eye color={colors.textSecondary} size={20} />}
                 </Pressable>
               </View>
@@ -303,10 +321,11 @@ export default function AuthScreen() {
               {/* Security Notice — matching web */}
               {isLogin && (
                 <Text style={styles.securityNotice}>
-                  Security Notice: Biometric and PIN unlock are configured in Settings after logging in.
+                  You can lock the app with a PIN or your fingerprint in Settings.
                 </Text>
               )}
 
+              {(available.google || available.apple) && (<>
               {/* Divider */}
               <View style={styles.dividerContainer}>
                 <View style={styles.dividerLine} />
@@ -316,9 +335,12 @@ export default function AuthScreen() {
 
               {/* Social Buttons */}
               <View style={styles.socialContainer}>
-                <Pressable
+                {available.google && <Pressable
                   style={styles.socialButton}
-                  onPress={() => Alert.alert('Notice', 'Google login will be handled by Expo AuthSession')}
+                  accessibilityRole="button"
+                  accessibilityLabel="Continue with Google"
+                  disabled={isLoading}
+                  onPress={() => social('google')}
                 >
                   <Svg width="20" height="20" viewBox="0 0 24 24">
                     <Path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
@@ -326,16 +348,20 @@ export default function AuthScreen() {
                     <Path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
                     <Path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
                   </Svg>
-                </Pressable>
-                <Pressable
+                </Pressable>}
+                {available.apple && <Pressable
                   style={styles.socialButton}
-                  onPress={() => Alert.alert('Notice', 'Apple login will be handled by Expo AuthSession')}
+                  accessibilityRole="button"
+                  accessibilityLabel="Continue with Apple"
+                  disabled={isLoading}
+                  onPress={() => social('apple')}
                 >
                   <Svg width="24" height="24" viewBox="0 0 24 24" fill={colors.textPrimary}>
                     <Path d="M17.05 20.28c-.98.95-2.05.88-3.08.4-1.09-.5-2.08-.52-3.23 0-1.44.64-2.2.52-3.06-.4C3.79 16.17 4.36 9.93 8.69 9.67c1.24.07 2.1.72 2.82.78.86-.18 1.68-.88 2.63-.85 1.13.05 1.97.52 2.53 1.34-2.32 1.4-1.77 4.45.38 5.3-.46 1.2-.98 2.38-2.01 4.04zM12.05 9.6c-.12-2.07 1.5-3.84 3.44-4 .26 2.29-2.07 3.99-3.44 4z" />
                   </Svg>
-                </Pressable>
+                </Pressable>}
               </View>
+              </>)}
 
             </View>
           )}
@@ -397,9 +423,9 @@ const createStyles = (colors: any) => StyleSheet.create({
     borderRadius: 10,
   },
   title: {
-    fontSize: 24,
+    fontSize: 24, letterSpacing: -0.6,
     fontWeight: '800',
-    color: '#10B981', // Matches web's text-gradient (green)
+    color: colors.success, // Matches web's text-gradient (green)
   },
   subtitle: {
     fontSize: 14,
@@ -408,7 +434,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   },
   // Card — glass effect matching web's glass class
   card: {
-    backgroundColor: colors.bgSecondary,
+    backgroundColor: colors.glass, ...shadows.glass,
     borderRadius: 24,
     padding: 24,
     borderWidth: 1,
@@ -418,16 +444,16 @@ const createStyles = (colors: any) => StyleSheet.create({
   // Tabs — matching web's bg-bg-secondary container
   tabContainer: {
     flexDirection: 'row',
-    backgroundColor: colors.bgPrimary,
+    backgroundColor: colors.bgSecondary,
     padding: 4,
-    borderRadius: 12,
+    borderRadius: 20,
     marginBottom: 16,
   },
   tab: {
     flex: 1,
     paddingVertical: 10,
     alignItems: 'center',
-    borderRadius: 8,
+    borderRadius: 16,
   },
   activeTab: {
     backgroundColor: colors.bgSecondary,
@@ -445,8 +471,8 @@ const createStyles = (colors: any) => StyleSheet.create({
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.bgPrimary,
-    borderRadius: 12,
+    backgroundColor: colors.bgSecondary,
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: colors.glassBorder,
     marginBottom: 12,
@@ -473,7 +499,7 @@ const createStyles = (colors: any) => StyleSheet.create({
     marginLeft: 4,
   },
   forgotText: {
-    color: colors.accentPrimary,
+    color: colors.accentText,
     fontWeight: '600',
     fontSize: 14,
   },
@@ -482,7 +508,7 @@ const createStyles = (colors: any) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.accentPrimary,
+    backgroundColor: colors.accentFill,
     height: 52,
     borderRadius: 14,
     marginTop: 20,
@@ -548,7 +574,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   emailText: {
     fontSize: 16,
     fontWeight: '700',
-    color: colors.accentPrimary,
+    color: colors.accentText,
     textAlign: 'center',
     marginBottom: 24,
   },
@@ -588,10 +614,10 @@ const createStyles = (colors: any) => StyleSheet.create({
   socialButton: {
     flex: 1,
     height: 48,
-    borderRadius: 12,
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: colors.glassBorder,
-    backgroundColor: colors.bgPrimary,
+    backgroundColor: colors.bgSecondary,
     alignItems: 'center',
     justifyContent: 'center',
   },

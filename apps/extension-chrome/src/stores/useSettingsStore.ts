@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { supabase } from '../lib/supabase';
 
-export type Theme = 'dark' | 'light';
+export type Theme = 'System' | 'Light' | 'Dark';
 export type Currency = 'USD' | 'EUR' | 'GBP' | 'NGN';
 export type Language = 'en' | 'es' | 'fr';
 
@@ -17,78 +17,38 @@ interface SettingsState {
   fetchNrtPrice: () => Promise<void>;
 }
 
+const store = typeof chrome !== 'undefined' ? chrome.storage?.local : undefined;
+const read = async (): Promise<Record<string, string | undefined>> => store ? await store.get(['theme', 'currency', 'language']) : { theme: localStorage.getItem('theme') ?? undefined, currency: localStorage.getItem('currency') ?? undefined, language: localStorage.getItem('language') ?? undefined };
+const save = async (key: string, value: string) => { if (store) await store.set({ [key]: value }); else localStorage.setItem(key, value); };
+
+const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
+const paint = (theme: Theme) => document.documentElement.setAttribute('data-theme', theme === 'Dark' || (theme === 'System' && systemDark.matches) ? 'dark' : 'light');
+
 export const useSettingsStore = create<SettingsState>((set, get) => ({
-  theme: 'dark', // default to dark
+  theme: 'System',
   currency: 'USD',
   language: 'en',
   nrtPrice: 0.005,
 
   initializeSettings: async () => {
-    if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
-      const result = await chrome.storage.local.get(['theme', 'currency', 'language']) as { theme?: string, currency?: string, language?: string };
-      const theme = result.theme || 'dark';
-      set({ 
-        theme: theme as Theme, 
-        currency: (result.currency || 'USD') as Currency, 
-        language: (result.language || 'en') as Language 
-      });
-      // Apply theme to document
-      document.documentElement.setAttribute('data-theme', theme);
-    } else {
-      const theme = (localStorage.getItem('theme') || 'dark') as Theme;
-      set({
-        theme,
-        currency: (localStorage.getItem('currency') || 'USD') as Currency,
-        language: (localStorage.getItem('language') || 'en') as Language
-      });
-      document.documentElement.setAttribute('data-theme', theme);
-    }
-    get().fetchNrtPrice();
+    const saved = await read();
+    // Before version 1.1 the theme was saved in small letters.
+    const theme = (['System', 'Light', 'Dark'] as const).find((t) => t.toLowerCase() === saved.theme?.toLowerCase()) ?? 'System';
+    set({ theme, currency: (saved.currency ?? 'USD') as Currency, language: (saved.language ?? 'en') as Language });
+    paint(theme);
+    systemDark.addEventListener('change', () => paint(get().theme));
+    void get().fetchNrtPrice();
   },
 
   fetchNrtPrice: async () => {
+    const { data } = await supabase.from('kv_settings').select('value').eq('key', 'token_config').maybeSingle();
     try {
-      const { data } = await supabase
-        .from('kv_settings')
-        .select('value')
-        .eq('key', 'token_config')
-        .maybeSingle();
-      if (data?.value) {
-        const parsed = typeof data.value === 'string' ? JSON.parse(data.value) : data.value;
-        if (parsed?.currentValue) {
-          set({ nrtPrice: Number(parsed.currentValue) });
-        }
-      }
-    } catch (e) {
-      console.warn('fetchNrtPrice error', e);
-    }
+      const price = Number((typeof data?.value === 'string' ? JSON.parse(data.value) : data?.value)?.currentValue);
+      if (price > 0) set({ nrtPrice: price });
+    } catch (e) { console.warn('NRT price', e); }
   },
 
-  setTheme: async (theme) => {
-    if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
-      await chrome.storage.local.set({ theme });
-    } else {
-      localStorage.setItem('theme', theme);
-    }
-    set({ theme });
-    document.documentElement.setAttribute('data-theme', theme);
-  },
-
-  setCurrency: async (currency) => {
-    if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
-      await chrome.storage.local.set({ currency });
-    } else {
-      localStorage.setItem('currency', currency);
-    }
-    set({ currency });
-  },
-
-  setLanguage: async (language) => {
-    if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
-      await chrome.storage.local.set({ language });
-    } else {
-      localStorage.setItem('language', language);
-    }
-    set({ language });
-  },
+  setTheme: async (theme) => { set({ theme }); paint(theme); await save('theme', theme); },
+  setCurrency: async (currency) => { set({ currency }); await save('currency', currency); },
+  setLanguage: async (language) => { set({ language }); await save('language', language); },
 }));

@@ -1,3 +1,5 @@
+import { useWallet } from '@/hooks/useWallet';
+import { pressOnKey } from '@/lib/pressOnKey';
 import { useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronLeft, Image as ImageIcon, CheckCircle2, ArrowRight, ChevronDown, Network, Signal, Globe, Key, Copy, Check, AlertCircle } from 'lucide-react';
@@ -7,6 +9,8 @@ import { useToastStore } from '@/stores/useToastStore';
 import LocationSearch from '@/components/LocationSearch';
 import * as z from 'zod';
 import { usePageTitle } from '@/hooks/usePageTitle';
+import { useWalletStore } from '@/stores/useWalletStore';
+import { TopUpModal } from '@/components/ui/TopUpModal';
 
 const CATEGORIES = ['Telecommunication', 'Satellite', 'Fiber', 'Mobile Network', 'Broadband', 'Other'];
 
@@ -19,7 +23,6 @@ const networkSchema = z.object({
   asn: z.string().optional(),
   ipRanges: z.string().optional(),
   handshakeUrl: z.string().url('Must be a valid URL').optional().or(z.literal('')),
-  webhookUrl: z.string().url('Must be a valid URL').optional().or(z.literal('')),
 });
 
 export default function CreateNetwork() {
@@ -27,8 +30,11 @@ export default function CreateNetwork() {
   const navigate = useNavigate();
   const { addNetwork } = useIspStore();
   const { showToast } = useToastStore();
+  useWallet(); // loads the balance shown below
+  const { balanceNRT } = useWalletStore();
 
   const [step, setStep] = useState<'form' | 'verifying' | 'success'>('form');
+  const [showTopUpModal, setShowTopUpModal] = useState(false);
 
   const [name, setName] = useState('');
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
@@ -41,7 +47,6 @@ export default function CreateNetwork() {
   const [asn, setAsn] = useState('');
   const [ipRanges, setIpRanges] = useState('');
   const [handshakeUrl, setHandshakeUrl] = useState('');
-  const [webhookUrl, setWebhookUrl] = useState('');
   
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -49,16 +54,15 @@ export default function CreateNetwork() {
 
   // Generated credentials (shown after success)
   const [generatedApiKey] = useState(`nrt_isp_${crypto.randomUUID().replace(/-/g, '').substring(0, 24)}`);
-  const [generatedApiSecret] = useState(`nrt_secret_${crypto.randomUUID().replace(/-/g, '')}`);
 
   const handleContinue = () => {
     const result = networkSchema.safeParse({
-      name, category, country, signalStrength, coverage, asn, ipRanges, handshakeUrl, webhookUrl
+      name, category, country, signalStrength, coverage, asn, ipRanges, handshakeUrl
     });
 
     if (!result.success) {
       const newErrors: Record<string, string> = {};
-      result.error.errors.forEach(e => {
+      result.error.issues.forEach(e => {
         if (e.path[0]) newErrors[e.path[0] as string] = e.message;
       });
       setErrors(newErrors);
@@ -82,9 +86,7 @@ export default function CreateNetwork() {
           asn: asn || undefined,
           ipRanges: ipRanges ? ipRanges.split('\n').map(s => s.trim()).filter(Boolean) : undefined,
           handshakeUrl: handshakeUrl || undefined,
-          webhookUrl: webhookUrl || undefined,
-          apiKey: generatedApiKey,
-          apiSecret: generatedApiSecret
+          apiKey: generatedApiKey
         });
         setStep('success');
       } catch (err: any) {
@@ -95,8 +97,12 @@ export default function CreateNetwork() {
   };
 
   const handleFinish = () => {
-    showToast('Network successfully verified and created!', 'success');
-    navigate(-1);
+    showToast('Network submitted. An admin will review it.', 'success');
+    if (balanceNRT === 0) {
+      setShowTopUpModal(true);
+    } else {
+      navigate(-1);
+    }
   };
 
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -138,7 +144,7 @@ export default function CreateNetwork() {
     <div className="min-h-screen bg-bg-primary pb-24">
       {/* Header */}
       <div className="sticky top-0 z-50 bg-bg-primary/80 backdrop-blur-lg border-b border-glass-border px-4 py-4 flex items-center justify-between">
-        <button 
+        <button aria-label="Back" 
           onClick={() => navigate(-1)}
           disabled={step === 'verifying'}
           className="w-10 h-10 flex items-center justify-center rounded-full bg-bg-secondary text-text-primary hover:bg-glass-bg transition-colors disabled:opacity-50"
@@ -174,7 +180,7 @@ export default function CreateNetwork() {
                   }
                 }}
               />
-              <div 
+              <div role="button" tabIndex={0} onKeyDown={pressOnKey} 
                 onClick={() => fileInputRef.current?.click()}
                 className="w-24 h-24 rounded-3xl bg-bg-secondary border-2 border-dashed border-glass-border flex flex-col items-center justify-center text-text-secondary hover:text-accent-primary hover:border-accent-primary transition-colors cursor-pointer mb-2 overflow-hidden relative"
               >
@@ -193,7 +199,7 @@ export default function CreateNetwork() {
             <div className="space-y-4">
               <div>
                 <label className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-2 block">Network Name *</label>
-                <input 
+                <input aria-label="Network Name" 
                   type="text" 
                   value={name}
                   onChange={e => setName(e.target.value)}
@@ -206,7 +212,7 @@ export default function CreateNetwork() {
               {/* Category Dropdown */}
               <div className="relative">
                 <label className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-2 block">Category</label>
-                <div 
+                <div role="button" tabIndex={0} onKeyDown={pressOnKey} 
                   onClick={() => setShowCategoryDropdown(!showCategoryDropdown)}
                   className={`w-full bg-bg-secondary border ${errors.category ? 'border-red-500' : 'border-glass-border'} rounded-xl px-4 py-3.5 text-sm text-text-primary flex justify-between items-center cursor-pointer font-medium hover:border-glass-border-hover transition-colors`}
                 >
@@ -225,7 +231,7 @@ export default function CreateNetwork() {
                       className="absolute z-10 w-full mt-2 py-2 bg-bg-secondary border border-glass-border rounded-xl shadow-xl overflow-hidden"
                     >
                       {CATEGORIES.map(cat => (
-                        <div
+                        <div role="button" tabIndex={0} onKeyDown={pressOnKey}
                           key={cat}
                           onClick={() => {
                             setCategory(cat);
@@ -261,7 +267,7 @@ export default function CreateNetwork() {
                   <span className="flex items-center gap-1.5"><Signal size={14} /> Signal Strength</span>
                 </label>
                 <div className="flex items-center gap-4">
-                  <input 
+                  <input aria-label="Signal Strength" 
                     type="range" 
                     min="0" 
                     max="100" 
@@ -284,7 +290,7 @@ export default function CreateNetwork() {
                 <label className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-2 block">
                   <span className="flex items-center gap-1.5"><Globe size={14} /> Coverage Regions</span>
                 </label>
-                <input 
+                <input aria-label="Coverage Regions" 
                   type="text" 
                   value={coverage}
                   onChange={e => setCoverage(e.target.value)}
@@ -303,7 +309,7 @@ export default function CreateNetwork() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-1.5 block">ASN</label>
-                  <input 
+                  <input aria-label="ASN" 
                     type="text" 
                     value={asn}
                     onChange={e => setAsn(e.target.value)}
@@ -314,7 +320,7 @@ export default function CreateNetwork() {
                 </div>
                 <div>
                   <label className="text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-1.5 block">Handshake URL</label>
-                  <input 
+                  <input aria-label="Handshake URL" 
                     type="text" 
                     value={handshakeUrl}
                     onChange={e => setHandshakeUrl(e.target.value)}
@@ -327,7 +333,7 @@ export default function CreateNetwork() {
               
               <div>
                 <label className="text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-1.5 block">IP Ranges (CIDR blocks, one per line)</label>
-                <textarea 
+                <textarea aria-label="IP Ranges (CIDR blocks, one per line)" 
                   value={ipRanges}
                   onChange={e => setIpRanges(e.target.value)}
                   placeholder={"197.210.0.0/16\n102.89.0.0/16"}
@@ -337,17 +343,6 @@ export default function CreateNetwork() {
                 {errors.ipRanges && <p className="text-red-500 text-xs mt-1 flex items-center gap-1"><AlertCircle size={12} /> {errors.ipRanges}</p>}
               </div>
 
-              <div>
-                <label className="text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-1.5 block">Webhook URL</label>
-                <input 
-                  type="text" 
-                  value={webhookUrl}
-                  onChange={e => setWebhookUrl(e.target.value)}
-                  placeholder="https://your-isp.com/webhooks/netreward"
-                  className={`w-full bg-bg-secondary border ${errors.webhookUrl ? 'border-red-500' : 'border-glass-border'} rounded-xl px-3 py-3 text-sm text-text-primary focus:outline-none focus:border-accent-primary transition-colors placeholder:text-text-secondary/50 font-medium`}
-                />
-                {errors.webhookUrl && <p className="text-red-500 text-xs mt-1 flex items-center gap-1"><AlertCircle size={12} /> {errors.webhookUrl}</p>}
-              </div>
             </div>
 
             <div className="pt-6">
@@ -394,7 +389,7 @@ export default function CreateNetwork() {
             </div>
             <h2 className="text-2xl font-bold mb-2">Network Connected!</h2>
             <p className="text-sm text-text-secondary max-w-[280px] mb-8">
-              Your network has been verified. Save your API credentials below — they will not be shown again.
+              An admin will review your network. Once it is approved you can launch campaigns. Your API key is also on the Edit Network page.
             </p>
 
             {/* Credentials */}
@@ -406,16 +401,9 @@ export default function CreateNetwork() {
                 </div>
                 <p className="text-xs font-mono text-text-primary break-all bg-bg-secondary rounded-lg px-3 py-2">{generatedApiKey}</p>
               </div>
-              <div className="glass p-4 rounded-xl border border-glass-border">
-                <div className="flex items-center justify-between mb-1">
-                  <label className="text-[10px] font-bold text-text-secondary uppercase tracking-wider flex items-center gap-1"><Key size={12} /> API Secret</label>
-                  <CopyButton text={generatedApiSecret} id="api-secret" />
-                </div>
-                <p className="text-xs font-mono text-text-primary break-all bg-bg-secondary rounded-lg px-3 py-2">{generatedApiSecret}</p>
-              </div>
               <div className="flex items-start gap-2 bg-amber-500/10 border border-amber-500/20 rounded-xl px-3 py-3 mt-2">
                 <Signal size={14} className="text-amber-500 mt-0.5 shrink-0" />
-                <p className="text-[11px] text-text-secondary leading-relaxed">Store these credentials securely. They cannot be retrieved once you leave this page.</p>
+                <p className="text-[11px] text-text-secondary leading-relaxed">To report usage, open Edit Network and create a signing secret.</p>
               </div>
             </div>
 
@@ -428,6 +416,15 @@ export default function CreateNetwork() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      <TopUpModal 
+        isOpen={showTopUpModal}
+        onClose={() => setShowTopUpModal(false)}
+        onSkip={() => {
+          setShowTopUpModal(false);
+          navigate(-1);
+        }}
+      />
     </div>
   );
 }

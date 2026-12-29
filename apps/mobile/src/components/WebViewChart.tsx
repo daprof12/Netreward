@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { LineChart, BarChart } from 'react-native-gifted-charts';
 import { useThemeColors } from '@/theme';
@@ -25,6 +25,10 @@ export default function WebViewChart({
   type = 'area'
 }: WebViewChartProps) {
   const colors = useThemeColors();
+  const [width, setWidth] = useState(0);
+  // The whole period fits on the card, as on the web, with about six labels under it.
+  const spacing = Math.max(1, (width - 40 - 10 - 14) / Math.max(1, (data?.length || 0) - 1));
+  const every = Math.max(1, Math.ceil(42 / spacing));
 
   const formattedData = useMemo(() => {
     if (!data || data.length === 0) return { dataset1: [], dataset2: [], dataset3: [], maxValue: 100 };
@@ -103,7 +107,7 @@ export default function WebViewChart({
       const item = items[0];
       return (
         <View style={[styles.tooltip, { backgroundColor: colors.bgPrimary, borderColor: colors.glassBorder }]}>
-          <Text style={[styles.tooltipLabel, { color: colors.textSecondary }]}>{item.label}</Text>
+          <Text style={[styles.tooltipLabel, { color: colors.textSecondary }]}>{item.name ?? item.label}</Text>
           {items.map((it: any, index: number) => {
             if (!it) return null;
             const ser = series[index];
@@ -138,15 +142,20 @@ export default function WebViewChart({
   }
 
   // Area / Line chart
+  if (!width) return <View style={{ height, width: '100%' }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)} />;
   return (
-    <View style={{ height, width: '100%', overflow: 'hidden' }}>
+    <View style={{ height, width: '100%', overflow: 'hidden' }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       <LineChart
-        data={dataset1}
+        data={dataset1.map((d, i) => ({ value: d.value, name: d.label, labelComponent: i % every === 0 ? () => <View style={{ width: 42 }}><Text numberOfLines={1} style={{ fontSize: 10, color: colors.textSecondary }}>{d.label}</Text></View> : undefined }))}
+        width={width - 40}
+        endSpacing={14}
+        disableScroll
+        thickness={2}
         data2={series.length > 1 ? dataset2 : undefined}
         data3={series.length > 2 ? dataset3 : undefined}
         height={height - 40}
         initialSpacing={10}
-        spacing={Math.max(30, 250 / Math.max(1, data.length))}
+        spacing={spacing}
         color1={series[0]?.color}
         color2={series[1]?.color}
         color3={series[2]?.color}

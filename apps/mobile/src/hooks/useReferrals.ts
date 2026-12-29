@@ -32,7 +32,8 @@ const DEFAULT_REFERRAL_CONFIG: ReferralConfig = {
 };
 
 export function useReferrals() {
-  const { user } = useAuthStore();
+  const { user, refreshProfile } = useAuthStore();
+  const profile = useAuthStore(s => s.profile) as any;
 
   const { data: referrals, isLoading } = useQuery({
     queryKey: ['referrals', user?.id],
@@ -80,13 +81,22 @@ export function useReferrals() {
         const parsed = typeof data.value === 'string'
           ? JSON.parse(data.value)
           : data.value;
-        return { ...DEFAULT_REFERRAL_CONFIG, ...parsed } as ReferralConfig;
+        return { ...DEFAULT_REFERRAL_CONFIG, ...parsed, condition: parsed.conditions?.includes('signup_only') ? 'signup_only' : 'first_reward' } as ReferralConfig;
       } catch {
         return DEFAULT_REFERRAL_CONFIG;
       }
     },
     staleTime: 1000 * 60 * 5, // cache for 5 min
   });
+
+  const isNew = !!profile && !profile.referred_by && Date.now() - new Date(profile.created_at || 0).getTime() < 7 * 86400000;
+  const submitCode = async (code: string) => {
+    const { data, error } = await supabase.rpc('use_referral_code', { p_code: code });
+    if (error) throw error;
+    if (!data?.success) throw new Error(data?.message || 'The code was not accepted');
+    await refreshProfile();
+    return data.message as string;
+  };
 
   const totalReferred = referrals?.length || 0;
   const totalEarned = referrals
@@ -100,6 +110,8 @@ export function useReferrals() {
 
   return {
     referrals: referrals || [],
+    canUseCode: isNew,
+    submitCode,
     referralCode: referralCode || '',
     isLoading,
     totalReferred,

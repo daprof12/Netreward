@@ -1,3 +1,4 @@
+import { confirmIdentity } from '@/lib/identity';
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Pressable, TextInput, ScrollView, ActivityIndicator } from 'react-native';
 import { ArrowRight, Building, Plus, AlertCircle, Wallet, CheckCircle2 } from 'lucide-react-native';
@@ -6,7 +7,7 @@ import { useWallet } from '@/hooks/useWallet';
 import { useWithdrawals } from '@/hooks/useWithdrawals';
 import { useCurrencyStore } from '@/stores/useCurrencyStore';
 import { useWalletStore } from '@/stores/useWalletStore';
-import { useThemeColors } from '@/theme';
+import { useThemeColors, shadows } from '@/theme';
 import { formatNrtText } from '@/lib/formatNrt';
 import NrtAmount from '@/components/ui/NrtAmount';
 
@@ -21,52 +22,63 @@ export default function WithdrawModal({ isOpen, onClose }: WithdrawModalProps) {
   
   const { wallet } = useWallet();
   const { balanceNRT } = useWalletStore();
-  const { platformBanks, paymentMethods, addPaymentMethod, requestWithdrawal, isRequestingWithdrawal, isAddingMethod } = useWithdrawals();
+  const { banks, noBanks, paymentMethods, addPaymentMethod, requestWithdrawal, isRequestingWithdrawal, isAddingMethod } = useWithdrawals(isOpen);
   const { selectedCurrency, convertNrt } = useCurrencyStore();
 
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [amount, setAmount] = useState('');
   const [selectedMethodId, setSelectedMethodId] = useState<string | null>(null);
   
-  const [bankId, setBankId] = useState('');
+  const [bankCode, setBankCode] = useState('');
   const [accountNumber, setAccountNumber] = useState('');
   const [accountName, setAccountName] = useState('');
 
   const [isSuccess, setIsSuccess] = useState(false);
   const [showBankPicker, setShowBankPicker] = useState(false);
+  const [bankSearch, setBankSearch] = useState('');
+  const [problem, setProblem] = useState('');
+  const go = (to: 1 | 2 | 3 | 4) => { setProblem(''); setStep(to); };
 
   const availableBalance = balanceNRT;
   const withdrawAmount = Number(amount) || 0;
   const isAmountValid = withdrawAmount > 0 && withdrawAmount <= availableBalance;
   
   const fiatPreview = convertNrt(withdrawAmount);
+  // Whole cents only: this is exactly what is sent and paid.
+  const payout = `${fiatPreview.symbol}${fiatPreview.value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const tooSmall = withdrawAmount > 0 && withdrawAmount <= availableBalance && fiatPreview.value < 0.01;
+
+  const shownBanks = banks?.filter(b => b.name.toLowerCase().includes(bankSearch.trim().toLowerCase()));
+  const method = paymentMethods?.find(m => m.id === selectedMethodId);
 
   const handleNextAmount = () => {
-    if (!isAmountValid) return;
+    if (!isAmountValid || tooSmall) return;
     setStep(2);
   };
 
   const handleAddBank = async () => {
-    if (!bankId || !accountNumber || !accountName) {
-      console.warn('Please fill all bank details');
+    if (!bankCode || !accountNumber || !accountName) {
+      setProblem('Fill in the bank, the number and the name.');
       return;
     }
+    setProblem('');
     try {
-      const newMethod = await addPaymentMethod({ bank_id: bankId, account_number: accountNumber, account_name: accountName });
+      const newMethod = await addPaymentMethod({ bank_code: bankCode, account_number: accountNumber, account_name: accountName });
       setSelectedMethodId(newMethod.id);
       setStep(4);
     } catch (error: any) {
-      console.error('Failed to add bank account', error);
+      setProblem(error.message || 'The bank account could not be added.');
     }
   };
 
   const handleConfirmWithdrawal = async () => {
-    if (!selectedMethodId) return;
+    if (!selectedMethodId || !(await confirmIdentity('Confirm withdrawal'))) return;
+    setProblem('');
     try {
       await requestWithdrawal({
         amountNrt: withdrawAmount,
         paymentMethodId: selectedMethodId,
-        fiatAmount: Number(fiatPreview.amount),
+        fiatAmount: fiatPreview.value,
         currency: selectedCurrency.split(' ')[0]
       });
       setIsSuccess(true);
@@ -75,7 +87,7 @@ export default function WithdrawModal({ isOpen, onClose }: WithdrawModalProps) {
         setTimeout(() => { setStep(1); setAmount(''); setIsSuccess(false); setSelectedMethodId(null); }, 500);
       }, 3000);
     } catch (error: any) {
-      console.error('Withdrawal failed', error);
+      setProblem(error.message || 'The withdrawal could not be requested.');
     }
   };
 
@@ -111,20 +123,21 @@ export default function WithdrawModal({ isOpen, onClose }: WithdrawModalProps) {
                     <Text style={styles.errorText}>Insufficient balance</Text>
                   </View>
                 )}
+                {tooSmall && <Text style={styles.errorText}>This is worth less than {fiatPreview.symbol}0.01. Enter a larger amount.</Text>}
               </View>
 
               <View style={styles.previewBox}>
                 <View style={styles.previewRow}>
                   <Text style={styles.previewLabel}>You will receive approx:</Text>
-                  <Text style={styles.previewValue}>{fiatPreview.symbol}{fiatPreview.amount}</Text>
+                  <Text style={styles.previewValue}>{payout}</Text>
                 </View>
                 <Text style={styles.previewSubtext}>Based on current NRT rate</Text>
               </View>
 
               <Pressable
-                style={[styles.primaryBtn, !isAmountValid && styles.disabledBtn]}
+                style={[styles.primaryBtn, (!isAmountValid || tooSmall) && styles.disabledBtn]}
                 onPress={handleNextAmount}
-                disabled={!isAmountValid}
+                disabled={!isAmountValid || tooSmall}
               >
                 <Text style={styles.primaryBtnText}>Continue</Text>
                 <ArrowRight size={20} color="#fff" />
@@ -141,13 +154,13 @@ export default function WithdrawModal({ isOpen, onClose }: WithdrawModalProps) {
                   <Pressable
                     key={method.id}
                     style={styles.methodCard}
-                    onPress={() => { setSelectedMethodId(method.id); setStep(4); }}
+                    onPress={() => { setSelectedMethodId(method.id); go(4); }}
                   >
                     <View style={styles.methodIconWrapper}>
                       <Building size={20} color="#a855f7" />
                     </View>
                     <View style={styles.methodDetails}>
-                      <Text style={styles.methodName}>{method.platform_banks?.name}</Text>
+                      <Text style={styles.methodName}>{method.bank_name || 'Bank'}</Text>
                       <Text style={styles.methodNumber}>•••• {method.account_number.slice(-4)}</Text>
                     </View>
                     <ArrowRight size={16} color={colors.textSecondary} />
@@ -155,12 +168,12 @@ export default function WithdrawModal({ isOpen, onClose }: WithdrawModalProps) {
                 ))}
               </ScrollView>
 
-              <Pressable style={styles.addBtn} onPress={() => setStep(3)}>
-                <Plus size={18} color={colors.accentPrimary} />
+              {noBanks ? <Text style={styles.noBanks}>{noBanks}</Text> : <Pressable style={styles.addBtn} onPress={() => go(3)}>
+                <Plus size={18} color={colors.accentText} />
                 <Text style={styles.addBtnText}>Add New Bank Account</Text>
-              </Pressable>
+              </Pressable>}
 
-              <Pressable style={styles.backBtn} onPress={() => setStep(1)}>
+              <Pressable style={styles.backBtn} onPress={() => go(1)}>
                 <Text style={styles.backBtnText}>Back</Text>
               </Pressable>
             </View>
@@ -172,9 +185,9 @@ export default function WithdrawModal({ isOpen, onClose }: WithdrawModalProps) {
 
               <View style={styles.inputGroup}>
                 <Text style={styles.label}>SELECT BANK</Text>
-                <Pressable style={styles.selectBtn} onPress={() => setShowBankPicker(true)}>
+                <Pressable style={styles.selectBtn} disabled={!banks} onPress={() => { setBankSearch(''); setShowBankPicker(true); }}>
                   <Text style={styles.selectBtnText}>
-                    {platformBanks?.find(b => b.id === bankId)?.name || '-- Choose your bank --'}
+                    {banks?.find(b => b.code === bankCode)?.name || (banks ? '-- Choose your bank --' : 'Loading the banks')}
                   </Text>
                 </Pressable>
               </View>
@@ -203,15 +216,16 @@ export default function WithdrawModal({ isOpen, onClose }: WithdrawModalProps) {
                 <Text style={styles.helpText}>Must match your verified KYC document.</Text>
               </View>
 
+              {!!problem && <Text style={styles.errorText} accessibilityRole="alert">{problem}</Text>}
               <Pressable
-                style={[styles.primaryBtn, (isAddingMethod || !bankId || !accountNumber || !accountName) && styles.disabledBtn]}
+                style={[styles.primaryBtn, (isAddingMethod || !bankCode || !accountNumber || !accountName) && styles.disabledBtn]}
                 onPress={handleAddBank}
-                disabled={isAddingMethod || !bankId || !accountNumber || !accountName}
+                disabled={isAddingMethod || !bankCode || !accountNumber || !accountName}
               >
                 {isAddingMethod ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryBtnText}>Save Bank & Continue</Text>}
               </Pressable>
               
-              <Pressable style={styles.backBtn} onPress={() => setStep(2)}>
+              <Pressable style={styles.backBtn} onPress={() => go(2)}>
                 <Text style={styles.backBtnText}>Back</Text>
               </Pressable>
             </View>
@@ -228,22 +242,26 @@ export default function WithdrawModal({ isOpen, onClose }: WithdrawModalProps) {
                 </View>
                 <View style={styles.reviewRow}>
                   <Text style={styles.reviewLabel}>Fiat Equivalent</Text>
-                  <Text style={[styles.reviewValue, { color: colors.success }]}>{fiatPreview.symbol}{fiatPreview.amount}</Text>
+                  <Text style={[styles.reviewValue, { color: colors.success }]}>{payout}</Text>
                 </View>
                 <View style={[styles.reviewRow, { borderBottomWidth: 0, paddingBottom: 0 }]}>
                   <Text style={styles.reviewLabel}>Destination</Text>
                   <View style={{ alignItems: 'flex-end' }}>
-                    <Text style={styles.reviewValue}>{paymentMethods?.find(m => m.id === selectedMethodId)?.platform_banks?.name}</Text>
-                    <Text style={styles.reviewSubValue}>•••• {paymentMethods?.find(m => m.id === selectedMethodId)?.account_number.slice(-4)}</Text>
+                    <Text style={styles.reviewValue}>{method?.bank_name || 'Bank'}</Text>
+                    <Text style={styles.reviewSubValue}>•••• {method?.account_number.slice(-4)}</Text>
+                    <Text style={styles.reviewSubValue}>{method?.account_name}</Text>
                   </View>
                 </View>
               </View>
+
+              {method && !method.name_checked && <Text style={styles.unchecked}>We could not check this name with the bank. Make sure the name and number are right: money sent to a wrong account may not come back.</Text>}
 
               <View style={styles.alertBox}>
                 <AlertCircle size={16} color={colors.warning} />
                 <Text style={styles.alertText}>Withdrawals may take up to 24 hours to process and reflect in your bank account.</Text>
               </View>
 
+              {!!problem && <Text style={styles.errorText} accessibilityRole="alert">{problem}</Text>}
               <Pressable
                 style={[styles.primaryBtn, isRequestingWithdrawal && styles.disabledBtn]}
                 onPress={handleConfirmWithdrawal}
@@ -252,7 +270,7 @@ export default function WithdrawModal({ isOpen, onClose }: WithdrawModalProps) {
                 {isRequestingWithdrawal ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryBtnText}>Confirm Withdrawal</Text>}
               </Pressable>
 
-              <Pressable style={styles.backBtn} onPress={() => setStep(2)}>
+              <Pressable style={styles.backBtn} onPress={() => go(2)}>
                 <Text style={styles.backBtnText}>Back</Text>
               </Pressable>
             </View>
@@ -272,17 +290,27 @@ export default function WithdrawModal({ isOpen, onClose }: WithdrawModalProps) {
       </BottomSheet>
 
       <BottomSheet visible={showBankPicker} onClose={() => setShowBankPicker(false)} title="Select Bank">
-        <ScrollView style={{ paddingVertical: 12 }}>
-          {platformBanks?.map(bank => (
+        <TextInput
+          style={[styles.inputField, { marginTop: 12 }]}
+          value={bankSearch}
+          onChangeText={setBankSearch}
+          placeholder="Search for your bank"
+          accessibilityLabel="Search for your bank"
+          placeholderTextColor={colors.textTertiary}
+          autoCorrect={false}
+        />
+        <ScrollView style={{ paddingVertical: 12 }} keyboardShouldPersistTaps="handled">
+          {shownBanks?.length === 0 && <Text style={[styles.noBanks, { padding: 20 }]}>No bank with this name.</Text>}
+          {shownBanks?.map(bank => (
             <Pressable
-              key={bank.id}
+              key={bank.code}
               style={styles.pickerOption}
               onPress={() => {
-                setBankId(bank.id);
+                setBankCode(bank.code);
                 setShowBankPicker(false);
               }}
             >
-              <Text style={[styles.pickerOptionText, bankId === bank.id && styles.pickerOptionTextActive]}>{bank.name}</Text>
+              <Text style={[styles.pickerOptionText, bankCode === bank.code && styles.pickerOptionTextActive]}>{bank.name}</Text>
             </Pressable>
           ))}
         </ScrollView>
@@ -301,47 +329,49 @@ const createStyles = (colors: any) => StyleSheet.create({
   inputGroup: { marginBottom: 16 },
   label: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary, marginBottom: 8, letterSpacing: 1 },
   inputWrapper: { position: 'relative' },
-  input: { width: '100%', backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 16, fontSize: 24, fontWeight: 'bold', color: colors.textPrimary },
-  maxBtn: { position: 'absolute', right: 12, top: 16, backgroundColor: 'rgba(5, 150, 105, 0.1)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
-  maxBtnText: { color: colors.accentPrimary, fontSize: 12, fontWeight: 'bold' },
+  input: { width: '100%', backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 16, fontSize: 24, fontWeight: 'bold', color: colors.textPrimary },
+  maxBtn: { position: 'absolute', right: 12, top: 16, backgroundColor: 'rgba(5, 150, 105, 0.1)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16 },
+  maxBtnText: { color: colors.accentText, fontSize: 12, fontWeight: 'bold' },
   errorRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 8 },
   errorText: { color: colors.error, fontSize: 12 },
 
-  inputField: { width: '100%', backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 14, fontSize: 16, color: colors.textPrimary },
-  selectBtn: { width: '100%', backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 14, justifyContent: 'center' },
+  inputField: { width: '100%', backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 14, fontSize: 16, color: colors.textPrimary },
+  selectBtn: { width: '100%', backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 14, justifyContent: 'center' },
   selectBtnText: { fontSize: 16, color: colors.textPrimary },
+  noBanks: { fontSize: 14, lineHeight: 20, color: colors.textSecondary },
+  unchecked: { fontSize: 12, lineHeight: 17, color: colors.textSecondary },
   helpText: { fontSize: 10, color: colors.textSecondary, marginTop: 4 },
 
-  previewBox: { backgroundColor: colors.bgSecondary, padding: 16, borderRadius: 12, borderWidth: 1, borderColor: colors.glassBorder },
+  previewBox: { backgroundColor: colors.glass, ...shadows.glass, padding: 16, borderRadius: 20, borderWidth: 1, borderColor: colors.glassBorder },
   previewRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
   previewLabel: { fontSize: 14, color: colors.textSecondary },
   previewValue: { fontSize: 18, fontWeight: 'bold', color: colors.success },
   previewSubtext: { fontSize: 10, color: colors.textSecondary, textAlign: 'right' },
 
-  primaryBtn: { width: '100%', backgroundColor: colors.accentPrimary, borderRadius: 12, paddingVertical: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 8 },
+  primaryBtn: { width: '100%', backgroundColor: colors.accentFill, borderRadius: 20, paddingVertical: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 8 },
   primaryBtnText: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
   disabledBtn: { opacity: 0.5 },
 
   stepTitle: { fontSize: 16, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 16 },
   methodsList: { maxHeight: 200 },
-  methodCard: { flexDirection: 'row', alignItems: 'center', padding: 16, backgroundColor: colors.bgSecondary, borderRadius: 12, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 12 },
+  methodCard: { flexDirection: 'row', alignItems: 'center', padding: 16, backgroundColor: colors.glass, ...shadows.glass, borderRadius: 20, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 12 },
   methodIconWrapper: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(168, 85, 247, 0.1)', alignItems: 'center', justifyContent: 'center', marginRight: 16 },
   methodDetails: { flex: 1 },
   methodName: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary },
   methodNumber: { fontSize: 12, color: colors.textSecondary },
 
-  addBtn: { width: '100%', paddingVertical: 16, borderRadius: 12, borderWidth: 1, borderColor: colors.glassBorder, borderStyle: 'dashed', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  addBtnText: { color: colors.accentPrimary, fontSize: 14, fontWeight: 'bold' },
+  addBtn: { width: '100%', paddingVertical: 16, borderRadius: 20, borderWidth: 1, borderColor: colors.glassBorder, borderStyle: 'dashed', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  addBtnText: { color: colors.accentText, fontSize: 14, fontWeight: 'bold' },
   backBtn: { width: '100%', paddingVertical: 16, alignItems: 'center' },
   backBtnText: { color: colors.textSecondary, fontSize: 14, fontWeight: 'bold' },
 
-  reviewBox: { backgroundColor: colors.bgSecondary, padding: 20, borderRadius: 12, borderWidth: 1, borderColor: colors.glassBorder, gap: 16 },
+  reviewBox: { backgroundColor: colors.glass, ...shadows.glass, padding: 20, borderRadius: 20, borderWidth: 1, borderColor: colors.glassBorder, gap: 16 },
   reviewRow: { flexDirection: 'row', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: colors.glassBorder, paddingBottom: 16 },
   reviewLabel: { fontSize: 14, color: colors.textSecondary },
   reviewValue: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary },
   reviewSubValue: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
 
-  alertBox: { flexDirection: 'row', alignItems: 'flex-start', backgroundColor: 'rgba(245, 158, 11, 0.1)', borderWidth: 1, borderColor: 'rgba(245, 158, 11, 0.2)', padding: 12, borderRadius: 12, gap: 8 },
+  alertBox: { flexDirection: 'row', alignItems: 'flex-start', backgroundColor: 'rgba(245, 158, 11, 0.1)', borderWidth: 1, borderColor: 'rgba(245, 158, 11, 0.2)', padding: 12, borderRadius: 20, gap: 8 },
   alertText: { flex: 1, fontSize: 10, color: colors.warning, lineHeight: 14 },
 
   successContainer: { alignItems: 'center', paddingVertical: 40 },
@@ -351,5 +381,5 @@ const createStyles = (colors: any) => StyleSheet.create({
 
   pickerOption: { paddingVertical: 16, paddingHorizontal: 20, borderBottomWidth: 1, borderBottomColor: colors.glassBorder },
   pickerOptionText: { fontSize: 16, color: colors.textPrimary },
-  pickerOptionTextActive: { color: colors.accentPrimary, fontWeight: 'bold' },
+  pickerOptionTextActive: { color: colors.accentText, fontWeight: 'bold' },
 });

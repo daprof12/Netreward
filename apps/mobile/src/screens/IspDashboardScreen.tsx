@@ -1,3 +1,4 @@
+import GettingStarted from '@/components/GettingStarted';
 import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, Dimensions, ActivityIndicator, Image } from 'react-native';
 import { useAuthStore } from '@/stores/useAuthStore';
@@ -45,7 +46,7 @@ export default function IspDashboardScreen() {
   const { showToast } = useToastStore();
 
   const [activeNetworkIndex, setActiveNetworkIndex] = useState(0);
-  const [chartView, setChartView] = useState<'campaigns' | 'cashback' | 'network'>('campaigns');
+  const [chartView, setChartView] = useState<'campaigns' | 'data'>('campaigns');
   const [timeFilter, setTimeFilter] = useState<TimeFilter>('24H');
   const [chartType, setChartType] = useState<'line' | 'bar'>('line');
 
@@ -89,13 +90,13 @@ export default function IspDashboardScreen() {
     if (!networkStats) return [];
     return networkStats.map(s => ({
       name: new Date(s.date).toLocaleDateString(undefined, { weekday: 'short' }),
-      value: chartView === 'network' ? Number(s.avg_latency_ms || 0) :
-        chartView === 'cashback' ? Number(s.total_traffic_bytes || 0) / 1024 / 1024 / 1024 * 0.05 : // 5% cashback approximation
+      value: chartView === 'data' ? Number(s.total_traffic_bytes || 0) / 1e9 :
           Number(s.active_users || 0),
     }));
   }, [networkStats, chartView]);
 
-  const derivedSdkStatus = networks.length > 0 ? 'verified' : 'not_integrated';
+  // Usage has been paid out from a campaign, so reports are arriving.
+  const derivedSdkStatus = campaigns.some(c => Number(c.spentNrt) > 0) ? 'receiving_data' : networks.length > 0 ? 'no_data_yet' : 'not_integrated';
 
   const displayName = profile?.display_name || ispName || user?.email?.split('@')[0] || 'Operator';
   const hour = new Date().getHours();
@@ -119,7 +120,7 @@ export default function IspDashboardScreen() {
               ) : getRoleKycStatus(profile, 'isp') === 'pending' ? (
                 <View style={[styles.roleBadge, { backgroundColor: getRgba('#F59E0B', 0.15) }]}>
                   <Clock size={12} color="#F59E0B" style={{ marginRight: 4 }} />
-                  <Text style={[styles.roleText, { color: '#F59E0B' }]}>PENDING REVIEW</Text>
+                  <Text style={[styles.roleText, { color: colors.amber }]}>PENDING REVIEW</Text>
                 </View>
               ) : getRoleKycStatus(profile, 'isp') === 'rejected' ? (
                 <View style={[styles.roleBadge, { backgroundColor: getRgba(colors.error, 0.15) }]}>
@@ -149,10 +150,10 @@ export default function IspDashboardScreen() {
         {/* Stats Grid */}
         <View style={styles.statsGrid}>
           <View style={styles.statBox}>
-            <Activity size={20} color={colors.accentPrimary} style={{ marginBottom: 8 }} />
+            <Activity size={20} color={colors.accentText} style={{ marginBottom: 8 }} />
             <Text style={styles.statLabel}>Data Tracked</Text>
             <Text style={styles.statValue}>
-              {isStatsLoading ? <ActivityIndicator size="small" color={colors.accentPrimary} /> : `${totalDataGB.toFixed(2)} GB`}
+              {isStatsLoading ? <ActivityIndicator size="small" color={colors.accentText} /> : `${totalDataGB.toFixed(2)} GB`}
             </Text>
           </View>
           <Pressable style={styles.statBox} onPress={() => router.push('/campaigns?tab=campaigns')}>
@@ -176,6 +177,8 @@ export default function IspDashboardScreen() {
           </View>
         </View>
 
+        <GettingStarted seller={{ role: 'isp', items: networks, campaigns }} />
+
         {/* SDK Integration Card */}
         <View style={styles.card}>
           {getRoleKycStatus(profile, 'isp') !== 'verified' ? (
@@ -185,11 +188,11 @@ export default function IspDashboardScreen() {
               </View>
               <Text style={{ fontSize: 18, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 8 }}>SDK Not Connected</Text>
               <Text style={{ fontSize: 14, color: colors.textSecondary, textAlign: 'center', marginBottom: 24, lineHeight: 22 }}>
-                NetReward Tracker SDK must be active on your ISP network nodes to correctly report data usage. Earn {settings.ispCashbackPercentage}% NRT back.
+                Your server must report your customers' data usage, or they earn nothing from your campaigns. Earn {settings.ispCashbackPercentage}% NRT back.
               </Text>
               <Pressable
                 onPress={() => router.push({ pathname: '/settings/kyc', params: { targetRole: 'isp' } } as any)}
-                style={{ backgroundColor: colors.accentPrimary, paddingHorizontal: 32, paddingVertical: 14, borderRadius: 12 }}
+                style={{ backgroundColor: colors.accentFill, paddingHorizontal: 32, paddingVertical: 14, borderRadius: 12 }}
               >
                 <Text style={{ color: '#fff', fontWeight: 'bold' }}>Get Started with Verification</Text>
               </Pressable>
@@ -198,18 +201,18 @@ export default function IspDashboardScreen() {
             <>
               <View style={styles.cardHeader}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <Code size={18} color={colors.accentPrimary} />
-                  <Text style={styles.cardTitle}>SDK Integration</Text>
-                  <View style={[styles.verifiedBadge, derivedSdkStatus !== 'verified' && { backgroundColor: 'rgba(128,128,128,0.1)' }]}>
-                    <Text style={[styles.verifiedText, derivedSdkStatus !== 'verified' && { color: colors.textSecondary }]}>{derivedSdkStatus.replace('_', ' ').toUpperCase()}</Text>
+                  <Code size={18} color={colors.accentText} />
+                  <Text style={styles.cardTitle}>Usage Reporting</Text>
+                  <View style={[styles.verifiedBadge, derivedSdkStatus !== 'receiving_data' && { backgroundColor: 'rgba(128,128,128,0.1)' }]}>
+                    <Text style={[styles.verifiedText, derivedSdkStatus !== 'receiving_data' && { color: colors.textSecondary }]}>{derivedSdkStatus.replace(/_/g, ' ').toUpperCase()}</Text>
                   </View>
-                  {derivedSdkStatus === 'verified' && (
+                  {derivedSdkStatus === 'receiving_data' && (
                     <PulseDot size={8} color="#10b981" />
                   )}
                 </View>
               </View>
               <Text style={styles.cardDescription}>
-                NetReward Tracker SDK must be active on your ISP network nodes to correctly report data usage. Earn {settings.ispCashbackPercentage}% NRT back.
+                Your server must report your customers' data usage, or they earn nothing from your campaigns. Earn {settings.ispCashbackPercentage}% NRT back.
               </Text>
 
               {networks.length > 0 ? (
@@ -238,7 +241,7 @@ export default function IspDashboardScreen() {
                           {item?.logoUrl ? (
                             <Image source={{ uri: item.logoUrl }} style={{ width: '100%', height: '100%', borderRadius: 16 }} />
                           ) : (
-                            <Network size={14} color={colors.accentPrimary} />
+                            <Network size={14} color={colors.accentText} />
                           )}
                         </View>
                         <View style={{ flex: 1, marginLeft: 12 }}>
@@ -273,12 +276,12 @@ export default function IspDashboardScreen() {
               ) : (
                 <View style={styles.networkBox}>
                   <View style={styles.networkIcon}>
-                    <Network size={14} color={colors.accentPrimary} />
+                    <Network size={14} color={colors.accentText} />
                   </View>
                   <View style={{ flex: 1, marginLeft: 12 }}>
                     <Text style={styles.networkName}>NO NETWORKS</Text>
                     <Pressable onPress={() => router.push('/campaigns' as any)}>
-                      <Text style={[styles.networkDesc, { color: colors.accentPrimary, fontWeight: 'bold' }]}>Create a network to get your API key</Text>
+                      <Text style={[styles.networkDesc, { color: colors.accentText, fontWeight: 'bold' }]}>Create a network to get your API key</Text>
                     </Pressable>
                   </View>
                 </View>
@@ -286,8 +289,8 @@ export default function IspDashboardScreen() {
 
               <View style={styles.sdkFooter}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  {derivedSdkStatus === 'verified' && <PulseDot size={8} color="#10b981" />}
-                  <Text style={styles.sdkFooterText}>Last Ping: <Text style={{ color: colors.textPrimary, fontWeight: 'bold' }}>{derivedSdkStatus === 'verified' ? 'Just now' : 'Never'}</Text></Text>
+                  {derivedSdkStatus === 'receiving_data' && <PulseDot size={8} color="#10b981" />}
+                  <Text style={styles.sdkFooterText}>Usage reports: <Text style={{ color: colors.textPrimary, fontWeight: 'bold' }}>{derivedSdkStatus === 'receiving_data' ? 'Received' : 'None yet'}</Text></Text>
                 </View>
                 <Pressable onPress={() => router.push('/documentation/sdk' as any)}>
                   <Text style={styles.sdkFooterLink}>View Documentation</Text>
@@ -302,8 +305,8 @@ export default function IspDashboardScreen() {
           <View style={styles.card}>
             <View style={styles.cardHeader}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Wifi size={20} color={colors.accentPrimary} />
-                <Text style={styles.cardTitle}>Network Health</Text>
+                <Wifi size={20} color={colors.accentText} />
+                <Text style={styles.cardTitle}>Network Usage</Text>
               </View>
               <Info size={16} color={colors.textSecondary} />
             </View>
@@ -313,36 +316,17 @@ export default function IspDashboardScreen() {
               <View style={styles.emptyState}>
                 <Wifi size={24} color={colors.textSecondary} style={{ marginBottom: 12, opacity: 0.5 }} />
                 <Text style={styles.emptyTitle}>No Node Data</Text>
-                <Text style={styles.emptyText}>Connect a network node to monitor uptime and health metrics.</Text>
+                <Text style={styles.emptyText}>Connect a network node to see who is using it.</Text>
               </View>
             ) : (
               <View style={{ paddingVertical: 16 }}>
-                <View style={{ flexDirection: 'row', gap: 12, marginBottom: 20 }}>
-                  <View style={{ flex: 1, backgroundColor: 'rgba(128,128,128,0.1)', padding: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder }}>
-                    <Text style={{ fontSize: 10, color: colors.textSecondary, fontWeight: '900', textTransform: 'uppercase', marginBottom: 4 }}>Avg. Latency</Text>
-                    <Text style={{ fontSize: 20, fontWeight: '900', color: colors.textPrimary }}>
-                      {(ispTelemetry.reduce((sum, t) => sum + (t.avg_latency_ms || 0), 0) / ispTelemetry.length).toFixed(0)}ms
-                    </Text>
-                    <Text style={{ fontSize: 10, color: colors.success, fontWeight: 'bold', marginTop: 4 }}>Live Tracking</Text>
-                  </View>
-                  <View style={{ flex: 1, backgroundColor: 'rgba(128,128,128,0.1)', padding: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder }}>
-                    <Text style={{ fontSize: 10, color: colors.textSecondary, fontWeight: '900', textTransform: 'uppercase', marginBottom: 4 }}>Packet Loss</Text>
-                    <Text style={{ fontSize: 20, fontWeight: '900', color: colors.textPrimary }}>
-                      {((ispTelemetry.reduce((sum, t) => sum + Number(t.packet_loss_pct || 0), 0) / ispTelemetry.length) * 100).toFixed(2)}%
-                    </Text>
-                    <Text style={{ fontSize: 10, color: '#3B82F6', fontWeight: 'bold', marginTop: 4 }}>Excellent</Text>
-                  </View>
-                </View>
-
-                <Text style={{ fontSize: 12, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase', marginBottom: 12 }}>Top Performing Nodes</Text>
+                <Text style={{ fontSize: 12, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase', marginBottom: 12 }}>Most active networks and campaigns</Text>
                 {Object.entries(
                   ispTelemetry.reduce((acc, t) => {
-                    if (!acc[t.node_name]) acc[t.node_name] = { users: 0, uptime: 0, count: 0 };
+                    if (!acc[t.node_name]) acc[t.node_name] = { users: 0 };
                     acc[t.node_name].users += (t.active_users || 0);
-                    acc[t.node_name].uptime += Number(t.uptime_pct || 0);
-                    acc[t.node_name].count += 1;
                     return acc;
-                  }, {} as Record<string, { users: number, uptime: number, count: number }>)
+                  }, {} as Record<string, { users: number }>)
                 ).sort((a, b) => b[1].users - a[1].users).slice(0, 3).map(([name, stats], i) => (
                   <View key={name} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -351,7 +335,6 @@ export default function IspDashboardScreen() {
                     </View>
                     <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
                       <Text style={{ fontSize: 12, color: colors.textSecondary }}>{stats.users} users</Text>
-                      <Text style={{ fontSize: 12, fontWeight: 'bold', color: colors.textPrimary }}>{((stats.uptime / stats.count) * 100).toFixed(2)}%</Text>
                     </View>
                   </View>
                 ))}
@@ -359,49 +342,6 @@ export default function IspDashboardScreen() {
             )}
           </View>
 
-          <View style={styles.card}>
-            <View style={styles.cardHeader}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Server size={20} color={colors.accentPrimary} />
-                <Text style={styles.cardTitle}>Revenue per Node</Text>
-              </View>
-            </View>
-            {isIspTelemetryLoading ? (
-              <View style={{ paddingVertical: 24 }}><ActivityIndicator color={colors.textSecondary} /></View>
-            ) : (!ispTelemetry || ispTelemetry.length === 0) ? (
-              <View style={styles.emptyState}>
-                <Server size={24} color={colors.textSecondary} style={{ marginBottom: 12, opacity: 0.5 }} />
-                <Text style={styles.emptyTitle}>Insufficient Data</Text>
-                <Text style={styles.emptyText}>Node revenue metrics require active tracking.</Text>
-              </View>
-            ) : (() => {
-              const totalUsers = ispTelemetry.reduce((s, t) => s + (t.active_users || 0), 0);
-              return (
-                <View style={{ paddingVertical: 16 }}>
-                  {Object.entries(
-                    ispTelemetry.reduce((acc, t) => {
-                      if (!acc[t.node_name]) acc[t.node_name] = 0;
-                      acc[t.node_name] += (t.active_users || 0); // Proxy for revenue until actual node revenue table is built
-                      return acc;
-                    }, {} as Record<string, number>)
-                  ).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([name, proxyRev], i) => {
-                    const barColors = [colors.accentPrimary, '#3B82F6', '#8B5CF6'];
-                    return (
-                      <View key={name} style={{ marginBottom: 12 }}>
-                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
-                          <Text style={{ fontSize: 12, fontWeight: 'bold', color: colors.textPrimary }}>{name}</Text>
-                          <Text style={{ fontSize: 12, fontWeight: 'bold', color: colors.accentPrimary }}>{(proxyRev * 0.1).toFixed(2)} NRT</Text>
-                        </View>
-                        <View style={{ height: 6, backgroundColor: 'rgba(128,128,128,0.2)', borderRadius: 3, overflow: 'hidden' }}>
-                          <View style={{ height: '100%', width: `${(proxyRev / totalUsers) * 100}%`, backgroundColor: barColors[i % barColors.length] }} />
-                        </View>
-                      </View>
-                    );
-                  })}
-                </View>
-              );
-            })()}
-          </View>
         </View>
 
         {/* Network Activity Heatmap */}
@@ -417,13 +357,13 @@ export default function IspDashboardScreen() {
               <View style={[styles.heatmapDot, { backgroundColor: getRgba(colors.accentPrimary, 0.25) }]} />
               <View style={[styles.heatmapDot, { backgroundColor: getRgba(colors.accentPrimary, 0.5) }]} />
               <View style={[styles.heatmapDot, { backgroundColor: getRgba(colors.accentPrimary, 0.75) }]} />
-              <View style={[styles.heatmapDot, { backgroundColor: colors.accentPrimary }]} />
+              <View style={[styles.heatmapDot, { backgroundColor: colors.accentFill }]} />
               <Text style={styles.heatmapLegendText}>More</Text>
             </View>
           </View>
 
           {isIspHeatmapLoading ? (
-            <View style={{ paddingVertical: 32 }}><ActivityIndicator color={colors.accentPrimary} /></View>
+            <View style={{ paddingVertical: 32 }}><ActivityIndicator color={colors.accentText} /></View>
           ) : (!ispHeatmap || ispHeatmap.length === 0) ? (
             <View style={styles.emptyState}>
               <Activity size={24} color={colors.textSecondary} style={{ marginBottom: 12, opacity: 0.5 }} />
@@ -478,17 +418,17 @@ export default function IspDashboardScreen() {
           <View style={styles.cardHeader}>
             <Text style={styles.cardTitle}>Analytics</Text>
             <View style={{ flexDirection: 'row', gap: 4 }}>
-              <Pressable onPress={() => setChartType('line')} style={chartType === 'line' ? styles.chartToggleActive : styles.chartToggleInactive}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Line chart" onPress={() => setChartType('line')} style={chartType === 'line' ? styles.chartToggleActive : styles.chartToggleInactive}>
                 <TrendingUp size={16} color={chartType === 'line' ? '#fff' : colors.textSecondary} />
               </Pressable>
-              <Pressable onPress={() => setChartType('bar')} style={chartType === 'bar' ? styles.chartToggleActive : styles.chartToggleInactive}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Bar chart" onPress={() => setChartType('bar')} style={chartType === 'bar' ? styles.chartToggleActive : styles.chartToggleInactive}>
                 <BarChart3 size={16} color={chartType === 'bar' ? '#fff' : colors.textSecondary} />
               </Pressable>
             </View>
           </View>
 
           <View style={styles.segmentControl}>
-            {['Campaigns', 'Cashback', 'Network'].map((tab) => (
+            {['Campaigns', 'Data'].map((tab) => (
               <Pressable
                 key={tab}
                 onPress={() => setChartView(tab.toLowerCase() as any)}
@@ -506,7 +446,7 @@ export default function IspDashboardScreen() {
               <WebViewChart
                 data={chartData}
                 xKey="name"
-                series={[{ key: 'value', color: colors.accentPrimary, name: chartView }]}
+                series={[{ key: 'value', color: colors.accentText, name: chartView }]}
                 height={180}
                 type={chartType === 'line' ? 'area' : 'bar'}
               />
@@ -601,18 +541,18 @@ const createStyles = (colors: any) => StyleSheet.create({
   greeting: { fontSize: 12, color: colors.textSecondary, marginBottom: 4 },
   nameContainer: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   name: { fontSize: 24, fontWeight: 'bold', color: colors.textPrimary, textTransform: 'capitalize' },
-  roleBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(139, 92, 246, 0.1)', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6, borderWidth: 1, borderColor: 'rgba(139, 92, 246, 0.2)' },
-  roleText: { color: '#8b5cf6', fontSize: 10, fontWeight: '900' },
+  roleBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(139, 92, 246, 0.1)', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(139, 92, 246, 0.2)' },
+  roleText: { color: colors.violet, fontSize: 10, fontWeight: '900' },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-  avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.accentPrimary, alignItems: 'center', justifyContent: 'center' },
+  avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.accentFill, alignItems: 'center', justifyContent: 'center' },
   avatarText: { color: '#fff', fontWeight: 'bold', fontSize: 16 },
 
   statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 24 },
-  statBox: { flex: 1, minWidth: '45%', backgroundColor: colors.bgSecondary, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder, ...shadows.sm },
+  statBox: { flex: 1, minWidth: '45%', backgroundColor: colors.glass, ...shadows.glass, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder, ...shadows.sm },
   statLabel: { fontSize: 12, color: colors.textSecondary, marginBottom: 4, fontWeight: '500' },
   statValue: { fontSize: 20, fontWeight: 'bold', color: colors.textPrimary },
 
-  card: { backgroundColor: colors.bgSecondary, padding: 20, borderRadius: 20, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 20, ...shadows.sm },
+  card: { backgroundColor: colors.glass, ...shadows.glass, padding: 20, borderRadius: 20, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 20, ...shadows.sm },
   cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
   cardTitle: { fontSize: 16, fontWeight: 'bold', color: colors.textPrimary },
   cardSubtitle: { fontSize: 10, color: colors.textSecondary, marginTop: 2 },
@@ -621,14 +561,14 @@ const createStyles = (colors: any) => StyleSheet.create({
   verifiedBadge: { backgroundColor: 'rgba(16, 185, 129, 0.1)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
   verifiedText: { color: colors.success, fontSize: 8, fontWeight: '900', letterSpacing: 0.5 },
 
-  networkBox: { flexDirection: 'row', alignItems: 'center', backgroundColor: getRgba(colors.bgSecondary, 0.5), padding: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 16 },
+  networkBox: { flexDirection: 'row', alignItems: 'center', backgroundColor: getRgba(colors.bgSecondary, 0.5), padding: 12, borderRadius: 20, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 16 },
   networkIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(5, 150, 105, 0.1)', alignItems: 'center', justifyContent: 'center' },
   networkName: { fontSize: 10, fontWeight: '800', color: colors.textSecondary, letterSpacing: 1, marginBottom: 2, textTransform: 'uppercase' },
   networkDesc: { fontSize: 12, color: colors.textSecondary },
 
   sdkFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderTopWidth: 1, borderTopColor: colors.glassBorder, paddingTop: 16 },
   sdkFooterText: { fontSize: 12, color: colors.textSecondary },
-  sdkFooterLink: { fontSize: 12, fontWeight: 'bold', color: colors.accentPrimary },
+  sdkFooterLink: { fontSize: 12, fontWeight: 'bold', color: colors.accentText },
 
   networkMetricsGrid: { flexDirection: 'column', gap: 0, marginBottom: 0 },
 
@@ -647,30 +587,30 @@ const createStyles = (colors: any) => StyleSheet.create({
   heatmapCol: { justifyContent: 'space-between', gap: 4 },
   heatmapCell: { width: 12, height: 12, backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: 3 },
 
-  chartToggleActive: { backgroundColor: colors.accentPrimary, padding: 6, borderRadius: 6 },
-  chartToggleInactive: { backgroundColor: 'transparent', padding: 6, borderRadius: 6 },
+  chartToggleActive: { backgroundColor: colors.accentFill, padding: 6, borderRadius: 14 },
+  chartToggleInactive: { backgroundColor: 'transparent', padding: 6, borderRadius: 14 },
 
   segmentControl: { flexDirection: 'row', backgroundColor: 'rgba(0,0,0,0.2)', borderRadius: 10, padding: 4, marginBottom: 16 },
-  segmentTab: { flex: 1, paddingVertical: 6, alignItems: 'center', borderRadius: 8 },
+  segmentTab: { flex: 1, paddingVertical: 6, alignItems: 'center', borderRadius: 16 },
   segmentTabActive: { backgroundColor: '#3b82f6' },
   segmentTabText: { fontSize: 12, color: colors.textSecondary, fontWeight: '600' },
   segmentTabTextActive: { color: '#fff' },
 
   timeFilterContainer: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 16 },
-  timeFilterTab: { flex: 1, paddingVertical: 6, alignItems: 'center', borderRadius: 8 },
-  timeFilterTabActive: { backgroundColor: colors.accentPrimary },
+  timeFilterTab: { flex: 1, paddingVertical: 6, alignItems: 'center', borderRadius: 16 },
+  timeFilterTabActive: { backgroundColor: colors.accentFill },
   timeFilterText: { fontSize: 12, color: colors.textSecondary, fontWeight: '600' },
   timeFilterTextActive: { color: '#fff' },
 
-  liveCampCard: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.bgSecondary, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 12 },
-  liveCampLogo: { width: 44, height: 44, borderRadius: 12, backgroundColor: colors.bgPrimary, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: 1, borderColor: colors.glassBorder },
-  liveCampLogoText: { fontSize: 18, fontWeight: 'bold', color: colors.accentPrimary },
+  liveCampCard: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.glass, ...shadows.glass, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 12 },
+  liveCampLogo: { width: 44, height: 44, borderRadius: 20, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: 1, borderColor: colors.glassBorder },
+  liveCampLogoText: { fontSize: 18, fontWeight: 'bold', color: colors.accentText },
   liveCampName: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary },
-  livePulse: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.accentPrimary },
-  liveCampBudget: { fontSize: 13, fontWeight: 'bold', color: colors.accentPrimary },
+  livePulse: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.accentFill },
+  liveCampBudget: { fontSize: 13, fontWeight: 'bold', color: colors.accentText },
   liveCampBudgetLabel: { fontSize: 10, color: colors.textSecondary, marginTop: 2 },
 
   sectionTitle: { fontSize: 18, fontWeight: 'bold', color: colors.textPrimary },
-  manageLink: { fontSize: 14, fontWeight: '600', color: colors.accentPrimary },
-  createLink: { fontSize: 12, fontWeight: 'bold', color: colors.accentPrimary, marginTop: 4 }
+  manageLink: { fontSize: 14, fontWeight: '600', color: colors.accentText },
+  createLink: { fontSize: 12, fontWeight: 'bold', color: colors.accentText, marginTop: 4 }
 });

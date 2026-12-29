@@ -1,16 +1,19 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, Pressable, ActivityIndicator, Alert, Dimensions } from 'react-native';
+import { Linking, View, Text, StyleSheet, Pressable, ActivityIndicator, Dimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ChevronLeft, Camera as CameraIcon, SwitchCamera } from 'lucide-react-native';
 import { CameraView, useCameraPermissions, CameraType } from 'expo-camera';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useThemeColors } from '@/theme';
+import { readPaymentCode } from '@/lib/checkout';
+import { useToastStore } from '@/stores/useToastStore';
 
 const { width } = Dimensions.get('window');
 
 export default function ScanToPayScreen() {
   const router = useRouter();
   const colors = useThemeColors();
+  const { showToast } = useToastStore();
   const styles = createStyles(colors);
   const [permission, requestPermission] = useCameraPermissions();
   const [facing, setFacing] = useState<CameraType>('back');
@@ -23,12 +26,12 @@ export default function ScanToPayScreen() {
     }
   }, [permission, requestPermission]);
 
-  const handleBarCodeScanned = ({ type, data }: { type: string; data: string }) => {
+  const handleBarCodeScanned = ({ data }: { data: string }) => {
     setScanned(true);
-    // Usually, we'd navigate to a payment summary screen or show a bottom sheet here
-    Alert.alert('Scanned Address', data, [
-      { text: 'OK', onPress: () => setScanned(false) }
-    ]);
+    const session = readPaymentCode(data);
+    if (session) { router.replace({ pathname: '/wallet/pay', params: { session } } as any); return; }
+    showToast('This is not a NetReward payment code.', 'warning');
+    setTimeout(() => setScanned(false), 2500);
   };
 
   const toggleCameraFacing = () => {
@@ -40,7 +43,7 @@ export default function ScanToPayScreen() {
     return (
       <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.bgPrimary }]}>
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={colors.accentPrimary} />
+          <ActivityIndicator size="large" color={colors.accentText} />
         </View>
       </SafeAreaView>
     );
@@ -51,7 +54,7 @@ export default function ScanToPayScreen() {
     return (
       <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.bgPrimary }]}>
         <View style={styles.header}>
-          <Pressable onPress={() => router.back()} style={[styles.backBtn, { backgroundColor: colors.bgSecondary }]}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} style={[styles.backBtn, { backgroundColor: colors.bgSecondary }]}>
             <ChevronLeft size={24} color={colors.textPrimary} />
           </Pressable>
           <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>Scan2Pay</Text>
@@ -59,13 +62,12 @@ export default function ScanToPayScreen() {
         </View>
         <View style={styles.permissionContainer}>
           <View style={styles.permissionIconWrapper}>
-            <CameraIcon size={32} color={colors.accentPrimary} />
+            <CameraIcon size={32} color={colors.accentText} />
           </View>
-          <Text style={[styles.permissionTitle, { color: colors.textPrimary }]}>Starting Camera</Text>
-          <Text style={[styles.permissionSubtitle, { color: colors.textSecondary }]}>Please allow camera access when prompted.</Text>
-          <ActivityIndicator size="small" color={colors.accentPrimary} style={{ marginTop: 24 }} />
-          <Pressable style={[styles.grantBtn, { backgroundColor: colors.accentPrimary }]} onPress={requestPermission}>
-            <Text style={styles.grantBtnText}>Grant Permission</Text>
+          <Text style={[styles.permissionTitle, { color: colors.textPrimary }]}>Camera access</Text>
+          <Text style={[styles.permissionSubtitle, { color: colors.textSecondary }]}>We use the camera only to read payment codes. Nothing is saved.</Text>
+          <Pressable style={[styles.grantBtn, { backgroundColor: colors.accentFill }]} onPress={() => (permission.canAskAgain ? requestPermission() : Linking.openSettings())}>
+            <Text style={styles.grantBtnText}>{permission.canAskAgain ? 'Allow camera' : 'Open settings'}</Text>
           </Pressable>
         </View>
       </SafeAreaView>
@@ -85,13 +87,13 @@ export default function ScanToPayScreen() {
         <SafeAreaView style={styles.cameraOverlay} edges={['top', 'bottom']}>
           {/* Header Overlay */}
           <View style={styles.headerOverlay}>
-            <Pressable onPress={() => router.back()} style={styles.overlayBackBtn}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} style={styles.overlayBackBtn}>
               <ChevronLeft size={24} color="#000" />
             </Pressable>
             <Text style={styles.overlayTitle}>Scan2Pay</Text>
             <Pressable onPress={toggleCameraFacing} style={styles.overlayToggleBtn}>
-              <SwitchCamera size={16} color={colors.accentPrimary} />
-              <Text style={[styles.overlayToggleText, { color: colors.accentPrimary }]}>
+              <SwitchCamera size={16} color={colors.accentText} />
+              <Text style={[styles.overlayToggleText, { color: colors.accentText }]}>
                 {facing === 'back' ? 'Rear' : 'Front'}
               </Text>
             </Pressable>
@@ -130,7 +132,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   container: { flex: 1, backgroundColor: '#000' },
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 20 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 16, paddingBottom: 20 },
   backBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { fontSize: 18, fontWeight: 'bold' },
 
@@ -138,7 +140,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   permissionIconWrapper: { width: 80, height: 80, borderRadius: 40, backgroundColor: 'rgba(16, 185, 129, 0.1)', alignItems: 'center', justifyContent: 'center', marginBottom: 24 },
   permissionTitle: { fontSize: 20, fontWeight: 'bold', marginBottom: 8, textAlign: 'center' },
   permissionSubtitle: { fontSize: 14, textAlign: 'center', lineHeight: 20 },
-  grantBtn: { paddingHorizontal: 24, paddingVertical: 12, borderRadius: 12, marginTop: 32 },
+  grantBtn: { paddingHorizontal: 24, paddingVertical: 12, borderRadius: 20, marginTop: 32 },
   grantBtnText: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
 
   cameraOverlay: { flex: 1, justifyContent: 'space-between' },
@@ -161,6 +163,6 @@ const createStyles = (colors: any) => StyleSheet.create({
 
   bottomContainer: { paddingBottom: 40, alignItems: 'center' },
   statusPill: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.7)', paddingHorizontal: 20, paddingVertical: 12, borderRadius: 30, gap: 10 },
-  statusDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.accentPrimary },
+  statusDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.accentFill },
   statusText: { color: '#fff', fontSize: 13, fontWeight: 'bold' },
 });

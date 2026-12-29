@@ -1,7 +1,10 @@
+import { ModalFrame } from '@/components/ui/Modal';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Fingerprint, CheckCircle2, ShieldCheck, X, Loader2 } from 'lucide-react';
+import { Fingerprint, CheckCircle2, ShieldCheck, X } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useSecurityStore } from '@/stores/useSecurityStore';
+import { useAuthStore } from '@/stores/useAuthStore';
+import { biometricsAvailable, registerBiometrics } from '@/lib/biometrics';
 
 interface BiometricSetupModalProps {
   isOpen: boolean;
@@ -11,22 +14,30 @@ interface BiometricSetupModalProps {
 
 export default function BiometricSetupModal({ isOpen, onClose, onSuccess }: BiometricSetupModalProps) {
   const [step, setStep] = useState<'intro' | 'scanning' | 'success'>('intro');
-  const { setBiometricSetup, setBiometricsEnabled } = useSecurityStore();
+  const { setBiometricKey } = useSecurityStore();
+  const [error, setError] = useState('');
 
   useEffect(() => {
     if (!isOpen) {
       setStep('intro');
+      setError('');
     }
   }, [isOpen]);
 
-  const handleStartSetup = () => {
+  const handleStartSetup = async () => {
+    setError('');
+    if (!(await biometricsAvailable())) {
+      setError('This device or browser has no fingerprint or face check that we can use. Set a PIN instead.');
+      return;
+    }
     setStep('scanning');
-    // Simulate biometric scanning
-    setTimeout(() => {
-      setBiometricSetup(true);
-      setBiometricsEnabled(true);
+    try {
+      setBiometricKey(await registerBiometrics(useAuthStore.getState().user?.email ?? 'NetReward'));
       setStep('success');
-    }, 2500);
+    } catch {
+      setError('Setup was cancelled or did not work. Nothing was changed.');
+      setStep('intro');
+    }
   };
 
   const handleComplete = () => {
@@ -37,16 +48,10 @@ export default function BiometricSetupModal({ isOpen, onClose, onSuccess }: Biom
   return (
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-          <motion.div
-            initial={{ opacity: 0, scale: 0.9, y: 20 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.9, y: 20 }}
-            className="w-full max-w-sm glass rounded-[2.5rem] border border-glass-border overflow-hidden shadow-2xl"
-          >
+        <ModalFrame onClose={onClose} position="center" backdropCloses={false} className="w-full max-w-sm glass rounded-[2.5rem] border border-glass-border overflow-x-hidden overflow-y-auto shadow-2xl max-h-[92dvh]">
             <div className="p-8 flex flex-col items-center text-center">
               <div className="w-full flex justify-end mb-2">
-                <button 
+                <button aria-label="Close" 
                   onClick={onClose}
                   className="p-2 hover:bg-glass-bg rounded-full transition-colors text-text-secondary"
                 >
@@ -72,6 +77,7 @@ export default function BiometricSetupModal({ isOpen, onClose, onSuccess }: Biom
                         Enable Touch ID or Face ID for faster logins and secure payment confirmations.
                       </p>
                     </div>
+                    {error && <p role="alert" className="text-sm text-red-500">{error}</p>}
                     <div className="space-y-3 pt-4">
                       <button
                         onClick={handleStartSetup}
@@ -136,7 +142,7 @@ export default function BiometricSetupModal({ isOpen, onClose, onSuccess }: Biom
                     </div>
                     <div>
                       <h2 className="text-xl font-bold text-text-primary mb-2">Authenticating...</h2>
-                      <p className="text-sm text-text-secondary">Please place your finger on the sensor</p>
+                      <p className="text-sm text-text-secondary">Follow the message from your device</p>
                     </div>
                   </motion.div>
                 )}
@@ -173,8 +179,7 @@ export default function BiometricSetupModal({ isOpen, onClose, onSuccess }: Biom
                 )}
               </AnimatePresence>
             </div>
-          </motion.div>
-        </div>
+          </ModalFrame>
       )}
     </AnimatePresence>
   );

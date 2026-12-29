@@ -1,66 +1,48 @@
 import { useColorScheme } from 'react-native';
 import { useThemeStore } from '@/stores/useThemeStore';
+import { balanceGradient, shadow, tokens, uses } from '@/lib/designTokens';
 
-export const darkColors = {
-  bgPrimary: '#0D1117',
-  bgSecondary: '#161B22',
-  accentPrimary: '#059669',
+/** The web app's colours under the names the phone screens use. Change them in lib/designTokens.ts. */
+const make = (t: 'light' | 'dark') => ({
+  bgPrimary: tokens[t]['bg-primary'] as string, // pages, pop-up windows, the chosen tab
+  bgSecondary: tokens[t]['bg-secondary'] as string, // fields, chips, round buttons, boxes inside a card
+  bgCard: tokens[t]['bg-card'] as string,
+  glass: uses[t].glass as string, // cards on a page, together with shadows.glass
+  accentPrimary: tokens[t]['accent-primary'] as string, // lines and bars
+  accentText: uses[t].accentText as string, // words and icons
+  accentFill: uses[t].accentFill as string, // behind white words
   accentSecondary: '#10B981',
-  textPrimary: '#E6EDF3',
-  textSecondary: '#8B949E',
-  textTertiary: '#64748b',
-  success: '#059669',
-  error: '#ef4444',
-  warning: '#f59e0b',
-  glassBg: 'rgba(22, 27, 34, 0.7)',
-  glassBorder: 'rgba(48, 54, 61, 0.5)',
-};
+  textPrimary: tokens[t]['text-primary'] as string,
+  textSecondary: tokens[t]['text-secondary'] as string,
+  textTertiary: tokens[t]['text-secondary'] as string,
+  success: uses[t].emerald as string,
+  error: uses[t].red as string,
+  warning: uses[t].amber as string,
+  green: uses[t].green as string, amber: uses[t].amber as string, orange: uses[t].orange as string, blue: uses[t].blue as string, purple: uses[t].purple as string, violet: uses[t].violet as string,
+  glassBg: tokens[t]['glass-bg'] as string,
+  glassBorder: tokens[t]['glass-border'] as string,
+  gradient: balanceGradient[t] as readonly [string, string, string],
+  isDark: t === 'dark',
+});
+export type Colors = ReturnType<typeof make>;
+export const darkColors = make('dark');
+export const lightColors = make('light');
 
-export const lightColors = {
-  bgPrimary: '#F6F8FA',
-  bgSecondary: '#FFFFFF',
-  accentPrimary: '#059669',
-  accentSecondary: '#10B981',
-  textPrimary: '#1F2328',
-  textSecondary: '#656D76',
-  textTertiary: '#8C959F',
-  success: '#059669',
-  error: '#ef4444',
-  warning: '#f59e0b',
-  glassBg: 'rgba(255, 255, 255, 0.7)',
-  glassBorder: 'rgba(208, 215, 222, 0.5)',
-};
-
-export function useThemeColors() {
+export function useThemeColors(): Colors {
   const { theme } = useThemeStore();
   const systemTheme = useColorScheme();
-  
-  if (theme === 'System') {
-    return systemTheme === 'light' ? lightColors : darkColors;
-  }
-  return theme === 'Light' ? lightColors : darkColors;
+  return (theme === 'System' ? systemTheme !== 'light' : theme === 'Dark') ? darkColors : lightColors;
 }
 
 export const shadows = {
-  sm: {
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.2,
-    shadowRadius: 1.41,
-    elevation: 2,
-  },
-  md: {
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 3.84,
-    elevation: 5,
-  },
-  glow: {
-    shadowColor: '#059669',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.5,
-    shadowRadius: 10,
-    elevation: 8,
-  }
+  /** Every card, as `.glass` on the web */
+  glass: { boxShadow: shadow.glass },
+  sm: { boxShadow: '0 1px 3px rgba(0,0,0,0.1)' },
+  md: { boxShadow: shadow.card },
+  glow: { boxShadow: '0 0 10px rgba(5,150,105,0.4)' },
 };
+
+/** Bright label colours are too pale on a light page. This gives the darker one of the same family. */
+export const ink = (hex: string, c: Colors): string => c.isDark ? hex : ({
+  '#34d399': c.success, '#2dd4bf': c.success, '#60a5fa': c.blue, '#22d3ee': c.blue, '#f87171': c.error, '#fbbf24': c.amber, '#f59e0b': c.amber, '#fb923c': c.orange, '#a78bfa': c.violet, '#9ca3af': c.textSecondary,
+} as Record<string, string>)[hex.toLowerCase()] ?? hex;

@@ -1,324 +1,137 @@
 import { useEffect, useState } from 'react';
-import { Zap, Check, Loader2, Gamepad2, X } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { ArrowLeft, Info, Loader2, MinusCircle, Play, Search, Zap } from 'lucide-react';
+import NrtAmount from '@/components/NrtAmount';
+import { GAME_IDS, gameAccountError, gameIdProblem, gamePlatforms, isGameCategory } from '@/lib/gameIds';
+import { webLink } from '@/lib/links';
+import { supabase } from '../lib/supabase';
 import { useAuthStore } from '../stores/useAuthStore';
 import { useTrackingStore } from '../stores/useTrackingStore';
-import { supabase } from '../lib/supabase';
+
+const NAMES: Record<string, string> = { steam: 'Steam', playstation: 'PlayStation', xbox: 'Xbox', oculus_vr: 'Oculus VR', nintendo_switch: 'Nintendo Switch', android: 'Android', ios: 'iOS', web: 'Web' };
+const CONSOLES = ['playstation', 'xbox', 'nintendo_switch', 'oculus_vr'];
+const opensOn = (c: any) => ([['steam', c.steam_url], ['playstation', c.playstation_url], ['xbox', c.xbox_url], ['oculus_vr', c.oculus_url], ['nintendo_switch', c.nintendo_url], ['android', c.android_url], ['ios', c.ios_url], ['web', c.web_url]] as [string, string | null][])
+  .flatMap(([id, url]) => { const to = webLink(url); return to ? [{ id, to }] : []; });
 
 export default function CampaignsPage() {
-  const { profile } = useAuthStore();
+  const id = useAuthStore((s) => s.profile?.id);
   const { campaigns, fetchCampaigns, isTracking, recentActivity } = useTrackingStore();
-  const [loading, setLoading] = useState(true);
-  const [enrolling, setEnrolling] = useState<string | null>(null);
+  const [loading, setLoading] = useState(!campaigns.length), [tab, setTab] = useState<'all' | 'joined'>('all'), [search, setSearch] = useState('');
+  const [busy, setBusy] = useState(''), [message, setMessage] = useState<{ bad?: boolean; text: string } | null>(null), [tip, setTip] = useState('');
+  const [game, setGame] = useState<any>(null);
 
-  // State for linking game account inline
-  const [linkingCampaign, setLinkingCampaign] = useState<any>(null);
-  const [gameAccountId, setGameAccountId] = useState('');
-  const [linkingError, setLinkingError] = useState('');
+  useEffect(() => { if (id) void fetchCampaigns(id).then(() => setLoading(false)); }, [id]);
 
-  useEffect(() => {
-    if (profile?.id) {
-      fetchCampaigns(profile.id).then(() => setLoading(false));
-    }
-  }, [profile?.id]);
-
-  const handleToggle = async (campaign: any) => {
-    if (!profile?.id) return;
-
-    // Simulate game category check
-    // If campaign name includes 'game' or 'play', we treat it as a gaming campaign
-    const isGamingCampaign = campaign.title.toLowerCase().includes('game') || campaign.title.toLowerCase().includes('play') || campaign.category === 'gaming';
-
-    if (isGamingCampaign && !campaign.enrolled) {
-      // Check if user has a linked account (Mock check)
-      const hasLinkedAccount = false; // In a real app, we'd check profile.gaming_accounts or similar
-      if (!hasLinkedAccount) {
-        setLinkingCampaign(campaign);
-        return;
-      }
-    }
-
-    await performToggle(campaign);
+  // Joining and leaving work as in the web app: a row for each campaign someone is in.
+  const join = async (c: any) => {
+    setBusy(c.id);
+    const { error } = await supabase.from('user_campaigns').insert({ user_id: id, campaign_id: c.id, status: 'active' });
+    const ok = !error || error.code === '23505';
+    setMessage(ok ? { text: 'Joined! Use it as you normally do to earn NRT.' } : { bad: true, text: error.message });
+    if (ok) setGame(null);
+    await fetchCampaigns(id!);
+    setBusy('');
+  };
+  const leave = async (c: any) => {
+    setBusy(c.id);
+    const { error } = await supabase.from('user_campaigns').delete().eq('user_id', id).eq('campaign_id', c.id);
+    setMessage(error ? { bad: true, text: error.message } : { text: `You left ${c.title}.` });
+    await fetchCampaigns(id!);
+    setBusy('');
   };
 
-  const performToggle = async (campaign: any) => {
-    if (!profile?.id) return;
-    setEnrolling(campaign.id);
+  if (game) return <GameAccount userId={id!} campaign={game} busy={!!busy} onBack={() => setGame(null)} onJoin={() => void join(game)} />;
 
-    try {
-      if (campaign.enrolled) {
-        // Unenroll
-        await supabase
-          .from('user_campaigns')
-          .update({ status: 'inactive' })
-          .eq('user_id', profile.id)
-          .eq('campaign_id', campaign.id);
-      } else {
-        // Enroll
-        await supabase
-          .from('user_campaigns')
-          .upsert({
-            user_id: profile.id,
-            campaign_id: campaign.id,
-            status: 'active',
-            enrolled_at: new Date().toISOString(),
-          });
-      }
-      await fetchCampaigns(profile.id);
-    } catch (e) {
-      console.error('Toggle campaign:', e);
-    } finally {
-      setEnrolling(null);
-    }
-  };
-
-  const handleLinkAccount = async () => {
-    if (!gameAccountId) {
-      setLinkingError('Account ID is required');
-      return;
-    }
-    
-    // In a real app we'd save this to the DB
-    setLinkingError('');
-    const campaignToToggle = linkingCampaign;
-    setLinkingCampaign(null);
-    setGameAccountId('');
-    
-    await performToggle(campaignToToggle);
-  };
-
-  if (loading) {
-    return (
-      <div className="page" style={{ alignItems: 'center', justifyContent: 'center', minHeight: 300 }}>
-        <Loader2 size={24} color="var(--accent-primary)" style={{ animation: 'spin 1s linear infinite' }} />
-        <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 8 }}>Loading campaigns...</p>
-      </div>
-    );
-  }
-
-  if (linkingCampaign) {
-    return (
-      <div className="page fade-in" style={{ justifyContent: 'center', minHeight: 400 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-          <h2 style={{ fontSize: 16, fontWeight: 800 }}>Link Gaming Account</h2>
-          <button onClick={() => setLinkingCampaign(null)} style={{ background: 'none', border: 'none', color: 'var(--text-tertiary)', cursor: 'pointer' }}>
-            <X size={20} />
-          </button>
-        </div>
-        
-        <div style={{ textAlign: 'center', marginBottom: 20 }}>
-          <Gamepad2 size={48} color="#ec4899" style={{ margin: '0 auto 12px' }} />
-          <p style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-            To activate <strong>{linkingCampaign.title}</strong>, please link your gaming account ID for this service.
-          </p>
-        </div>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div>
-            <label className="label">Game Account ID / Username</label>
-            <input 
-              className="input" 
-              placeholder="e.g. PlayerOne123" 
-              value={gameAccountId}
-              onChange={(e) => setGameAccountId(e.target.value)}
-              autoFocus
-            />
-          </div>
-          
-          {linkingError && (
-            <p style={{ fontSize: 11, color: '#ef4444', fontWeight: 600 }}>{linkingError}</p>
-          )}
-
-          <button className="btn-primary" onClick={handleLinkAccount} style={{ marginTop: 8 }}>
-            Link Account & Activate
-          </button>
-        </div>
-      </div>
-    );
-  }
+  const shown = campaigns.filter((c) => c.enrolled === (tab === 'joined') && `${c.title} ${c.target_app}`.toLowerCase().includes(search.toLowerCase()))
+    .sort((a, b) => Number(!!b.is_featured) - Number(!!a.is_featured));
 
   return (
     <div className="page fade-in">
-      <div>
-        <h2 style={{ fontSize: 15, fontWeight: 900 }}>Campaigns</h2>
-        <p style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 2 }}>
-          {campaigns.filter(c => c.enrolled).length} active · {campaigns.length} available
-        </p>
+      <h1 className="title">Campaigns</h1>
+      <div className="search"><Search size={16} /><input className="input" aria-label="Search campaigns" placeholder="Search campaigns..." value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+      <div className="tabs" role="tablist">
+        {(['all', 'joined'] as const).map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{t === 'all' ? 'Available' : 'Joined'}</button>)}
       </div>
+      {message && <p role="status" className={`note ${message.bad ? 'bad' : 'good'}`}>{message.text}</p>}
 
-      {campaigns.length === 0 && (
-        <div style={{ textAlign: 'center', padding: 40, color: 'var(--text-secondary)' }}>
-          <Zap size={32} style={{ opacity: 0.3, margin: '0 auto 8px' }} />
-          <p style={{ fontSize: 12 }}>No campaigns available</p>
-        </div>
-      )}
+      {loading ? <div className="empty" role="status"><Loader2 size={24} className="spin" />Loading campaigns…</div>
+        : !shown.length ? <div className="empty"><Zap size={32} />{tab === 'joined' ? 'You have not joined a campaign yet.' : 'No campaigns found.'}</div> : null}
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {campaigns.map((campaign: any) => {
-          const isRecentlyActive = recentActivity?.some((s: any) => 
-            s.campaign_id === campaign.id && (new Date().getTime() - new Date(s.session_end).getTime() < 5 * 60 * 1000)
-          );
-          const isActiveAndTracking = campaign.enrolled && isTracking && isRecentlyActive;
-          
-          const enrollment = campaign.enrollment;
-          const dataTracked = Number(enrollment?.data_consumed_gb || 0).toFixed(4);
-          const nrtEarned = Number((enrollment?.nrt_earned || 0) + (enrollment?.unclaimed_nrt || 0)).toFixed(10);
-          
-          return (
-            <div
-              key={campaign.id}
-              style={{
-                position: 'relative',
-                background: 'var(--bg-card)',
-                border: `1px solid ${campaign.enrolled ? 'rgba(99,102,241,0.3)' : 'var(--glass-border)'}`,
-                borderRadius: 12,
-                padding: 12,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 10,
-                transition: 'all 0.2s ease',
-              }}
-            >
-              {/* Campaign Icon / Logo */}
-              <div style={{ position: 'relative', flexShrink: 0 }}>
-                <div style={{
-                  width: 40, height: 40, borderRadius: 10,
-                  background: campaign.logo_url ? 'transparent' : (campaign.enrolled ? 'rgba(99,102,241,0.15)' : 'rgba(255,255,255,0.04)'),
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  overflow: 'hidden',
-                  border: '1px solid var(--glass-border)'
-                }}>
-                  {campaign.logo_url ? (
-                    <img 
-                      src={campaign.logo_url} 
-                      alt="" 
-                      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                      onError={(e) => {
-                        // Fallback to text if image fails to load
-                        e.currentTarget.style.display = 'none';
-                        if (e.currentTarget.nextSibling) {
-                          (e.currentTarget.nextSibling as HTMLElement).style.display = 'flex';
-                        }
-                      }}
-                    />
-                  ) : null}
-                  
-                  {/* Fallback Initial / Icon */}
-                  <div 
-                    style={{ 
-                      display: campaign.logo_url ? 'none' : 'flex',
-                      alignItems: 'center', justifyContent: 'center',
-                      width: '100%', height: '100%',
-                      fontSize: 18, fontWeight: 800, textTransform: 'uppercase',
-                      color: campaign.enrolled ? '#6366f1' : 'var(--text-tertiary)'
-                    }}
-                  >
-                    {campaign.target_app?.[0] || campaign.title?.[0] || '?'}
-                  </div>
-                </div>
-                
-                {/* Animated Pulsing Dot for Active Tracking Campaigns */}
-                {isActiveAndTracking && (
-                  <motion.div
-                    style={{
-                      position: 'absolute',
-                      top: -4,
-                      right: -4,
-                      width: 12,
-                      height: 12,
-                      borderRadius: '50%',
-                      backgroundColor: '#10b981',
-                      border: '2px solid var(--bg-card)',
-                      zIndex: 10
-                    }}
-                    animate={{
-                      boxShadow: ['0 0 0 0 rgba(16, 185, 129, 0.7)', '0 0 0 6px rgba(16, 185, 129, 0)'],
-                    }}
-                    transition={{
-                      duration: 1.5,
-                      repeat: Infinity,
-                      ease: 'easeInOut'
-                    }}
-                  />
-                )}
+      {shown.map((c) => {
+        const on = opensOn(c), rate = Number(c.reward_rate_per_gb) || 0;
+        const counting = c.enrolled && isTracking && recentActivity.some((s) => s.campaign_id === c.id && Date.now() - new Date(s.session_end).getTime() < 5 * 60_000);
+        return (
+          <article key={c.id} className="glass card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="row">
+              <div className="logo">{c.logo_url ? <img src={c.logo_url} alt="" /> : c.title?.[0] ?? '?'}</div>
+              <div className="grow">
+                <h2 className="cut" style={{ fontSize: 16, fontWeight: 700 }}>{c.title}</h2>
+                <p className="muted cut">{c.provider_name} • <span className="accent">{c.category}</span></p>
+                {counting && <span className="badge good">Counting now</span>}
               </div>
-
-              {/* Info */}
-              <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
-                <p style={{ fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'flex', alignItems: 'center', gap: 6 }}>
-                  {campaign.title}
-                  {isActiveAndTracking && <span style={{ fontSize: 9, color: '#10b981', fontWeight: 800 }}>TRACKING</span>}
-                </p>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: 10, color: 'var(--accent-primary)', fontWeight: 600 }}>
-                    {campaign.category || 'General'}
-                  </span>
-                  <span style={{ fontSize: 10, color: 'var(--text-tertiary)' }}>•</span>
-                  {campaign.enrolled ? (
-                    <span style={{ fontSize: 10, color: 'var(--text-secondary)' }}>
-                      {dataTracked} GB tracked • {nrtEarned} NRT earned
-                    </span>
-                  ) : (
-                    <span style={{ fontSize: 10, color: 'var(--text-secondary)' }}>
-                      {Number(campaign.reward_rate_per_gb || 0).toFixed(10)} NRT/GB
-                    </span>
-                  )}
-                </div>
-                {campaign.end_date && (
-                  <p style={{ fontSize: 9, color: 'var(--text-tertiary)' }}>
-                    Ends {new Date(campaign.end_date).toLocaleDateString()}
-                  </p>
-                )}
-                {campaign.enrolled && (() => {
-                  const platformButtons = [
-                    { platform: 'steam', url: campaign.steam_url, label: 'Steam' },
-                    { platform: 'playstation', url: campaign.playstation_url, label: 'PSN' },
-                    { platform: 'xbox', url: campaign.xbox_url, label: 'Xbox' },
-                    { platform: 'oculus_vr', url: campaign.oculus_url, label: 'Oculus' },
-                    { platform: 'nintendo_switch', url: campaign.nintendo_url, label: 'Switch' },
-                    { platform: 'android', url: campaign.android_url, label: 'Android' },
-                    { platform: 'ios', url: campaign.ios_url, label: 'iOS' },
-                    { platform: 'web', url: campaign.web_url, label: 'Web' }
-                  ].filter(p => !!p.url);
-
-                  if (platformButtons.length === 0) return null;
-
-                  return (
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 4, alignItems: 'center' }}>
-                      <span style={{ fontSize: 9, color: 'var(--text-secondary)', fontWeight: 800 }}>LAUNCH:</span>
-                      {platformButtons.map(p => (
-                        <span 
-                          key={p.platform} 
-                          style={{ fontSize: 9, color: 'var(--accent-primary)', cursor: 'pointer', fontWeight: 600, background: 'rgba(99,102,241,0.1)', padding: '2px 6px', borderRadius: 4 }}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            if (['playstation', 'xbox', 'nintendo_switch', 'oculus_vr'].includes(p.platform)) {
-                               alert(`Play on ${p.label}\n\nTurn on your ${p.label} and launch ${campaign.title}. Rest assured, your telemetry tracking is actively capturing data and you will be rewarded with NRT!`);
-                            } else {
-                               window.open(p.url, '_blank');
-                            }
-                          }}
-                        >
-                          {p.label}
-                        </span>
-                      ))}
-                    </div>
-                  );
-                })()}
-              </div>
-
-              {/* Toggle */}
-              <div
-                className={`toggle ${campaign.enrolled ? 'active' : ''}`}
-                onClick={() => enrolling !== campaign.id && handleToggle(campaign)}
-                style={{ opacity: enrolling === campaign.id ? 0.5 : 1, pointerEvents: enrolling === campaign.id ? 'none' : 'auto' }}
-              >
-                <div className="toggle-dot" />
+              <div style={{ textAlign: 'right' }}>
+                <strong className="accent" style={{ fontSize: 14 }}><NrtAmount value={rate} hideUnit /></strong>
+                <p style={{ fontSize: 9, fontWeight: 700, color: 'var(--text-secondary)' }}>NRT / GB</p>
               </div>
             </div>
-          );
-        })}
-      </div>
+            <div className="track"><i style={{ width: `${Math.min(100, (Number(c.budget_spent || 0) / (Number(c.total_budget) || 1)) * 100)}%` }} /></div>
+            {c.enrolled ? (
+              <>
+                <p className="note" style={{ display: 'flex', gap: 8 }}><Info size={14} className="accent" style={{ flexShrink: 0, marginTop: 2 }} />
+                  <span>{c.network_id ? <>Use the <b className="accent">{c.target_app}</b> network to start earning NRT.</> : <>Open <b className="accent">{c.target_app}</b> and use it to start earning NRT.</>}</span></p>
+                <div className="between" style={{ fontSize: 12 }}>
+                  <span className="muted">Data <b style={{ color: 'var(--text-primary)' }}>{Number(c.enrollment?.data_consumed_gb || 0).toFixed(6)} GB</b></span>
+                  <b className="accent"><NrtAmount value={c.enrollment?.nrt_earned} showSign /></b>
+                </div>
+                <div className="between">
+                  <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                    {on.map((p) => <button key={p.id} className="chip" onClick={() => CONSOLES.includes(p.id) ? setTip((t) => (t === c.id + p.id ? '' : c.id + p.id)) : void window.open(p.to, '_blank', 'noopener')}>{NAMES[p.id]}</button>)}
+                  </div>
+                  <button className="round bad" aria-label={`Leave ${c.title}`} title="Leave campaign" disabled={!!busy} onClick={() => void leave(c)}>{busy === c.id ? <Loader2 size={16} className="spin" /> : <MinusCircle size={16} />}</button>
+                </div>
+                {on.filter((p) => tip === c.id + p.id).map((p) => <p key={p.id} role="status" className="note">Start {c.title} on your {NAMES[p.id]} with the account you linked. The game reports your play time, not this extension.</p>)}
+              </>
+            ) : (
+              <button className="btn-primary" disabled={!!busy} onClick={() => { setMessage(null); if (isGameCategory(c.category)) setGame(c); else void join(c); }}>
+                {busy === c.id ? <Loader2 size={16} className="spin" /> : <Play size={16} />} Join Campaign
+              </button>
+            )}
+          </article>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Only a game needs a player ID, so its maker can tell who played. */
+function GameAccount({ userId, campaign, busy, onBack, onJoin }: { userId: string; campaign: any; busy: boolean; onBack: () => void; onJoin: () => void }) {
+  const platforms = gamePlatforms(campaign);
+  const [linked, setLinked] = useState<string[] | null>(null), [platform, setPlatform] = useState(platforms[0]), [name, setName] = useState(''), [error, setError] = useState(''), [saving, setSaving] = useState(false);
+  const load = async () => { const { data } = await supabase.from('gaming_accounts').select('platform').eq('user_id', userId); setLinked((data ?? []).map((a) => a.platform)); };
+  useEffect(() => { void load(); }, []);
+  const problem = gameIdProblem(platform, name), has = !!linked?.some((p) => platforms.includes(p));
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true); setError('');
+    const { error } = await supabase.from('gaming_accounts').insert({ user_id: userId, platform, platform_username: name.trim(), display_name: NAMES[platform] });
+    if (error) setError(gameAccountError(error)); else { setName(''); await load(); }
+    setSaving(false);
+  };
+  return (
+    <div className="page fade-in">
+      <div className="row"><button className="round" aria-label="Back" onClick={onBack}><ArrowLeft size={18} /></button><h1 className="title" style={{ fontSize: 20 }}>Connect Account</h1></div>
+      <p className="note">Where do you play <b>{campaign.title}</b>? Add your username on at least one platform.</p>
+      <form className="glass card" onSubmit={save} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div><label className="label" htmlFor="platform">Platform</label>
+          <select id="platform" className="input" value={platform} onChange={(e) => { setPlatform(e.target.value); setError(''); }}>{platforms.map((p) => <option key={p} value={p}>{NAMES[p]}{linked?.includes(p) ? ' (connected)' : ''}</option>)}</select></div>
+        {linked?.includes(platform) ? <p className="note good">Your {NAMES[platform]} account is connected.</p> : (
+          <><div><label className="label" htmlFor="player">{GAME_IDS[platform].label}</label>
+            <input id="player" className="input" placeholder={GAME_IDS[platform].example} value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" /></div>
+          {(error || problem) && <p role="alert" className="note bad">{error || problem}</p>}
+          <button className="btn-secondary" disabled={saving || !name.trim() || !!problem}>{saving && <Loader2 size={16} className="spin" />} Add account</button></>
+        )}
+      </form>
+      <button className="btn-primary" disabled={!has || busy} onClick={onJoin}>{busy && <Loader2 size={16} className="spin" />} Join Campaign</button>
     </div>
   );
 }

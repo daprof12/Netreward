@@ -1,551 +1,152 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Search, Wallet, CheckCircle, XCircle, AlertCircle, Clock, FileText, X, MapPin } from 'lucide-react';
+import { useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { btn, Facts, Kind, List, Note, PageHead, Stats, Tabs, Tag, Two, Window, type Tone } from '@/components/admin/list';
+import { count, countryOf, loadAll, sum, useRows, words } from '@/lib/adminList';
+import { confirmAction } from '@/lib/confirm';
+import { readableId, readableText } from '@/lib/readableId';
 import { supabase } from '@/lib/supabase';
-import LocationSearch from '@/components/LocationSearch';
+import { cash, daysAgo, message, nrt, ui, when } from '@/lib/treasury';
 import { useToastStore } from '@/stores/useToastStore';
 import { usePageTitle } from '@/hooks/usePageTitle';
 
-interface WithdrawalRequest {
-  id: string;
-  user_id: string;
-  amount_nrt: number;
-  amount_fiat: number;
-  fee_fiat?: number;
-  currency: string;
-  status: string;
-  withdrawal_type?: 'fiat' | 'crypto';
-  crypto_address?: string;
-  created_at: string;
-  processed_at: string | null;
-  payment_method_id: string;
-  users?: { email: string };
-  user_payment_methods?: {
-    account_number: string;
-    account_name: string;
-    platform_banks?: { name: string };
-  };
-  // Mapped UI fields
-  userEmail: string;
-  accountName: string;
-  accountNumber: string;
-  bankName: string;
-  country: string;
+interface Withdrawal {
+  id: string; user_id: string; user_email: string | null; user_country: string | null; amount_nrt: number; amount_fiat: number | null; fee_fiat: number | null; currency: string | null; status: string; withdrawal_type: string | null; crypto_address: string | null;
+  bank_name: string | null; account_name_cached: string | null; account_number_cached: string | null; account_name_checked?: boolean | null; created_at: string; processed_at: string | null; payout_signature: string | null; transaction_id: string | null; paidFrom?: string; tax?: { tax_amount: number; tax_rate_applied: number; tax_label: string | null };
 }
+interface Purchase { id: string; amount: number; description: string | null; status: string; created_at: string; user_email: string | null; user_display_name: string | null; user_country: string | null }
+interface Account { id: string; provider_name: string; currency: string; fiat_balance: number; status: string }
 
-interface DepositTransaction {
-  id: string;
-  amount: number;
-  description: string;
-  status: string;
-  created_at: string;
-  user_email: string;
-  country: string;
+const STATUS: Record<string, [string, Tone]> = { pending: ['Waiting for you', 'warn'], processing: ['Being sent', 'info'], liquidity_failed: ['Not enough money', 'bad'], completed: ['Paid', 'good'], processed: ['Paid', 'good'], failed: ['Failed, given back', 'bad'], rejected: ['Refused, given back', 'plain'], cancelled: ['Cancelled', 'plain'] };
+const WAITING = ['pending', 'processing', 'liquidity_failed'], PAID = ['completed', 'processed'];
+const REASONS = ['The name on the bank account does not match your account.', 'The account number is not valid.', 'The wallet address is not valid.', 'Please finish your identity check first.'];
+const crypto = (w: Withdrawal) => w.withdrawal_type === 'crypto';
+const pays = (w: Withdrawal) => (crypto(w) ? nrt(w.amount_nrt) : cash(Number(w.amount_fiat ?? 0), w.currency || 'USD'));
+const via = (p: Purchase) => p.description?.match(/via\s+(.+)$/i)?.[1] ?? 'Unknown';
+/** The bank did not confirm the account name (script 42). */
+const unchecked = (w: Withdrawal) => !crypto(w) && w.account_name_checked !== true;
+const Status = ({ s }: { s: string }) => { const [l, t] = STATUS[s] ?? [words(s), 'plain' as Tone]; return <Tag tone={t}>{l}</Tag>; };
+
+async function loadWithdrawals(): Promise<Withdrawal[]> {
+  const [rows, audits, taxes] = await Promise.all([
+    loadAll<Withdrawal>((a, b) => supabase.from('withdrawal_requests').select('*').order('created_at', { ascending: false }).order('id').range(a, b)),
+    // Extra details. The requests are still shown when one of these cannot be read.
+    loadAll<any>((a, b) => supabase.from('payout_audits').select('withdrawal_id, gateway_liquidity(provider_name)').range(a, b)).catch(() => []),
+    loadAll<any>((a, b) => supabase.from('tax_deductions').select('transaction_id, tax_amount, tax_rate_applied, tax_label').range(a, b)).catch(() => []),
+  ]);
+  const from = new Map(audits.map(a => [a.withdrawal_id, a.gateway_liquidity?.provider_name])), tax = new Map(taxes.map(t => [t.transaction_id, t]));
+  return rows.map(w => ({ ...w, paidFrom: from.get(w.id), tax: w.transaction_id ? tax.get(w.transaction_id) : undefined }));
 }
+const loadPurchases = () => loadAll<Purchase>((a, b) => supabase.from('transactions').select('id, amount, description, status, created_at, user_email, user_display_name, user_country').ilike('description', 'Instant Purchase%').order('created_at', { ascending: false }).order('id').range(a, b));
+const loadAccounts = () => loadAll<Account>((a, b) => supabase.from('gateway_liquidity').select('id, provider_name, currency, fiat_balance, status').order('provider_name').range(a, b));
 
 export default function AdminWithdrawals() {
   usePageTitle('Admin — Withdrawals');
-  const [requests, setRequests] = useState<WithdrawalRequest[]>([]);
-  const [deposits, setDeposits] = useState<DepositTransaction[]>([]);
-  const [activeTab, setActiveTab] = useState<'withdrawals' | 'deposits'>('withdrawals');
-  const [treasuryBalance, setTreasuryBalance] = useState(0);
-  const [liquidityPools, setLiquidityPools] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('All');
-  const [countryFilter, setCountryFilter] = useState('Global');
-  const [selectedReq, setSelectedReq] = useState<WithdrawalRequest | null>(null);
-  const [actionLoading, setActionLoading] = useState(false);
   const { showToast } = useToastStore();
+  const [params, setParams] = useSearchParams(), tab = params.get('tab') === 'purchases' ? 'purchases' : 'withdrawals';
+  const data = useRows(loadWithdrawals, ['withdrawal_requests']), bought = useRows(loadPurchases, ['transactions']), accounts = useRows(loadAccounts, ['treasury_low']);
+  const rows = data.rows ?? [], waiting = rows.filter(w => WAITING.includes(w.status)), paid = rows.filter(w => PAID.includes(w.status) && Date.now() - +new Date(w.processed_at ?? w.created_at) < 30 * 864e5);
+  const purchases = (bought.rows ?? []).filter(p => p.status === 'completed' && Date.now() - +new Date(p.created_at) < 30 * 864e5);
+  const [picked, setPicked] = useState<Record<string, string>>({ group: 'waiting' });
+  const [openId, setOpenId] = useState<string | null>(null), [why, setWhy] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false), [p, setP] = useState<Purchase | null>(null);
+  const w = rows.find(x => x.id === openId) ?? null;
+  const reload = () => { void data.reload(); void bought.reload(); void accounts.reload(); };
+  /** Money that waits in one currency, next to what the accounts hold. */
+  const need = (currency: string) => sum(waiting.filter(x => !crypto(x) && x.currency === currency), x => x.amount_fiat);
 
-  // Disbursement mode: 'auto' or 'manual'
-  const [disbursementMode, setDisbursementMode] = useState('manual');
-
-  useEffect(() => {
-    (async () => {
-      const { data } = await supabase.from('kv_settings').select('value').eq('key', 'withdrawal_disbursement_mode').single();
-      if (data?.value) setDisbursementMode(data.value);
-    })();
-  }, []);
-
-  const toggleDisbursementMode = async () => {
-    const newMode = disbursementMode === 'manual' ? 'auto' : 'manual';
-    await supabase.from('kv_settings').upsert({ key: 'withdrawal_disbursement_mode', value: newMode });
-    setDisbursementMode(newMode);
-    showToast(`Disbursement mode set to ${newMode}`, 'success');
-  };
-
-  const fetchLiquidity = useCallback(async () => {
+  const decide = async (to: 'completed' | 'failed' | 'rejected') => {
+    if (!w) return;
+    if (to !== 'completed' && why.trim().length < 5) return setError('Write a reason. The person reads it next to the refund.');
+    setError('');
+    const again = w.status === 'processing', onChain = crypto(w) && to === 'completed';
+    if (!again && !(await confirmAction({
+      title: to !== 'completed' ? 'Give the NRT back?' : onChain ? 'Send this NRT now?' : 'Did you send this money?',
+      message: to !== 'completed' ? 'The person gets the NRT back with your reason. This is final.' : onChain ? 'The tokens leave the company wallet on Solana. This cannot be undone.' : 'Say yes only after the bank transfer is made. The app does not send the money itself. This is final.',
+      details: to !== 'completed' ? [['Goes back', nrt(w.amount_nrt)], ['To', w.user_email ?? 'Unknown']] : onChain ? [['Amount', nrt(w.amount_nrt)], ['Address', w.crypto_address ?? '']] : [['Amount', pays(w)], ['Bank', w.bank_name ?? '–'], ['Name', `${w.account_name_cached ?? '–'}${unchecked(w) ? ' (not checked)' : ''}`], ['Number', w.account_number_cached ?? '–']],
+      confirmLabel: to !== 'completed' ? 'Give back' : onChain ? 'Send' : 'Yes, it is sent', danger: to !== 'completed' || onChain,
+    }))) return;
+    setBusy(true);
     try {
-      const { data: treasury } = await supabase.from('admin_treasury').select('nrt_balance').limit(1).maybeSingle();
-      if (treasury) setTreasuryBalance(treasury.nrt_balance || 0);
-
-      const { data: pools } = await supabase.from('gateway_liquidity').select('*').order('provider_name');
-      if (pools) setLiquidityPools(pools);
-    } catch (e) {
-      console.error('Fetch liquidity:', e);
-    }
-  }, []);
-
-  const fetchRequests = useCallback(async () => {
-    setLoading(true);
-    try {
-      const { data, error } = await supabase
-        .from('withdrawal_requests')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .limit(500);
-
-      if (error) throw error;
-      
-      setRequests((data || []).map((r: any) => ({
-        ...r,
-        userEmail: r.user_email || r.users?.email || 'Unknown',
-        country: r.user_country || r.users?.country || 'Unknown',
-        accountName: r.account_name_cached || r.user_payment_methods?.account_name || 'N/A',
-        accountNumber: r.account_number_cached || r.user_payment_methods?.account_number || 'N/A',
-        bankName: r.bank_name || r.user_payment_methods?.platform_banks?.name || 'N/A'
-      })));
-    } catch (e: any) {
-      console.error('Fetch withdrawals:', e);
-      showToast('Failed to load withdrawals', 'danger');
-    } finally {
-      setLoading(false);
-    }
-  }, [showToast]);
-
-  const fetchDeposits = useCallback(async () => {
-    try {
-      const { data, error } = await supabase
-        .from('transactions')
-        .select('*')
-        .ilike('description', 'Instant Purchase%')
-        .order('created_at', { ascending: false })
-        .limit(500);
-
-      if (error) throw error;
-      
-      setDeposits((data || []).map((d: any) => ({
-        id: d.id,
-        amount: d.amount,
-        description: d.description,
-        status: d.status,
-        created_at: d.created_at,
-        user_email: d.user_email || d.wallets?.users?.email || 'Unknown',
-        country: d.user_country || d.wallets?.users?.country || 'Unknown'
-      })));
-    } catch (e) {
-      console.error('Fetch deposits:', e);
-    }
-  }, []);
-
-  useEffect(() => { 
-    fetchRequests(); 
-    fetchDeposits();
-    fetchLiquidity();
-  }, [fetchRequests, fetchDeposits, fetchLiquidity]);
-
-  const filteredWithdrawals = useMemo(() => requests.filter(r => {
-    const q = search.toLowerCase();
-    const matchQ = !q || r.userEmail.toLowerCase().includes(q) || r.id.toLowerCase().includes(q) || r.accountName.toLowerCase().includes(q) || r.country.toLowerCase().includes(q);
-    const matchStatus = statusFilter === 'All' || r.status === statusFilter;
-    const matchCountry = countryFilter === 'Global' || r.country === countryFilter;
-    return matchQ && matchStatus && matchCountry;
-  }), [requests, search, statusFilter, countryFilter]);
-
-  const filteredDeposits = useMemo(() => deposits.filter(d => {
-    const q = search.toLowerCase();
-    const matchQ = !q || d.user_email.toLowerCase().includes(q) || d.id.toLowerCase().includes(q) || d.description.toLowerCase().includes(q) || d.country.toLowerCase().includes(q);
-    const matchStatus = statusFilter === 'All' || d.status === statusFilter;
-    const matchCountry = countryFilter === 'Global' || d.country === countryFilter;
-    return matchQ && matchStatus && matchCountry;
-  }), [deposits, search, statusFilter, countryFilter]);
-
-  const handleAction = async (id: string, targetStatus: string) => {
-    if (!confirm(`Are you sure you want to mark this withdrawal as ${targetStatus}?`)) return;
-    
-    setActionLoading(true);
-    try {
-      const reason = targetStatus === 'rejected' ? 'Rejected by admin' : (targetStatus === 'failed' ? 'Processing failed' : null);
-      
-      // If it's a crypto withdrawal and we're processing it, trigger the edge function first
-      if (selectedReq?.withdrawal_type === 'crypto' && targetStatus === 'completed') {
-        const { data: mintData } = await supabase.from('kv_settings').select('value').eq('key', 'nrt_mint_address').single();
-        if (!mintData || !mintData.value) throw new Error('NRT Mint Address not configured');
-
-        // Fetch user wallet ID
-        const { data: walletData } = await supabase.from('wallets').select('id').eq('user_id', selectedReq.user_id).single();
-        if (!walletData) throw new Error('User wallet not found');
-
-        const { data: edgeData, error: edgeError } = await supabase.functions.invoke('dispense-nrt', {
-          body: {
-            amount_nrt: selectedReq.amount_nrt,
-            solana_address: selectedReq.crypto_address,
-            nrt_mint_address: mintData.value,
-            user_id: selectedReq.user_id,
-            wallet_id: walletData.id
-          }
-        });
-
-        if (edgeError || !edgeData?.success) {
-          throw new Error(edgeError?.message || edgeData?.error || 'Failed to dispense tokens on-chain');
-        }
-      }
-
-      const { data, error } = await supabase.rpc('admin_process_withdrawal', {
-        p_withdrawal_id: id,
-        p_status: targetStatus,
-        p_reason: reason
-      });
-
-      if (error) throw error;
-      if (data && data.success) {
-        showToast(`Withdrawal marked as ${targetStatus}${data.refunded ? ' (NRT Refunded)' : ''}`, 'success');
-        fetchRequests();
-        fetchLiquidity();
-        setSelectedReq(null);
+      if (onChain) {
+        // The server reads the amount and address itself, and can never pay the same request twice.
+        const { data: r, error: e } = await supabase.functions.invoke('dispense-nrt', { body: { withdrawal_id: w.id } });
+        if (e || !r?.success) { const reply = await (e as any)?.context?.json?.().catch(() => null); throw new Error(r?.error || reply?.error || e?.message || 'The tokens could not be sent.'); }
+        showToast('NRT sent. The person was told.', 'success');
       } else {
-        throw new Error('Action failed on backend');
+        const { data: r, error: e } = await supabase.rpc('admin_process_withdrawal', { p_withdrawal_id: w.id, p_status: to, p_reason: to === 'completed' ? null : `Refund of your withdrawal: ${why.trim()}` });
+        if (e) throw e;
+        if (!r?.success) throw new Error('Nothing was changed. Refresh the page and try again.');
+        showToast(r.refunded ? 'The NRT is back with the person.' : 'Marked as paid. The person was told.', 'success');
       }
-    } catch (e: any) {
-      console.error('Process error:', e);
-      showToast(e.message || 'Failed to process withdrawal', 'danger');
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case 'completed': return <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase bg-green-500/20 text-green-500">Completed</span>;
-      case 'pending': return <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase bg-amber-500/20 text-amber-500">Pending</span>;
-      case 'failed': return <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase bg-red-500/20 text-red-500">Failed</span>;
-      case 'rejected': return <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase bg-gray-500/20 text-gray-400">Rejected</span>;
-      default: return <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase bg-bg-secondary text-text-secondary">{status}</span>;
-    }
+      setOpenId(null);
+    } catch (e) { setError(message(e)); }
+    finally { setBusy(false); reload(); }
   };
 
   return (
-    <motion.div className="space-y-5" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-      <div className="flex justify-between items-end flex-wrap gap-4">
-        <div>
-          <h1 className="text-2xl font-black">Fiat Management</h1>
-          <p className="text-sm text-text-secondary">Treasury, Liquidity, and automated transactions</p>
-        </div>
-        <div className="flex items-center gap-3">
-          {/* Disbursement Mode Toggle */}
-          <div className="flex items-center gap-2 bg-bg-secondary border border-glass-border rounded-xl px-3 py-2">
-            <span className="text-xs font-bold text-text-secondary">Disbursement:</span>
-            <button onClick={toggleDisbursementMode}
-              className={`relative w-20 h-7 rounded-full transition-colors ${disbursementMode === 'auto' ? 'bg-emerald-500' : 'bg-gray-600'}`}>
-              <div className={`absolute top-0.5 w-6 h-6 rounded-full bg-white shadow transition-transform ${disbursementMode === 'auto' ? 'translate-x-[52px]' : 'translate-x-0.5'}`} />
-              <span className={`absolute inset-0 flex items-center text-[10px] font-black text-white ${disbursementMode === 'auto' ? 'justify-start pl-2' : 'justify-end pr-2'}`}>
-                {disbursementMode === 'auto' ? 'AUTO' : 'MANUAL'}
-              </span>
-            </button>
-          </div>
-          <div className="flex bg-bg-secondary p-1 rounded-xl border border-glass-border">
-            {[
-              { id: 'withdrawals', label: 'Withdrawals' },
-              { id: 'deposits', label: 'Instant Purchases' }
-            ].map(tab => (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id as any)}
-                className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${
-                  activeTab === tab.id ? 'bg-accent-primary text-white shadow-lg shadow-accent-primary/20' : 'text-text-secondary hover:text-text-primary'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
+    <div className="space-y-5">
+      <PageHead title="Fiat Management" sub="Withdrawals you pay out, and NRT that people bought." busy={data.busy || bought.busy} reload={reload}><Link to="/admin/config/treasury" className={btn.soft}>Treasury</Link></PageHead>
+      <Stats ready={!!data.rows && !!bought.rows} items={[
+        { label: 'Waiting to be paid', value: String(waiting.length), warn: waiting.length > 0, note: waiting.length ? `Oldest: ${daysAgo(waiting.at(-1)!.created_at)}` : 'Nothing to do', pick: () => { setParams({}, { replace: true }); setPicked({ group: 'waiting' }); } },
+        { label: 'NRT in those requests', value: nrt(sum(waiting, x => x.amount_nrt)), note: 'Already taken from the wallets' },
+        { label: 'Paid out in 30 days', value: nrt(sum(paid, x => x.amount_nrt)), note: count(paid.length, 'withdrawal'), pick: () => { setParams({}, { replace: true }); setPicked({ group: 'paid' }); } },
+        { label: 'Bought in 30 days', value: nrt(sum(purchases, x => x.amount)), note: count(purchases.length, 'purchase'), pick: () => setParams({ tab: 'purchases' }, { replace: true }) },
+      ]} />
+      {accounts.error ? <Note tone="bad">The cash accounts could not be loaded: {accounts.error}</Note> : !!accounts.rows?.length && <section className={`${ui.card} p-4`} aria-label="Cash accounts"><h2 className="font-bold">Money to pay from</h2>
+        <ul className="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-6 mt-2">{accounts.rows.map(a => { const n = need(a.currency), have = sum(accounts.rows!.filter(x => x.currency === a.currency && x.status === 'active'), x => x.fiat_balance); return <li key={a.id} className="flex justify-between items-center gap-3 py-2 text-sm border-b border-glass-border"><Two top={a.provider_name} under={a.status === 'active' ? (n > have ? `Too little: ${cash(n, a.currency)} waits` : undefined) : 'Switched off'} /><b className={`text-right tabular-nums ${n > have ? ui.bad : ''}`}>{cash(Number(a.fiat_balance), a.currency)}</b></li>; })}</ul></section>}
+      <Tabs label="Fiat" on={tab} pick={k => setParams(k === 'purchases' ? { tab: k } : {}, { replace: true })} items={[['withdrawals', 'Withdrawals', waiting.length], ['purchases', 'Purchases']]} />
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="glass p-4 rounded-2xl border border-glass-border bg-gradient-to-br from-accent-primary/20 to-purple-500/20">
-          <div className="flex items-center gap-2 mb-2">
-            <div className="w-8 h-8 rounded-full bg-accent-primary/20 flex items-center justify-center"><Wallet size={16} className="text-accent-primary" /></div>
-            <p className="text-xs font-bold text-accent-primary uppercase tracking-wider">Platform Treasury</p>
-          </div>
-          <h3 className="text-2xl font-black text-text-primary mt-1">{treasuryBalance.toLocaleString(undefined, { maximumFractionDigits: 7 })} NRT</h3>
-          <p className="text-[10px] text-text-secondary mt-1">Total accumulated wealth</p>
-        </div>
-        
-        {[
-          { icon: Clock, label: 'Pending Requests', value: requests.filter(r => r.status === 'pending').length.toString(), color: '#F59E0B', bg: 'bg-amber-500/10' },
-          { icon: CheckCircle, label: 'Completed', value: requests.filter(r => r.status === 'completed').length.toString(), color: '#10B981', bg: 'bg-emerald-500/10' },
-          { icon: AlertCircle, label: 'Failed/Rejected', value: requests.filter(r => ['failed', 'rejected'].includes(r.status)).length.toString(), color: '#EF4444', bg: 'bg-red-500/10' },
-        ].map(({ icon: Icon, label, value, color, bg }) => (
-          <div key={label} className="glass p-4 rounded-2xl border border-glass-border">
-            <div className={`w-9 h-9 rounded-full ${bg} flex items-center justify-center mb-2`}>
-              <Icon size={18} style={{ color }} />
-            </div>
-            <p className="text-xs text-text-secondary font-medium">{label}</p>
-            <h3 className="text-xl font-bold text-text-primary mt-0.5">{value}</h3>
-          </div>
-        ))}
-      </div>
+      {tab === 'withdrawals' ? <List key="w" data={data} name="Withdrawals" id={x => x.id} hint="Email, bank name, account or number" picked={picked} setPicked={setPicked} date={x => x.created_at} start={params.get('q') ?? ''}
+        find={x => [x.user_email, x.bank_name, x.account_name_cached, x.account_number_cached, x.crypto_address]} ids={x => [x.id]}
+        filters={[
+          { key: 'group', label: 'State', of: x => (WAITING.includes(x.status) ? 'waiting' : PAID.includes(x.status) ? 'paid' : 'back'), names: { waiting: 'Waiting', paid: 'Paid', back: 'Not paid, given back' }, order: ['waiting', 'paid', 'back'] },
+          { key: 'way', label: 'Sent by', of: x => (crypto(x) ? 'crypto' : 'bank'), names: { crypto: 'Solana', bank: 'Bank' } }, { key: 'cur', label: 'Currency', of: x => (crypto(x) ? 'NRT' : x.currency || 'USD') }, { key: 'country', label: 'Country', of: x => countryOf(x.user_country) },
+        ]}
+        total={x => `${count(x.length, 'withdrawal')}, ${nrt(sum(x, y => y.amount_nrt))}`}
+        columns={[
+          { head: 'Person', sort: x => x.user_email ?? '', cell: x => <Two top={x.user_email || 'Deleted account'} under={`${readableId('WDR', x.id)}, ${countryOf(x.user_country)}`} /> },
+          { head: 'Status', phone: 'side', sort: x => x.status, cell: x => <Status s={x.status} /> },
+          { head: 'Sent by', cell: x => <><Kind>{crypto(x) ? 'Solana' : x.bank_name || 'Bank'}</Kind>{unchecked(x) && WAITING.includes(x.status) && <p className="text-xs text-text-secondary mt-1">Name not checked</p>}</> },
+          { head: 'Person gets', right: true, sort: x => Number(x.amount_nrt), cell: x => <Two top={pays(x)} under={crypto(x) ? undefined : `for ${nrt(x.amount_nrt)}`} /> },
+          { head: 'Asked', sort: x => x.created_at, cell: x => <span className="whitespace-nowrap">{when(x.created_at)}</span> },
+        ]}
+        open={x => { setOpenId(x.id); setWhy(''); setError(''); }} openLabel={x => (x.status === 'pending' ? 'Decide' : 'Open')}
+        file={{ name: 'netreward-withdrawals', head: ['Withdrawal', 'Email', 'Country', 'NRT', 'Amount', 'Fee', 'Currency', 'Sent by', 'Bank', 'Name', 'Name checked', 'Number or address', 'Status', 'Asked', 'Decided', 'Solana signature'], row: x => [readableId('WDR', x.id), x.user_email, countryOf(x.user_country), Number(x.amount_nrt), x.amount_fiat, x.fee_fiat, crypto(x) ? 'NRT' : x.currency, crypto(x) ? 'Solana' : 'Bank', x.bank_name, x.account_name_cached, crypto(x) ? '' : unchecked(x) ? 'No' : 'Yes', crypto(x) ? x.crypto_address : x.account_number_cached, x.status, x.created_at, x.processed_at, x.payout_signature] }}
+        empty="Nobody has asked for a withdrawal yet." />
+      : <List key="p" data={bought} name="Purchases" id={x => x.id} hint="Person or number" date={x => x.created_at} find={x => [x.user_email, x.user_display_name, readableText(x.description)]} ids={x => [x.id]}
+        filters={[{ key: 'status', label: 'Status', of: x => x.status, names: words }, { key: 'via', label: 'Paid with', of: via }, { key: 'country', label: 'Country', of: x => countryOf(x.user_country) }]}
+        total={x => `${count(x.length, 'purchase')}, ${nrt(sum(x.filter(y => y.status === 'completed'), y => y.amount))} paid`}
+        columns={[
+          { head: 'Person', cell: x => <Two top={x.user_display_name || x.user_email || 'Deleted account'} under={x.user_display_name ? x.user_email : undefined} /> },
+          { head: 'Status', phone: 'side', sort: x => x.status, cell: x => <Tag tone={x.status === 'completed' ? 'good' : x.status === 'pending' ? 'warn' : 'bad'}>{x.status === 'completed' ? 'Paid' : words(x.status)}</Tag> },
+          { head: 'Paid with', cell: x => <Kind>{via(x)}</Kind> }, { head: 'Amount', right: true, sort: x => Number(x.amount), cell: x => <b>{nrt(x.amount)}</b> },
+          { head: 'Country', phone: 'hide', cell: x => countryOf(x.user_country) }, { head: 'Date', sort: x => x.created_at, cell: x => <span className="whitespace-nowrap">{when(x.created_at)}</span> },
+        ]}
+        open={setP}
+        file={{ name: 'netreward-purchases', head: ['Purchase', 'Person', 'Email', 'Country', 'NRT', 'Paid with', 'Status', 'Date'], row: x => [readableId('DEP', x.id), x.user_display_name, x.user_email, countryOf(x.user_country), Number(x.amount), via(x), x.status, x.created_at] }}
+        empty="Nobody has bought NRT in the app yet." />}
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {liquidityPools.map(pool => (
-          <div key={pool.id} className="glass p-4 rounded-2xl border border-glass-border flex justify-between items-center">
-            <div>
-              <p className="text-xs text-text-secondary font-medium">{pool.provider_name} Pool</p>
-              <p className="text-lg font-bold text-text-primary mt-0.5">{pool.currency} {pool.fiat_balance.toLocaleString()}</p>
-            </div>
-            <span className={`px-2 py-1 rounded-md text-[10px] font-bold uppercase ${pool.status === 'active' ? 'bg-green-500/20 text-green-500' : 'bg-red-500/20 text-red-500'}`}>
-              {pool.status}
-            </span>
-          </div>
-        ))}
-        {liquidityPools.length === 0 && (
-          <div className="col-span-3 text-center text-sm text-text-secondary py-4 glass rounded-2xl border border-glass-border">No gateway liquidity pools configured.</div>
-        )}
-      </div>
-
-      <div className="flex flex-wrap gap-3">
-        <div className="relative flex-1 min-w-[200px]">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" />
-          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by email, name, country or ID..."
-            className="w-full bg-bg-secondary border border-glass-border rounded-xl pl-9 pr-4 py-2.5 text-sm text-text-primary focus:outline-none focus:border-accent-primary" />
-        </div>
-        <div className="min-w-[200px] flex-1 sm:flex-none">
-          <LocationSearch value={countryFilter} onChange={setCountryFilter} />
-        </div>
-        <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="bg-bg-secondary border border-glass-border rounded-xl px-3 py-2.5 text-sm text-text-primary outline-none min-w-[150px]">
-          <option value="All">All Statuses</option>
-          <option value="pending">Pending</option>
-          <option value="completed">Completed</option>
-          <option value="failed">Failed</option>
-          <option value="rejected">Rejected</option>
-        </select>
-      </div>
-
-      <div className="bg-bg-card border border-glass-border rounded-xl overflow-hidden">
-        <div className="overflow-x-auto">
-          {activeTab === 'withdrawals' ? (
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-glass-border bg-bg-secondary">
-                  <th className="text-left px-4 py-3 text-xs font-bold text-text-secondary uppercase tracking-wider">Date</th>
-                  <th className="text-left px-4 py-3 text-xs font-bold text-text-secondary uppercase tracking-wider">User</th>
-                  <th className="text-left px-4 py-3 text-xs font-bold text-text-secondary uppercase tracking-wider">Country</th>
-                  <th className="text-left px-4 py-3 text-xs font-bold text-text-secondary uppercase tracking-wider">Amount</th>
-                  <th className="text-left px-4 py-3 text-xs font-bold text-text-secondary uppercase tracking-wider">Bank Details</th>
-                  <th className="text-left px-4 py-3 text-xs font-bold text-text-secondary uppercase tracking-wider">Status</th>
-                  <th className="text-right px-4 py-3 text-xs font-bold text-text-secondary uppercase tracking-wider">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-glass-border">
-                {loading ? (
-                  <tr><td colSpan={7} className="text-center py-12 text-text-secondary">Loading withdrawals...</td></tr>
-                ) : filteredWithdrawals.length === 0 ? (
-                  <tr><td colSpan={7} className="text-center py-12 text-text-secondary">No withdrawals found.</td></tr>
-                ) : (
-                  filteredWithdrawals.map(req => (
-                    <tr key={req.id} onClick={() => setSelectedReq(req)} className="hover:bg-bg-secondary/50 transition-colors cursor-pointer">
-                      <td className="px-4 py-3 text-text-secondary">{new Date(req.created_at).toLocaleString()}</td>
-                      <td className="px-4 py-3 text-text-primary font-medium">{req.userEmail}</td>
-                      <td className="px-4 py-3 text-text-secondary">
-                        <div className="flex items-center gap-1">
-                          <MapPin size={12} className="text-text-secondary/60" />
-                          {req.country}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="font-bold text-text-primary">
-                          {req.withdrawal_type === 'crypto' ? 'Crypto Transfer' : `${req.amount_fiat.toLocaleString()} ${req.currency}`}
-                        </div>
-                        <div className="text-xs text-text-secondary">{req.amount_nrt.toLocaleString(undefined, { maximumFractionDigits: 7 })} NRT deducted</div>
-                      </td>
-                      <td className="px-4 py-3">
-                        {req.withdrawal_type === 'crypto' ? (
-                          <>
-                            <div className="text-accent-primary font-mono text-[10px] break-all">{req.crypto_address}</div>
-                            <div className="text-[10px] text-text-secondary uppercase">Solana Network</div>
-                          </>
-                        ) : (
-                          <>
-                            <div className="text-text-primary">{req.bankName}</div>
-                            <div className="text-xs text-text-secondary">{req.accountNumber} ({req.accountName})</div>
-                          </>
-                        )}
-                      </td>
-                      <td className="px-4 py-3">{getStatusBadge(req.status)}</td>
-                      <td className="px-4 py-3 text-right">
-                        {req.status === 'pending' && (
-                          <div className="flex items-center justify-end gap-2" onClick={e => e.stopPropagation()}>
-                            <button onClick={() => handleAction(req.id, 'completed')} className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20 transition-colors" title="Approve">
-                              <CheckCircle size={14} />
-                            </button>
-                            <button onClick={() => handleAction(req.id, 'rejected')} className="p-1.5 rounded-lg bg-red-500/10 text-red-500 hover:bg-red-500/20 transition-colors" title="Reject">
-                              <XCircle size={14} />
-                            </button>
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          ) : (
-            <>
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-glass-border bg-bg-secondary">
-                    <th className="text-left px-4 py-3 text-xs font-bold text-text-secondary uppercase tracking-wider">Date</th>
-                    <th className="text-left px-4 py-3 text-xs font-bold text-text-secondary uppercase tracking-wider">User</th>
-                    <th className="text-left px-4 py-3 text-xs font-bold text-text-secondary uppercase tracking-wider">Country</th>
-                    <th className="text-left px-4 py-3 text-xs font-bold text-text-secondary uppercase tracking-wider">NRT Received</th>
-                    <th className="text-left px-4 py-3 text-xs font-bold text-text-secondary uppercase tracking-wider">Method</th>
-                    <th className="text-left px-4 py-3 text-xs font-bold text-text-secondary uppercase tracking-wider">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-glass-border">
-                  {loading ? (
-                    <tr><td colSpan={6} className="text-center py-12 text-text-secondary">Loading purchases...</td></tr>
-                  ) : filteredDeposits.length === 0 ? (
-                    <tr><td colSpan={6} className="text-center py-12 text-text-secondary">No instant purchases found.</td></tr>
-                  ) : (
-                    filteredDeposits.map(dep => {
-                      return (
-                        <tr key={dep.id} className="hover:bg-bg-secondary/50 transition-colors">
-                          <td className="px-4 py-3 text-text-secondary">{new Date(dep.created_at).toLocaleString()}</td>
-                          <td className="px-4 py-3 text-text-primary font-medium">{dep.user_email}</td>
-                          <td className="px-4 py-3 text-text-secondary">
-                            <div className="flex items-center gap-1">
-                              <MapPin size={12} className="text-text-secondary/60" />
-                              {dep.country}
-                            </div>
-                          </td>
-                          <td className="px-4 py-3 text-accent-primary font-bold">{dep.amount.toLocaleString(undefined, { maximumFractionDigits: 7 })} NRT</td>
-                          <td className="px-4 py-3 text-text-secondary text-xs">{dep.description}</td>
-                          <td className="px-4 py-3">
-                            {getStatusBadge(dep.status)}
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-              
-              {/* Removed Duplicate Gateway Tables */}
-            </>
-          )}
-        </div>
-      </div>
-
-      {/* Detail & Action Modal */}
-      <AnimatePresence>
-        {selectedReq && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onClick={() => !actionLoading && setSelectedReq(null)}>
-            <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-bg-card border border-glass-border rounded-2xl w-full max-w-lg overflow-hidden" onClick={e => e.stopPropagation()}>
-              
-              <div className="p-5 border-b border-glass-border flex justify-between items-start bg-bg-secondary">
-                <div>
-                  <h3 className="text-lg font-black flex items-center gap-2">
-                    <FileText size={20} className="text-accent-primary" /> Withdrawal Details
-                  </h3>
-                  <p className="text-sm text-text-secondary mt-1 font-mono text-[10px] break-all">ID: {selectedReq.id}</p>
-                </div>
-                <button disabled={actionLoading} onClick={() => setSelectedReq(null)} className="p-1.5 rounded-full hover:bg-glass-border transition-colors"><X size={16} /></button>
-              </div>
-
-              <div className="p-5 space-y-4">
-                <div className="flex justify-between items-center glass p-4 rounded-xl border border-glass-border">
-                  <div>
-                    <p className="text-xs text-text-secondary">
-                      {selectedReq.withdrawal_type === 'crypto' ? 'Crypto Withdrawal' : 'Net Fiat Payout'}
-                    </p>
-                    <p className="text-2xl font-black text-text-primary">
-                      {selectedReq.withdrawal_type === 'crypto' ? `${selectedReq.amount_nrt.toLocaleString(undefined, { maximumFractionDigits: 7 })} NRT` : `${selectedReq.amount_fiat.toLocaleString()} ${selectedReq.currency}`}
-                    </p>
-                    {selectedReq.withdrawal_type === 'fiat' && selectedReq.fee_fiat > 0 && (
-                      <p className="text-xs text-green-500 font-medium">+ {selectedReq.fee_fiat.toLocaleString()} {selectedReq.currency} (1.5% Fee Kept)</p>
-                    )}
-                  </div>
-                  {getStatusBadge(selectedReq.status)}
-                </div>
-
-                <div className="space-y-3">
-                  <div className="grid grid-cols-2 gap-4 text-sm">
-                    <div>
-                      <p className="text-xs text-text-secondary mb-1">User Email</p>
-                      <p className="font-medium">{selectedReq.userEmail}</p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-text-secondary mb-1">Requested At</p>
-                      <p className="font-medium">{new Date(selectedReq.created_at).toLocaleString()}</p>
-                    </div>
-                  </div>
-                  
-                  <div className="bg-bg-secondary/50 p-3 rounded-xl border border-glass-border mt-2 space-y-2 text-sm">
-                    {selectedReq.withdrawal_type === 'crypto' ? (
-                      <>
-                        <p className="font-bold text-accent-primary uppercase text-[10px] tracking-wider mb-2">Solana Destination</p>
-                        <div className="flex justify-between flex-col gap-1">
-                          <span className="text-text-secondary">Wallet Address:</span>
-                          <span className="font-mono text-xs break-all text-accent-primary">{selectedReq.crypto_address}</span>
-                        </div>
-                      </>
-                    ) : (
-                      <>
-                        <p className="font-bold text-accent-primary uppercase text-[10px] tracking-wider mb-2">Bank Transfer Details</p>
-                        <div className="flex justify-between"><span className="text-text-secondary">Bank Name:</span><span className="font-bold">{selectedReq.bankName}</span></div>
-                        <div className="flex justify-between"><span className="text-text-secondary">Account Name:</span><span className="font-bold">{selectedReq.accountName}</span></div>
-                        <div className="flex justify-between"><span className="text-text-secondary">Account No:</span><span className="font-mono font-bold tracking-wider">{selectedReq.accountNumber}</span></div>
-                      </>
-                    )}
-                  </div>
-                </div>
-
-                {selectedReq.status === 'pending' && (
-                  <div className="pt-4 mt-4 border-t border-glass-border space-y-3">
-                    <button 
-                      onClick={() => handleAction(selectedReq.id, 'completed')} 
-                      disabled={actionLoading}
-                      className="w-full flex items-center justify-center gap-2 bg-emerald-500 hover:bg-emerald-600 text-white py-3 rounded-xl font-bold transition-colors disabled:opacity-50"
-                    >
-                      <CheckCircle size={18} /> 
-                      {selectedReq.withdrawal_type === 'crypto' ? 'Approve & Send via Solana' : 'Mark as Completed'}
-                    </button>
-                    <div className="flex gap-3">
-                      <button 
-                        onClick={() => handleAction(selectedReq.id, 'failed')} 
-                        disabled={actionLoading}
-                        className="flex-1 flex items-center justify-center gap-2 bg-bg-secondary hover:bg-glass-border text-red-400 py-2.5 rounded-xl font-bold transition-colors border border-red-500/20 disabled:opacity-50"
-                      >
-                        <AlertCircle size={16} /> Fail (Refund)
-                      </button>
-                      <button 
-                        onClick={() => handleAction(selectedReq.id, 'rejected')} 
-                        disabled={actionLoading}
-                        className="flex-1 flex items-center justify-center gap-2 bg-bg-secondary hover:bg-glass-border text-text-secondary py-2.5 rounded-xl font-bold transition-colors border border-glass-border disabled:opacity-50"
-                      >
-                        <XCircle size={16} /> Reject (Refund)
-                      </button>
-                    </div>
-                  </div>
-                )}
-                
-                {selectedReq.status !== 'pending' && selectedReq.processed_at && (
-                  <div className="pt-4 mt-4 border-t border-glass-border">
-                    <p className="text-xs text-center text-text-secondary">
-                      This request was marked as <strong className="uppercase">{selectedReq.status}</strong> on {new Date(selectedReq.processed_at).toLocaleString()}
-                    </p>
-                  </div>
-                )}
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </motion.div>
+      <Window open={!!w} close={() => setOpenId(null)} title={`Withdrawal ${readableId('WDR', w?.id)}`} busy={busy}>
+        {w && <>
+          <div className="flex items-center justify-between gap-3"><div className="min-w-0"><p className="text-xs font-bold text-text-secondary">The person gets</p><p className="text-2xl font-black [overflow-wrap:anywhere]">{pays(w)}</p></div><Status s={w.status} /></div>
+          <Facts rows={[
+            ['Email', w.user_email], ['Country', countryOf(w.user_country)], ['Taken from the wallet', nrt(w.amount_nrt)], ['Fee kept', !crypto(w) && Number(w.fee_fiat) > 0 && cash(Number(w.fee_fiat), w.currency || 'USD')], ['Tax', w.tax && `${nrt(w.tax.tax_amount)}, ${w.tax.tax_rate_applied}% ${w.tax.tax_label ?? ''}`],
+            ...(crypto(w) ? [['Solana address', w.crypto_address, w.crypto_address ?? undefined]] : [['Bank', w.bank_name || 'Not given'], ['Name on the account', w.account_name_cached || 'Not given'], ['Name checked', unchecked(w) ? 'No, the person typed it' : 'Yes, by the bank'], ['Account number', w.account_number_cached || 'Not given', w.account_number_cached ?? undefined]]) as [string, string | null, string?][],
+            ['Asked', when(w.created_at)], ['Decided', w.processed_at && when(w.processed_at)], ['Paid from', w.paidFrom], ['Solana signature', w.payout_signature && `${w.payout_signature.slice(0, 10)}…`, w.payout_signature ?? undefined],
+          ]} />
+          {w.status === 'pending' && <>
+            {unchecked(w) && <Note tone="warn">The bank did not confirm this name. Compare it with the person's identity check before you pay.</Note>}
+            <button className={`${btn.good} w-full`} disabled={busy} onClick={() => decide('completed')}>{busy ? 'Working' : crypto(w) ? 'Approve and send the NRT' : 'I sent the money'}</button>
+            <section className="border-t border-glass-border pt-4 space-y-3"><h3 className="font-bold">Or give the NRT back</h3>
+              <div><label className={ui.label} htmlFor="w-why">Reason, the person reads it</label><input id="w-why" maxLength={200} className={ui.input} value={why} onChange={e => { setWhy(e.target.value); setError(''); }} /></div>
+              <div className="flex flex-wrap gap-2">{REASONS.map(x => <button key={x} type="button" className="min-h-10 px-3 rounded-lg border border-glass-border text-xs text-left hover:bg-bg-secondary" onClick={() => { setWhy(x); setError(''); }}>{x}</button>)}</div>
+              <div className="flex flex-wrap gap-2"><button className={`${btn.bad} flex-1`} disabled={busy} onClick={() => decide('rejected')}>Refuse</button><button className={`${btn.bad} flex-1`} disabled={busy} onClick={() => decide('failed')}>Payment failed</button></div>
+            </section>
+          </>}
+          {w.status === 'processing' && (crypto(w) ? <><Note>The NRT may already be sent. This button only checks that payment and never sends a second one.</Note><button className={`${btn.strong} w-full`} disabled={busy} onClick={() => decide('completed')}>{busy ? 'Checking' : 'Check the payment'}</button></> : <Note>This payment is being handled by the payment provider.</Note>)}
+          {error && <p role="alert" className={`text-sm ${ui.bad}`}>{error}</p>}
+        </>}
+      </Window>
+      <Window open={!!p} close={() => setP(null)} title="Purchase">{p && <><p className="text-2xl font-black">{nrt(p.amount)}</p><Facts rows={[['Purchase', readableId('DEP', p.id), p.id], ['Person', p.user_display_name], ['Email', p.user_email], ['Country', countryOf(p.user_country)], ['Paid with', via(p)], ['Text', readableText(p.description)], ['Status', words(p.status)], ['Date', when(p.created_at)]]} /></>}</Window>
+    </div>
   );
 }

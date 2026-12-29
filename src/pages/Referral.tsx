@@ -1,4 +1,6 @@
+import { ModalFrame } from '@/components/ui/Modal';
 import { useState } from 'react';
+import { useToastStore } from '@/stores/useToastStore';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -80,7 +82,12 @@ function buildShareTargets(link: string, code: string, bonusNrt: number) {
 export default function Referral() {
   usePageTitle('Referrals');
   const navigate = useNavigate();
-  const { referrals, referralCode, isLoading, totalReferred, totalEarned, pendingRewards, bonusNrt, condition } = useReferrals();
+  const { referrals, referralCode, isLoading, totalReferred, totalEarned, pendingRewards, bonusNrt, condition, canUseCode, submitCode } = useReferrals();
+  const { showToast } = useToastStore();
+  const [friendCode, setFriendCode] = useState('');
+  const handleFriendCode = async () => {
+    try { showToast(await submitCode(friendCode), 'success'); } catch (e: any) { showToast(e.message || 'The code was not accepted', 'danger'); }
+  };
   const [copied, setCopied] = useState(false);
   const [showShareSheet, setShowShareSheet] = useState(false);
 
@@ -148,7 +155,7 @@ export default function Referral() {
       >
         {/* Header */}
         <div className="flex items-center gap-3">
-          <button onClick={() => navigate(-1)} className="p-2 bg-bg-secondary rounded-full">
+          <button aria-label="Back" onClick={() => navigate(-1)} className="p-2 bg-bg-secondary rounded-full">
             <ChevronLeft size={20} />
           </button>
           <div>
@@ -195,6 +202,13 @@ export default function Referral() {
             </div>
           ))}
         </div>
+
+        {canUseCode && (
+          <div className="glass rounded-xl border border-glass-border p-4 flex gap-2">
+            <input value={friendCode} onChange={e => setFriendCode(e.target.value)} placeholder="Code from a friend, like NR-1A2B3C4D" className="flex-1 min-w-0 bg-bg-secondary rounded-lg px-3 py-2 text-sm" />
+            <button onClick={handleFriendCode} disabled={!friendCode.trim()} className="px-4 py-2 rounded-lg bg-accent-primary text-white text-sm font-bold disabled:opacity-50">Use code</button>
+          </div>
+        )}
 
         {/* Referral link card */}
         <div>
@@ -345,26 +359,7 @@ export default function Referral() {
       {/* ── Custom Share Sheet (bottom drawer) ── */}
       <AnimatePresence>
         {showShareSheet && (
-          <>
-            {/* Backdrop */}
-            <motion.div
-              key="backdrop"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/60 z-40 backdrop-blur-sm"
-              onClick={() => setShowShareSheet(false)}
-            />
-
-            {/* Drawer */}
-            <motion.div
-              key="drawer"
-              initial={{ y: '100%' }}
-              animate={{ y: 0 }}
-              exit={{ y: '100%' }}
-              transition={{ type: 'spring', damping: 26, stiffness: 300 }}
-              className="fixed bottom-0 left-0 right-0 z-50 bg-bg-primary rounded-t-3xl border-t border-glass-border p-6 pb-10 space-y-5 shadow-2xl"
-            >
+          <ModalFrame onClose={() => setShowShareSheet(false)} position="bottom" className="relative w-full bg-bg-primary rounded-t-3xl border-t border-glass-border p-6 pb-10 space-y-5 shadow-2xl overflow-y-auto max-h-[92dvh]">
               {/* Handle */}
               <div className="w-10 h-1 bg-glass-border rounded-full mx-auto -mt-1" />
 
@@ -373,7 +368,7 @@ export default function Referral() {
                   <h3 className="text-lg font-bold">Share Your Link</h3>
                   <p className="text-xs text-text-secondary">Invite friends to earn {bonusNrt} NRT per referral</p>
                 </div>
-                <button
+                <button aria-label="Close"
                   onClick={() => setShowShareSheet(false)}
                   className="p-2 bg-bg-secondary rounded-full text-text-secondary hover:text-text-primary transition-colors"
                 >
@@ -413,8 +408,7 @@ export default function Referral() {
                   <Copy size={12} /> Copy
                 </button>
               </div>
-            </motion.div>
-          </>
+            </ModalFrame>
         )}
       </AnimatePresence>
     </>

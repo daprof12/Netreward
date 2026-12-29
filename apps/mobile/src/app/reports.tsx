@@ -1,11 +1,12 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Linking } from 'react-native';;
+import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Share, Alert } from 'react-native';;
 import { useRouter } from 'expo-router';
 import { FileText, Download, Percent, DollarSign, PieChart, ChevronLeft, Loader2 } from 'lucide-react-native';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { supabase } from '@/lib/supabase';
-import { useThemeColors } from '@/theme';
+import { buildReportCsv, EARNING_TYPES } from '@/lib/reportCsv';
+import { useThemeColors, shadows } from '@/theme';
 
 interface Report {
   id: string;
@@ -48,26 +49,31 @@ export default function ReportsScreen() {
       .from('country_tax_rates')
       .select('*')
       .eq('country_code', profile.country.toUpperCase())
-      .single();
+      .maybeSingle();
     setTaxRate(data);
   }
+
+  // The CSV text is handed to the phone's share sheet, where it can be saved or sent.
+  const shareReport = async (type: string, from: string, to: string) => {
+    await Share.share({ title: `netreward_${type}_${from.slice(0, 7)}.csv`, message: await buildReportCsv(type, profile!.id, from, to) });
+  };
 
   const handleGenerateReport = async (type: string) => {
     setIsGenerating(type);
     try {
       const now = new Date();
       const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
-      const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString();
+      const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1).toISOString();
 
       const { data: txData } = await supabase
         .from('transactions')
         .select('tx_type, amount')
         .eq('user_id', profile?.id)
         .gte('created_at', startOfMonth)
-        .lte('created_at', endOfMonth);
+        .lt('created_at', endOfMonth);
 
       const totalEarnings = (txData || [])
-        .filter(t => Number(t.amount) > 0)
+        .filter(t => EARNING_TYPES.includes(t.tx_type))
         .reduce((sum, t) => sum + Number(t.amount), 0);
 
       const totalWithdrawals = (txData || [])
@@ -78,7 +84,9 @@ export default function ReportsScreen() {
       const taxPct = taxRate?.tax_percentage || 0;
 
       const reportMetadata = {
-        date_range: `${new Date(startOfMonth).toLocaleDateString()} - ${new Date(endOfMonth).toLocaleDateString()}`,
+        from: startOfMonth,
+        to: endOfMonth,
+        date_range: `${new Date(startOfMonth).toLocaleDateString()} - ${new Date(+new Date(endOfMonth) - 1).toLocaleDateString()}`,
         tax_applied: taxPct,
         tax_label: taxRate?.tax_label || 'VAT',
         total_earnings: Number(reportTotal.toFixed(4)),
@@ -86,18 +94,20 @@ export default function ReportsScreen() {
         total_transactions: (txData || []).length,
       };
 
-      await supabase.from('financial_reports').insert({
+      const { error } = await supabase.from('financial_reports').insert({
         user_id: profile?.id,
         report_type: type,
         format: 'csv',
         status: 'completed',
         metadata: reportMetadata,
-        download_url: '#'
+        download_url: null
       });
+      if (error) throw error;
+      await shareReport(type, startOfMonth, endOfMonth);
 
       fetchReports();
     } catch (err: any) {
-      console.log('Report Error:', err.message);
+      Alert.alert('Report failed', err.message);
     } finally {
       setIsGenerating(null);
     }
@@ -123,7 +133,7 @@ export default function ReportsScreen() {
       <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 100 }}>
         {/* Header */}
         <View style={styles.header}>
-          <Pressable onPress={() => router.back()} style={styles.backBtn}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} style={styles.backBtn}>
             <ChevronLeft size={24} color={colors.textPrimary} />
           </Pressable>
           <View>
@@ -136,7 +146,7 @@ export default function ReportsScreen() {
         <View style={styles.taxCard}>
           <View style={styles.taxCardLeft}>
             <View style={styles.taxIconWrapper}>
-              <Percent size={20} color={colors.accentPrimary} />
+              <Percent size={20} color={colors.accentText} />
             </View>
             <View>
               <Text style={styles.taxTitle}>LOCAL TAX CONFIGURATION</Text>
@@ -155,7 +165,7 @@ export default function ReportsScreen() {
           {reportTypes.map(rpt => (
             <View key={rpt.id} style={styles.generateCard}>
               <View style={styles.generateIconWrapper}>
-                <rpt.icon size={24} color={colors.accentPrimary} />
+                <rpt.icon size={24} color={colors.accentText} />
               </View>
               <View style={styles.generateDetails}>
                 <Text style={styles.generateTitle}>{rpt.title}</Text>
@@ -203,9 +213,10 @@ export default function ReportsScreen() {
                       <Text style={styles.reportTaxLabel}>TAX RATE</Text>
                       <Text style={styles.reportTaxValue}>{report.metadata?.tax_applied}% {report.metadata?.tax_label}</Text>
                     </View>
-                    <Pressable
+                    <Pressable accessibilityRole="button" accessibilityLabel="Download"
                       style={styles.downloadBtn}
-                      onPress={() => report.download_url && report.download_url !== '#' && Linking.openURL(report.download_url)}
+                      disabled={!report.metadata?.from}
+                      onPress={() => shareReport(report.report_type, report.metadata.from, report.metadata.to).catch((err: any) => Alert.alert('Report failed', err.message))}
                     >
                       <Download size={18} color={colors.textSecondary} />
                     </Pressable>
@@ -226,41 +237,41 @@ export default function ReportsScreen() {
 
 const createStyles = (colors: any) => StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.bgPrimary },
-  container: { flex: 1, padding: 20 },
+  container: { flex: 1, padding: 16 },
   header: { flexDirection: 'row', alignItems: 'center', marginBottom: 24 },
   backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center', marginRight: 16 },
-  headerTitle: { fontSize: 24, fontWeight: 'bold', color: colors.textPrimary },
+  headerTitle: { fontSize: 24, letterSpacing: -0.6, fontWeight: 'bold', color: colors.textPrimary },
   headerSubtitle: { fontSize: 14, color: colors.textSecondary, marginTop: 2 },
 
-  taxCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder, borderRadius: 16, padding: 16, marginBottom: 24 },
+  taxCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.glass, ...shadows.glass, borderWidth: 1, borderColor: colors.glassBorder, borderRadius: 16, padding: 16, marginBottom: 24 },
   taxCardLeft: { flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 16 },
   taxIconWrapper: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(5, 150, 105, 0.1)', alignItems: 'center', justifyContent: 'center', marginRight: 12 },
   taxTitle: { fontSize: 10, fontWeight: 'bold', color: colors.textSecondary, marginBottom: 2 },
   taxValue: { fontSize: 13, fontWeight: 'bold', color: colors.textPrimary },
-  taxChangeLink: { fontSize: 12, fontWeight: 'bold', color: colors.accentPrimary },
+  taxChangeLink: { fontSize: 12, fontWeight: 'bold', color: colors.accentText },
 
   generateSection: { marginBottom: 32, gap: 12 },
-  generateCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder, borderRadius: 16, padding: 16 },
-  generateIconWrapper: { width: 48, height: 48, borderRadius: 12, backgroundColor: colors.bgPrimary, alignItems: 'center', justifyContent: 'center', marginRight: 16 },
+  generateCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.glass, ...shadows.glass, borderWidth: 1, borderColor: colors.glassBorder, borderRadius: 16, padding: 16 },
+  generateIconWrapper: { width: 48, height: 48, borderRadius: 20, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center', marginRight: 16 },
   generateDetails: { flex: 1, marginRight: 12 },
   generateTitle: { fontSize: 15, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 2 },
   generateDesc: { fontSize: 12, color: colors.textSecondary },
-  generateBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.accentPrimary, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12 },
+  generateBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.accentFill, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 20 },
   generateBtnText: { color: '#fff', fontSize: 12, fontWeight: 'bold' },
 
   recentSection: { gap: 12 },
   sectionTitle: { fontSize: 18, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 8 },
-  reportCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder, borderRadius: 16, padding: 16 },
+  reportCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.glass, ...shadows.glass, borderWidth: 1, borderColor: colors.glassBorder, borderRadius: 16, padding: 16 },
   reportLeft: { flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 12 },
-  reportIconWrapper: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.bgPrimary, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
+  reportIconWrapper: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
   reportTitle: { fontSize: 13, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 2 },
   reportDate: { fontSize: 10, color: colors.textSecondary },
   reportRight: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   reportTaxInfo: { alignItems: 'flex-end', display: 'none' }, // Can un-hide on larger screens if needed
   reportTaxLabel: { fontSize: 10, fontWeight: 'bold', color: colors.textSecondary, marginBottom: 2 },
   reportTaxValue: { fontSize: 12, fontWeight: '900', color: colors.textPrimary },
-  downloadBtn: { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.bgPrimary, alignItems: 'center', justifyContent: 'center' },
+  downloadBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center' },
 
-  emptyContainer: { alignItems: 'center', justifyContent: 'center', paddingVertical: 40, backgroundColor: colors.bgSecondary, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder, borderStyle: 'dashed' },
+  emptyContainer: { alignItems: 'center', justifyContent: 'center', paddingVertical: 40, backgroundColor: colors.glass, ...shadows.glass, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder, borderStyle: 'dashed' },
   emptyText: { color: colors.textSecondary, fontSize: 14 },
 });

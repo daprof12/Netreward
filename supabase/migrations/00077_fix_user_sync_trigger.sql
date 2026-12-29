@@ -74,21 +74,4 @@ CREATE TRIGGER on_auth_user_created
     AFTER INSERT ON auth.users
     FOR EACH ROW EXECUTE PROCEDURE public.handle_new_user();
 
--- Sync any missing users now (Manual one-time sync for the 4th user)
--- Note: This only works if run as superuser or with enough permissions
-INSERT INTO public.users (id, email, role, display_name, referral_code)
-SELECT 
-    id, 
-    email, 
-    COALESCE((raw_user_meta_data->>'role')::public.user_role, 'user'::public.user_role),
-    COALESCE(raw_user_meta_data->>'display_name', split_part(email, '@', 1)),
-    'NR-' || UPPER(RIGHT(REPLACE(id::text, '-', ''), 8))
-FROM auth.users
-WHERE id NOT IN (SELECT id FROM public.users)
-ON CONFLICT (id) DO NOTHING;
 
--- Also sync wallets for missing users
-INSERT INTO public.wallets (user_id)
-SELECT id FROM public.users
-WHERE id NOT IN (SELECT user_id FROM public.wallets)
-ON CONFLICT (user_id) DO NOTHING;

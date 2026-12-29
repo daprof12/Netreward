@@ -96,7 +96,7 @@ export default function LocationSearch({ value, onChange, placeholder = 'Search 
         {isSearching ? (
           <ActivityIndicator size="small" color={colors.textSecondary} style={styles.rightIcon} />
         ) : input ? (
-          <Pressable onPress={handleClear} style={styles.rightIcon}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={handleClear} style={styles.rightIcon}>
             <X size={16} color={colors.textSecondary} />
           </Pressable>
         ) : null}
@@ -131,8 +131,8 @@ const createStyles = (colors: any) => StyleSheet.create({
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.bgPrimary,
-    borderRadius: 12,
+    backgroundColor: colors.bgSecondary,
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: colors.glassBorder,
     height: 56,

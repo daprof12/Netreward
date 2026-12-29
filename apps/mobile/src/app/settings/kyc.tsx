@@ -3,26 +3,20 @@ import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, Image, Animat
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { 
-  ChevronLeft, ShieldAlert, CheckCircle2, XCircle, FileText, Building,
+  ChevronLeft, ShieldAlert, ShieldCheck, CheckCircle2, XCircle, FileText, Building,
   Server, UploadCloud, Eye, X, Image as ImageIcon, Camera, RotateCcw,
   AlertCircle, Clock, User as UserIcon
 } from 'lucide-react-native';
 
-import { useThemeColors } from '@/theme';
+import * as ImagePicker from 'expo-image-picker';
+import { useThemeColors, shadows } from '@/theme';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useToastStore } from '@/stores/useToastStore';
 import { supabase } from '@/lib/supabase';
 import { getRoleKycStatus } from '@/lib/kycUtils';
 
 type KycStatus = 'none' | 'pending' | 'verified' | 'rejected';
-type TargetRole = 'user' | 'sp' | 'isp';
-
-const LIVENESS_STEPS = [
-  { key: 'turn_head', label: 'Turn Head Left', instruction: 'Slowly turn your head to the left', emoji: '↩️' },
-  { key: 'open_mouth', label: 'Open Mouth', instruction: 'Open your mouth wide and hold', emoji: '😮' },
-  { key: 'rotate_head', label: 'Rotate Head', instruction: 'Slowly rotate your head in a circle', emoji: '🔄' },
-  { key: 'done', label: 'Complete', instruction: 'Liveness check complete!', emoji: '✅' },
-];
+type TargetRole = 'user' | 'sp' | 'isp' | 'store' | 'influencer';
 
 export default function KycScreen() {
   const colors = useThemeColors();
@@ -30,7 +24,7 @@ export default function KycScreen() {
   const router = useRouter();
   const params = useLocalSearchParams();
   const targetRole = (params.targetRole as TargetRole) || 'user';
-  const isBusinessRole = targetRole === 'sp' || targetRole === 'isp';
+  const isBusinessRole = targetRole === 'sp' || targetRole === 'isp' || targetRole === 'store';
 
   const { user, profile } = useAuthStore();
   const { showToast } = useToastStore();
@@ -42,8 +36,7 @@ export default function KycScreen() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Liveness
-  const [livenessStep, setLivenessStep] = useState(0);
-  const [livenessProgress, setLivenessProgress] = useState(0);
+  const [isTakingSelfie, setIsTakingSelfie] = useState(false);
   const [selfieUrl, setSelfieUrl] = useState<string | null>(null);
 
   // Documents
@@ -102,37 +95,52 @@ export default function KycScreen() {
     if (targetRole === 'isp') {
       docs.push({ id: 'lic', name: 'ISP License', desc: 'Telecom Authority License', icon: Server, url: null });
     }
+    if (targetRole === 'store') {
+      docs.push({ id: 'platform', name: 'Platform Ownership Proof', desc: 'Domain/Store Analytics Screenshot', icon: FileText, url: null });
+    }
     setDocuments(docs);
   }, [targetRole, isBusinessRole]);
 
-  const startLivenessStep = (stepIndex: number) => {
-    if (stepIndex >= LIVENESS_STEPS.length - 1) {
-      setSelfieUrl('https://i.pravatar.cc/300'); // Mock selfie
-      setLivenessStep(LIVENESS_STEPS.length - 1);
-      setLivenessProgress(100);
-      return;
-    }
-    setLivenessStep(stepIndex);
-    setLivenessProgress(0);
-    
-    let progress = 0;
-    const interval = setInterval(() => {
-      progress += 10;
-      setLivenessProgress(Math.min(progress, 100));
-      if (progress >= 100) {
-        clearInterval(interval);
-        setTimeout(() => startLivenessStep(stepIndex + 1), 400);
-      }
-    }, 100);
+  /** Uploads to the private kyc-documents bucket, in the user's own folder. */
+  const uploadPhoto = async (name: string, asset: ImagePicker.ImagePickerAsset) => {
+    if (!user?.id) throw new Error('Please sign in again');
+    const type = asset.mimeType || 'image/jpeg';
+    const ext = type.split('/')[1]?.replace('jpeg', 'jpg') || 'jpg';
+    const body = await (await fetch(asset.uri)).arrayBuffer();
+    const { data, error } = await supabase.storage.from('kyc-documents')
+      .upload(`${user.id}/${name}_${Date.now()}.${ext}`, body, { contentType: type });
+    if (error) throw error;
+    return supabase.storage.from('kyc-documents').getPublicUrl(data.path).data.publicUrl;
   };
 
-  const handleFileUpload = (docId: string) => {
+  const takeSelfie = async () => {
+    setIsTakingSelfie(true);
+    try {
+      const permission = await ImagePicker.requestCameraPermissionsAsync();
+      if (!permission.granted) throw new Error('Allow camera access in your phone settings to take the selfie');
+      const result = await ImagePicker.launchCameraAsync({ cameraType: ImagePicker.CameraType.front, quality: 0.7 });
+      if (result.canceled) return;
+      setSelfieUrl(await uploadPhoto('selfie', result.assets[0]));
+    } catch (e: any) {
+      showToast(e.message || 'Could not upload the selfie', 'danger');
+    } finally {
+      setIsTakingSelfie(false);
+    }
+  };
+
+  const handleFileUpload = async (docId: string) => {
     setUploadingDocId(docId);
-    setTimeout(() => {
-      setDocuments(docs => docs.map(d => d.id === docId ? { ...d, url: 'https://placeholder.com/doc.png' } : d));
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
+      if (result.canceled) return;
+      const url = await uploadPhoto(docId, result.assets[0]);
+      setDocuments(docs => docs.map(d => d.id === docId ? { ...d, url } : d));
       showToast('Document uploaded successfully', 'success');
+    } catch (e: any) {
+      showToast(e.message || 'Upload failed. Please try again.', 'danger');
+    } finally {
       setUploadingDocId(null);
-    }, 1500);
+    }
   };
 
   const allDocsUploaded = documents.every(d => d.url !== null);
@@ -165,14 +173,16 @@ export default function KycScreen() {
           logo_url: logoDoc,
         } : {}),
         ...(targetRole === 'isp' ? { isp_license_url: licDoc } : {}),
+        ...(targetRole === 'store' ? { store_proof_url: documents.find(d => d.id === 'platform')?.url || '' } : {}),
         status: 'pending',
       });
 
       if (error) throw error;
 
-      const updateData: Record<string, string> = {};
+      const updateData: Record<string, any> = {};
       if (targetRole === 'sp') updateData.kyc_sp_status = 'pending';
       else if (targetRole === 'isp') updateData.kyc_isp_status = 'pending';
+      else if (targetRole === 'store') updateData.kyc_store_status = 'pending';
       else updateData.kyc_user_status = 'pending';
 
       await supabase.from('users').update(updateData).eq('id', user.id);
@@ -187,12 +197,12 @@ export default function KycScreen() {
     }
   };
 
-  const roleLabel = targetRole === 'sp' ? 'Service Provider' : targetRole === 'isp' ? 'Internet Service Provider' : 'Standard User';
+  const roleLabel = targetRole === 'sp' ? 'Service Provider' : targetRole === 'isp' ? 'Internet Service Provider' : targetRole === 'store' ? 'Store Partner' : targetRole === 'influencer' ? 'Influencer' : 'Standard User';
 
   if (isFetching) {
     return (
       <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
-        <ActivityIndicator size="large" color={colors.accentPrimary} />
+        <ActivityIndicator size="large" color={colors.accentText} />
       </View>
     );
   }
@@ -200,7 +210,7 @@ export default function KycScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
-        <Pressable onPress={() => pageStep !== 'status' ? setPageStep('status') : router.back()} style={styles.backBtn}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => pageStep !== 'status' ? setPageStep('status') : router.back()} style={styles.backBtn}>
           <ChevronLeft size={24} color={colors.textPrimary} />
         </Pressable>
         <Text style={styles.headerTitle}>KYC Verification</Text>
@@ -253,7 +263,7 @@ export default function KycScreen() {
             {existingSubmission && (
               <View style={styles.card}>
                 <View style={styles.cardHeader}>
-                  <FileText size={16} color={colors.accentPrimary} />
+                  <FileText size={16} color={colors.accentText} />
                   <Text style={styles.cardTitle}>Submitted Information</Text>
                 </View>
                 <View style={styles.row}>
@@ -274,18 +284,18 @@ export default function KycScreen() {
                 <Text style={styles.cardTitle}>What you'll unlock</Text>
                 {[
                   targetRole === 'user' ? 'Verified account badge' : `${roleLabel} dashboard access`,
-                  targetRole === 'user' ? 'Higher withdrawal limits' : 'SDK integration & API key',
+                  targetRole === 'user' ? 'Higher withdrawal limits' : 'Usage reporting & API key',
                   targetRole === 'user' ? 'Full P2P trading access' : 'Campaign creation & management',
                 ].map((item, i) => (
                   <View key={i} style={styles.unlockItem}>
-                    <CheckCircle2 size={16} color={colors.accentPrimary} />
+                    <CheckCircle2 size={16} color={colors.accentText} />
                     <Text style={styles.unlockText}>{item}</Text>
                   </View>
                 ))}
               </View>
             )}
 
-            {(getRoleKycStatus(profile, targetRole) === 'pending' || existingSubmission?.status === 'pending' || getRoleKycStatus(profile, targetRole) === 'verified' || existingSubmission?.status === 'verified') ? (
+            {(getRoleKycStatus(profile, targetRole) === 'pending' || existingSubmission?.status === 'pending' || getRoleKycStatus(profile, targetRole) === 'verified' || existingSubmission?.status === 'verified' || existingSubmission?.status === 'approved') ? (
               <Pressable style={styles.secondaryBtn} onPress={() => router.replace('/(tabs)')}>
                 <UserIcon size={18} color={colors.textPrimary} />
                 <Text style={styles.secondaryBtnText}>Back to Dashboard</Text>
@@ -302,42 +312,26 @@ export default function KycScreen() {
 
         {pageStep === 'liveness' && (
           <View style={styles.livenessView}>
-            <Text style={styles.livenessTitle}>Liveness Check</Text>
-            <Text style={styles.livenessDesc}>Follow the instructions to confirm you're a real person.</Text>
+            <Text style={styles.livenessTitle}>Take a Selfie</Text>
+            <Text style={styles.livenessDesc}>A reviewer compares it with your ID. Use good light and look straight at the camera.</Text>
 
             <View style={styles.cameraFrame}>
-              <View style={[styles.cameraRing, livenessStep === LIVENESS_STEPS.length - 1 && { borderColor: '#22c55e' }]} />
+              <View style={[styles.cameraRing, !!selfieUrl && { borderColor: '#22c55e' }]} />
               <View style={styles.cameraPlaceholder}>
-                <Camera size={48} color={colors.textSecondary} style={{ opacity: 0.3 }} />
+                {selfieUrl ? <CheckCircle2 size={48} color="#22c55e" /> : <Camera size={48} color={colors.textSecondary} style={{ opacity: 0.3 }} />}
               </View>
             </View>
 
-            <View style={styles.instructionCard}>
-              <Text style={styles.emojiText}>{LIVENESS_STEPS[Math.min(livenessStep, LIVENESS_STEPS.length - 1)].emoji}</Text>
-              <Text style={styles.instructionTitle}>{LIVENESS_STEPS[Math.min(livenessStep, LIVENESS_STEPS.length - 1)].label}</Text>
-              <Text style={styles.instructionBody}>{LIVENESS_STEPS[Math.min(livenessStep, LIVENESS_STEPS.length - 1)].instruction}</Text>
-              
-              <View style={styles.dots}>
-                {LIVENESS_STEPS.slice(0, -1).map((_, i) => (
-                  <View key={i} style={[styles.dot, i <= livenessStep && styles.dotActive]} />
-                ))}
-              </View>
-            </View>
-
-            {livenessStep === LIVENESS_STEPS.length - 1 ? (
+            {selfieUrl && (
               <Pressable style={[styles.primaryBtn, { backgroundColor: '#22c55e' }]} onPress={() => setPageStep('documents')}>
                 <CheckCircle2 size={20} color="#fff" />
                 <Text style={styles.primaryBtnText}>Continue to Documents</Text>
               </Pressable>
-            ) : livenessStep === 0 && livenessProgress === 0 ? (
-              <Pressable style={styles.primaryBtn} onPress={() => startLivenessStep(0)}>
-                <Text style={styles.primaryBtnText}>Start Check (Mock)</Text>
-              </Pressable>
-            ) : (
-              <View style={styles.loadingBtn}>
-                <Text style={styles.loadingBtnText}>Follow the instructions above...</Text>
-              </View>
             )}
+            <Pressable style={selfieUrl ? styles.secondaryBtn : styles.primaryBtn} onPress={takeSelfie} disabled={isTakingSelfie}>
+              {isTakingSelfie ? <ActivityIndicator size="small" color={selfieUrl ? colors.textPrimary : '#fff'} /> : null}
+              <Text style={selfieUrl ? styles.secondaryBtnText : styles.primaryBtnText}>{selfieUrl ? 'Retake Selfie' : 'Open Camera'}</Text>
+            </Pressable>
           </View>
         )}
 
@@ -375,7 +369,7 @@ export default function KycScreen() {
                 return (
                   <View key={doc.id} style={styles.docRow}>
                     <View style={styles.docIconContainer}>
-                      <Icon size={20} color={colors.accentPrimary} />
+                      <Icon size={20} color={colors.accentText} />
                     </View>
                     <View style={styles.docInfo}>
                       <Text style={styles.docName}>{doc.name}</Text>
@@ -383,7 +377,7 @@ export default function KycScreen() {
                     </View>
                     {!doc.url ? (
                       <Pressable style={styles.uploadBtn} onPress={() => handleFileUpload(doc.id)} disabled={isUploading}>
-                        {isUploading ? <ActivityIndicator size="small" color={colors.accentPrimary} /> : <UploadCloud size={14} color={colors.accentPrimary} />}
+                        {isUploading ? <ActivityIndicator size="small" color={colors.accentText} /> : <UploadCloud size={14} color={colors.accentText} />}
                         <Text style={styles.uploadBtnText}>{isUploading ? 'Uploading...' : 'Upload'}</Text>
                       </Pressable>
                     ) : (
@@ -424,7 +418,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   statusTitle: { fontSize: 24, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 8, textAlign: 'center' },
   statusDesc: { fontSize: 14, color: colors.textSecondary, textAlign: 'center', maxWidth: 300, lineHeight: 22 },
 
-  card: { width: '100%', backgroundColor: colors.bgSecondary, borderRadius: 20, padding: 16, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 16 },
+  card: { width: '100%', backgroundColor: colors.glass, ...shadows.glass, borderRadius: 20, padding: 16, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 16 },
   cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
   cardTitle: { fontSize: 16, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 12 },
   row: { flexDirection: 'row', gap: 16 },
@@ -435,10 +429,15 @@ const createStyles = (colors: any) => StyleSheet.create({
   unlockItem: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
   unlockText: { fontSize: 14, color: colors.textSecondary },
 
-  primaryBtn: { width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: colors.accentPrimary, padding: 16, borderRadius: 16, marginTop: 16 },
+  primaryBtn: { width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: colors.accentFill, padding: 16, borderRadius: 16, marginTop: 16 },
   primaryBtnText: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
   secondaryBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: colors.bgSecondary, padding: 16, borderRadius: 16, marginTop: 16, width: '100%', borderWidth: 1, borderColor: colors.glassBorder },
   secondaryBtnText: { color: colors.textPrimary, fontSize: 16, fontWeight: 'bold' },
+
+  instantView: { alignItems: 'center', paddingTop: 16 },
+  instantHeader: { alignItems: 'center', marginBottom: 24 },
+  instantTitle: { fontSize: 20, fontWeight: 'bold', color: colors.textPrimary, marginTop: 16, marginBottom: 8, textAlign: 'center' },
+  instantDesc: { fontSize: 14, color: colors.textSecondary, textAlign: 'center', paddingHorizontal: 16 },
 
   livenessView: { alignItems: 'center', paddingTop: 16 },
   livenessTitle: { fontSize: 20, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 4 },
@@ -446,26 +445,26 @@ const createStyles = (colors: any) => StyleSheet.create({
   cameraFrame: { width: 200, height: 260, position: 'relative', alignItems: 'center', justifyContent: 'center', marginBottom: 24 },
   cameraRing: { position: 'absolute', width: '100%', height: '100%', borderRadius: 100, borderWidth: 4, borderColor: colors.accentPrimary },
   cameraPlaceholder: { width: 180, height: 240, borderRadius: 100, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center' },
-  instructionCard: { width: '100%', backgroundColor: colors.bgSecondary, borderRadius: 20, padding: 20, alignItems: 'center', borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 24 },
+  instructionCard: { width: '100%', backgroundColor: colors.glass, ...shadows.glass, borderRadius: 20, padding: 20, alignItems: 'center', borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 24 },
   emojiText: { fontSize: 40, marginBottom: 12 },
   instructionTitle: { fontSize: 18, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 4 },
   instructionBody: { fontSize: 14, color: colors.textSecondary, textAlign: 'center' },
   dots: { flexDirection: 'row', gap: 8, marginTop: 16 },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.bgPrimary },
-  dotActive: { backgroundColor: colors.accentPrimary },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.bgSecondary },
+  dotActive: { backgroundColor: colors.accentFill },
   loadingBtn: { width: '100%', backgroundColor: colors.bgSecondary, padding: 16, borderRadius: 16, alignItems: 'center', marginTop: 16 },
   loadingBtnText: { color: colors.textSecondary, fontSize: 14, fontWeight: 'bold' },
 
   documentsView: { width: '100%' },
   inputLabel: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary, marginBottom: 4, marginTop: 12 },
-  input: { backgroundColor: colors.bgPrimary, borderWidth: 1, borderColor: colors.glassBorder, borderRadius: 12, padding: 12, color: colors.textPrimary, fontSize: 14 },
+  input: { backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder, borderRadius: 20, padding: 12, color: colors.textPrimary, fontSize: 14 },
   docRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.glassBorder },
-  docIconContainer: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.bgPrimary, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
+  docIconContainer: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
   docInfo: { flex: 1 },
   docName: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary },
   docDesc: { fontSize: 12, color: colors.textSecondary },
-  uploadBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(139, 92, 246, 0.1)', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 },
-  uploadBtnText: { fontSize: 12, fontWeight: 'bold', color: colors.accentPrimary },
+  uploadBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(139, 92, 246, 0.1)', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16 },
+  uploadBtnText: { fontSize: 12, fontWeight: 'bold', color: colors.accentText },
   uploadedBadge: { backgroundColor: 'rgba(34, 197, 94, 0.1)', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 4 },
-  uploadedBadgeText: { fontSize: 10, fontWeight: 'bold', color: '#22c55e' },
+  uploadedBadgeText: { fontSize: 10, fontWeight: 'bold', color: colors.green },
 });

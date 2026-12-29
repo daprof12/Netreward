@@ -6,9 +6,10 @@ import { Fingerprint, Lock, Loader2, KeyRound } from 'lucide-react';
 import PinEntryModal from '@/components/ui/PinEntryModal';
 
 export default function AppLock() {
-  const { biometricsEnabled, isBiometricSetup, pin, unlock } = useSecurityStore();
-  const { user } = useAuthStore();
-  const [showPinModal, setShowPinModal] = useState(false);
+  const { biometricsEnabled, isBiometricSetup, hasPin, setIsLocked, unlockWithBiometrics } = useSecurityStore();
+  const { user, signOut } = useAuthStore();
+  const [error, setError] = useState('');
+  const [showPinModal, setShowPinModal] = useState(hasPin && !(biometricsEnabled && isBiometricSetup));
   const [isBiometricLoading, setIsBiometricLoading] = useState(false);
 
   // Auto-trigger biometric if enabled
@@ -18,23 +19,11 @@ export default function AppLock() {
     }
   }, [biometricsEnabled, isBiometricSetup]);
 
-  const handleBiometricUnlock = () => {
+  const handleBiometricUnlock = async () => {
     setIsBiometricLoading(true);
-    // Simulate biometric API call
-    setTimeout(() => {
-      unlock(); // Unlocks the app using biometric
-      setIsBiometricLoading(false);
-    }, 1500);
-  };
-
-  const handlePinSuccess = (enteredPin: string) => {
-    const success = unlock(enteredPin);
-    if (success) {
-      setShowPinModal(false);
-    } else {
-      // PinEntryModal handles its own error state if we pass an error prop, 
-      // but here we just rely on it returning. We can add toast if needed.
-    }
+    setError('');
+    if (!(await unlockWithBiometrics())) setError('Not recognized. Try again' + (hasPin ? ' or use your PIN.' : ', or sign out and log in again.'));
+    setIsBiometricLoading(false);
   };
 
   return (
@@ -74,7 +63,7 @@ export default function AppLock() {
             </button>
           )}
 
-          {pin && (
+          {hasPin && (
             <button
               onClick={() => setShowPinModal(true)}
               disabled={isBiometricLoading}
@@ -84,16 +73,18 @@ export default function AppLock() {
               <span>Use PIN</span>
             </button>
           )}
+
+          {error && <p role="alert" className="text-sm text-red-500">{error}</p>}
+          <button onClick={() => signOut()} className="text-sm text-text-secondary hover:text-text-primary">Sign out</button>
         </div>
       </motion.div>
 
       <PinEntryModal
         isOpen={showPinModal}
         onClose={() => setShowPinModal(false)}
-        onSuccess={handlePinSuccess}
+        onSuccess={() => { setShowPinModal(false); setIsLocked(false); }}
         title="Enter Security PIN"
         description="Enter your 4-digit PIN to unlock the app."
-        expectedPin={pin}
       />
     </div>
   );

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
+import { onLive } from '@/lib/liveSync';
 
 const DEFAULT_PRICE = 0.005;
 
@@ -11,7 +12,7 @@ export function useTokenPrice() {
   const [price, setPrice] = useState(DEFAULT_PRICE);
 
   useEffect(() => {
-    (async () => {
+    const read = async () => {
       try {
         const { data } = await supabase
           .from('kv_settings')
@@ -25,7 +26,9 @@ export function useTokenPrice() {
       } catch (e) {
         console.warn('useTokenPrice: failed to fetch, using default', e);
       }
-    })();
+    };
+    void read();
+    return onLive(['kv_settings'], () => void read());
   }, []);
 
   return price;

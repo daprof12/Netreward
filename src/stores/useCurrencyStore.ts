@@ -17,13 +17,15 @@ export const CURRENCIES: Record<string, Currency> = {
 
 // Cache the token price so we don't query on every conversion
 let cachedNrtPrice = 0.005;
-getTokenPrice().then(p => { cachedNrtPrice = p; });
+/** Reads the NRT price again and shows the new amounts. */
+export const refreshPrice = () => getTokenPrice().then(p => { if (p !== cachedNrtPrice) { cachedNrtPrice = p; useCurrencyStore.setState({}); } });
+queueMicrotask(() => void refreshPrice());
 
 interface CurrencyStore {
   selectedCurrency: string; // e.g. "USD ($)"
   setCurrency: (currency: string) => void;
   getCurrencyDetails: () => Currency;
-  convertNrt: (nrtAmount: number) => { amount: string; symbol: string };
+  convertNrt: (nrtAmount: number) => { amount: string; value: number; symbol: string };
 }
 
 export const useCurrencyStore = create<CurrencyStore>()(
@@ -46,6 +48,7 @@ export const useCurrencyStore = create<CurrencyStore>()(
             minimumFractionDigits: 2, 
             maximumFractionDigits: 7 
           }),
+          value: Math.floor(converted * 100 + 1e-6) / 100, // money to pay out, never rounded up (the server refuses more than the rate allows); `amount` is display text like "1,234.50"
           symbol
         };
       }

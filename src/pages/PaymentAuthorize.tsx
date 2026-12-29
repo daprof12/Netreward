@@ -6,22 +6,26 @@ import {
   ShoppingCart, ArrowRight, Fingerprint, ChevronLeft,
   ExternalLink, Shield, Monitor, Puzzle, Globe, Smartphone
 } from 'lucide-react';
-import nrtLogo from '@/assets/nrt-logo.png';
+import NrtLogo from '@/components/ui/NrtLogo';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useWalletStore } from '@/stores/useWalletStore';
 import { useSecurityStore } from '@/stores/useSecurityStore';
 import { useToastStore } from '@/stores/useToastStore';
 import { useCurrencyStore } from '@/stores/useCurrencyStore';
+import { webLink } from '@/lib/links';
 import PinEntryModal from '@/components/ui/PinEntryModal';
 import BiometricPromptModal from '@/components/ui/BiometricPromptModal';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import NrtAmount from '@/components/ui/NrtAmount';
+import { loadCheckout, nextRenewal, payCheckout, type Checkout } from '@/lib/checkout';
+import { onLive } from '@/lib/liveSync';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
 interface PaySession {
   id: string;
+  checkout: Checkout;
   merchantId: string;
   merchantName: string;
   amountNrt: number;
@@ -56,7 +60,8 @@ export default function PaymentAuthorize() {
 
   const { user } = useAuthStore();
   const { balanceNRT, fetchBalance } = useWalletStore();
-  const { biometricsEnabled, isBiometricSetup, pin } = useSecurityStore();
+  const { biometricsEnabled, isBiometricSetup, hasPin } = useSecurityStore();
+  const [autoRenew, setAutoRenew] = useState(false); // the buyer must choose this, so never ticked beforehand
   const { showToast } = useToastStore();
   const { convertNrt } = useCurrencyStore();
 
@@ -95,7 +100,6 @@ export default function PaymentAuthorize() {
     }
 
     if (!user) {
-      sessionStorage.setItem('nrt_pay_redirect', window.location.href);
       setStep('login_required');
       return;
     }
@@ -128,20 +132,8 @@ export default function PaymentAuthorize() {
   const loadSession = async () => {
     setStep('loading');
     try {
-      const { data, error } = await supabase
-        .from('scan2pay_sessions')
-        .select('id, merchant_id, amount_nrt, description, status, expires_at, success_url, cancel_url')
-        .eq('id', sessionId!)
-        .single();
-
-      if (error || !data) { setStep('not_found'); return; }
-
-      // Fetch merchant name
-      const { data: profile } = await supabase
-        .from('users')
-        .select('display_name')
-        .eq('id', data.merchant_id)
-        .single();
+      const data = await loadCheckout(sessionId!);
+      if (!data) { setStep('not_found'); return; }
 
       let fallbackUrl: string | undefined = undefined;
       try {
@@ -154,14 +146,15 @@ export default function PaymentAuthorize() {
 
       const sessionData: PaySession = {
         id: data.id,
+        checkout: data,
         merchantId: data.merchant_id,
-        merchantName: profile?.display_name || 'Merchant',
+        merchantName: data.merchant_name,
         amountNrt: data.amount_nrt,
-        description: data.description,
+        description: data.description ?? '',
         status: data.status,
         expiresAt: data.expires_at,
-        successUrl: returnTo || data.success_url || fallbackUrl,
-        cancelUrl: data.cancel_url || fallbackUrl,
+        successUrl: webLink(returnTo) || webLink(data.success_url) || webLink(fallbackUrl),
+        cancelUrl: webLink(data.cancel_url) || webLink(fallbackUrl),
       };
 
       setSession(sessionData);
@@ -214,26 +207,20 @@ export default function PaymentAuthorize() {
 
   useEffect(() => {
     if (step !== 'waiting_for_app' || !sessionId) return;
-    const channel = supabase.channel(`scan2pay_${sessionId}`)
-      .on(
-        'postgres_changes',
-        { event: 'UPDATE', schema: 'public', table: 'scan2pay_sessions', filter: `id=eq.${sessionId}` },
-        (payload) => {
-          if (payload.new.status === 'completed') {
-            setStep('success');
-            if (session?.successUrl) {
-              setTimeout(() => {
-                window.location.href = session.successUrl!;
-              }, 3000);
-            }
-          } else if (payload.new.status === 'failed') {
-            setErrorMsg('Payment failed or was cancelled in the app.');
-            setStep('failed');
-          }
-        }
-      )
-      .subscribe();
-    return () => { supabase.removeChannel(channel); };
+    let leave: ReturnType<typeof setTimeout> | undefined, over = false;
+    const check = async () => {
+      const now = await loadCheckout(sessionId).catch(() => null);
+      if (over || !now) return;
+      if (now.status === 'completed') {
+        over = true; setStep('success');
+        if (session?.successUrl) leave = setTimeout(() => { window.location.href = session.successUrl!; }, 3000);
+      } else if (now.status === 'failed') {
+        over = true; setErrorMsg('Payment failed or was cancelled in the app.'); setStep('failed');
+      }
+    };
+    // The page leaves this step on success, so the way back to the shop must not be cancelled then.
+    const off = onLive(['scan2pay_sessions'], () => void check()), poll = setInterval(check, 10_000);
+    return () => { off(); clearInterval(poll); if (!over) clearTimeout(leave); over = true; };
   }, [step, sessionId, session?.successUrl]);
 
   // ── Payment flow ────────────────────────────────────────────────
@@ -249,7 +236,7 @@ export default function PaymentAuthorize() {
 
     if (biometricsEnabled && isBiometricSetup) {
       setShowBiometric(true);
-    } else if (pin) {
+    } else if (hasPin) {
       setShowPin(true);
     } else {
       executePayment();
@@ -261,13 +248,7 @@ export default function PaymentAuthorize() {
     setStep('authenticating');
 
     try {
-      const { data, error } = await supabase.rpc('process_scan2pay', {
-        p_session_id: session.id,
-        p_payer_id: user.id,
-      });
-
-      if (error) throw error;
-      if (data?.status === 'error') throw new Error(data.message);
+      await payCheckout(session.checkout, user.id, autoRenew);
 
       await fetchBalance(user.id);
       setStep('success');
@@ -309,7 +290,7 @@ export default function PaymentAuthorize() {
 
         {/* Brand header */}
         <div className="flex items-center justify-center gap-2 mb-8">
-          <img src={nrtLogo} alt="NetReward" className="w-8 h-8 rounded-lg" />
+          <NrtLogo size={32} animate="draw" />
           <span className="font-black text-lg text-text-primary">NetReward</span>
           <span className="text-[10px] font-bold bg-accent-primary/10 text-accent-primary px-2 py-0.5 rounded-full ml-1">
             Secure Pay
@@ -434,6 +415,20 @@ export default function PaymentAuthorize() {
                   </div>
                 </div>
 
+                {session.checkout.is_subscription && session.checkout.billing_interval && (
+                  <label className="flex items-start gap-3 bg-bg-secondary rounded-2xl p-4 border border-glass-border relative z-10 cursor-pointer">
+                    <input type="checkbox" checked={autoRenew} onChange={(e) => setAutoRenew(e.target.checked)} className="mt-0.5 w-5 h-5 accent-[var(--accent-primary)]" />
+                    <span className="text-sm">
+                      <span className="font-bold block">Pay automatically every {session.checkout.billing_interval}</span>
+                      <span className="text-xs text-text-secondary leading-relaxed block mt-1">
+                        {autoRenew
+                          ? <>The next <NrtAmount value={session.amountNrt} /> is taken on {nextRenewal(session.checkout.billing_interval).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}. We remind you before, and you can cancel at any time in Settings, Subscriptions.</>
+                          : <>You pay once, for one {session.checkout.billing_interval}. Nothing is taken after that. Tick this to keep it running.</>}
+                      </span>
+                    </span>
+                  </label>
+                )}
+
                 {/* Expiry */}
                 <div className="flex items-center justify-center gap-1.5 relative z-10">
                   <div className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
@@ -452,12 +447,15 @@ export default function PaymentAuthorize() {
                     </p>
                   </div>
                 )}
+                {insufficientBalance && (
+                  <button onClick={() => navigate('/wallet/deposit')} className="btn btn-secondary w-full relative z-10">Top up wallet</button>
+                )}
               </div>
 
               {/* Security badge */}
               <div className="flex items-center justify-center gap-2 text-text-secondary">
                 <Shield size={12} className="text-accent-primary" />
-                <p className="text-[10px]">256-bit encrypted · Powered by NetReward</p>
+                <p className="text-[10px]">You pay from your NetReward balance. The merchant never sees your account.</p>
               </div>
 
               {/* Actions */}
@@ -470,14 +468,14 @@ export default function PaymentAuthorize() {
                 >
                   {biometricsEnabled && isBiometricSetup ? (
                     <>Confirm with Biometrics <Fingerprint size={18} /></>
-                  ) : pin ? (
+                  ) : hasPin ? (
                     <>Confirm with PIN <ArrowRight size={18} /></>
                   ) : (
-                    <>Authorize Payment <ArrowRight size={18} /></>
+                    <>{session.checkout.billing_interval && autoRenew ? `Subscribe, pay every ${session.checkout.billing_interval}` : 'Pay now'} <ArrowRight size={18} /></>
                   )}
                 </button>
 
-                {biometricsEnabled && isBiometricSetup && pin && (
+                {biometricsEnabled && isBiometricSetup && hasPin && (
                   <button
                     onClick={() => setShowPin(true)}
                     className="w-full py-3 bg-bg-secondary text-text-primary font-bold rounded-2xl border border-glass-border"
@@ -671,7 +669,7 @@ export default function PaymentAuthorize() {
                 </p>
               </div>
               <button onClick={() => navigate('/')} className="w-full py-3 bg-bg-secondary text-text-primary font-bold rounded-xl border border-glass-border">
-                Go to Wallet
+                Go to home
               </button>
             </motion.div>
           )}
@@ -686,7 +684,6 @@ export default function PaymentAuthorize() {
         onSuccess={() => { setShowPin(false); executePayment(); }}
         title="Confirm Payment"
         description="Enter your PIN to authorize this transaction"
-        expectedPin={pin}
       />
       <BiometricPromptModal
         isOpen={showBiometric}

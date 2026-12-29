@@ -1,84 +1,32 @@
-# ISP Integration: Heartbeat Daemon
+# ISP Integration
 
-ISPs integrate with NetReward at the network level, not the application level. To earn NetReward tokens (NRT) for providing high-quality internet to campaigns, you must report aggregated data usage.
-
-The simplest way is using our Python Heartbeat Daemon.
+ISPs report how much data each linked customer used. Customers earn NRT from the ISP's own campaign.
+The full description of requests and answers is in [Usage reporting](../usage-reporting.md).
 
 ## 1. Credentials
-Get these from your NetReward Dashboard > Settings > Integrated Platforms.
-- **ISP API Key**: `ni_live_xxxxxxxx`
-- **Secret Key**: `nrt_secret_xxxxxxxx` (Keep this safe! Used for HMAC signatures)
+Dashboard → Networks → Edit Network:
+- **API key**: names your network.
+- **Signing secret**: press "Create secret". It is shown once. Keep it on your server.
 
-## 2. Installation (Linux/Unix)
-
-You can run the heartbeat agent on any Linux server, router (OpenWRT with python3), or ground station.
+## 2. The agent
+`nrt_agent.py` needs Python 3.8 or newer and nothing else.
 
 ```bash
-# 1. Download the agent script
-curl -o nrt_agent.py https://raw.githubusercontent.com/daprof12/Netreward/main/docs/isp/nrt_agent.py
-chmod +x nrt_agent.py
+export NRT_ISP_KEY="your API key"
+export NRT_SIGNING_SECRET="your signing secret"
 
-# 2. Install dependencies
-pip3 install requests
+# A customer gives you the code from their NetReward app. Save the member ID it prints with their account.
+python3 nrt_agent.py link AB12C-D34EF
 
-# 3. Test it (replace with your keys)
-python3 nrt_agent.py \
-  --isp-key="ni_live_YOUR_API_KEY" \
-  --secret="YOUR_SECRET_KEY" \
-  --node="LAGOS_MAIN_01"
+# Report usage from a CSV file
+python3 nrt_agent.py report usage.csv
 ```
 
-## 3. Running as a Systemd Service (Recommended)
-
-To ensure the agent runs continuously in the background and restarts on reboot:
-
-1. Create `/etc/systemd/system/nrt-agent.service`:
-```ini
-[Unit]
-Description=NetReward ISP Heartbeat Agent
-After=network.target
-
-[Service]
-Type=simple
-User=root
-ExecStart=/usr/bin/python3 /opt/nrt_agent.py --isp-key="ni_live_xxx" --secret="xxx" --node="NODE_01"
-Restart=always
-RestartSec=10
-
-[Install]
-WantedBy=multi-user.target
+`usage.csv`, one line per customer and period (for example from your RADIUS accounting):
+```csv
+member_id,session_id,bytes_up,bytes_down,duration_seconds,activity
+3f0c...,cust-88231-2026-05-08T09,1200000,52428800,3600,session
 ```
-
-2. Enable and start:
-```bash
-sudo systemctl daemon-reload
-sudo systemctl enable nrt-agent
-sudo systemctl start nrt-agent
-```
-
-## 4. Custom Integration (Other Languages)
-
-If you use a different stack (Go, C++, Java), you can hit the API directly.
-**Endpoint**: `POST https://pmpeyfkbqipfnhokfksl.supabase.co/functions/v1/tracking`
-
-**Headers Required:**
-- `Content-Type: application/json`
-- `x-isp-api-key`: Your ISP API Key
-- `x-hmac-sig`: HMAC-SHA256 signature of the raw request body using your Secret Key
-
-**Body:**
-```json
-{
-  "events": [
-    {
-      "device_id": "YOUR_NODE_ID",
-      "campaign_id": "isp_heartbeat",
-      "session_id": "hb_1684321000",
-      "bytes_up": 524288000,
-      "bytes_down": 5368709120,
-      "duration_seconds": 300,
-      "active_sessions": 1420
-    }
-  ]
-}
-```
+`session_id` is your own ID for that customer and period. Sending the same one again is safe: it is never paid twice.
+`activity` is optional. `session` is normal use and earns. If you can tell app installs, updates and backups apart (for example traffic to the PlayStation, Steam, App Store or Google Play download servers), report them on their own line as `download`, `upload` or `sync`: they are recorded but don't earn. Traffic at download speed is treated as a download anyway.
+Run the report command from cron or a systemd timer, for example every hour. Usage older than 7 days is refused.

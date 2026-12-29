@@ -1,34 +1,36 @@
 import { motion } from 'framer-motion';
-import { ChevronLeft, Code, Terminal, Key, FileJson, Layers, ExternalLink, CheckCircle2, Eye, EyeOff, Copy, Check } from 'lucide-react';
+import { ChevronLeft, Terminal, Globe, Layers, Eye, EyeOff, Copy, Check } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { useSpStore } from '@/stores/useSpStore';
 import { useIspStore } from '@/stores/useIspStore';
 import { useAuthStore } from '@/stores/useAuthStore';
+import { useStoreStore } from '@/stores/useStoreStore';
+import { partnerDocs } from '@/lib/partnerReporting';
 
-function useDashboardKeys() {
-  const { role } = useAuthStore();
+const ENDPOINT = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/tracking`;
+
+function Snippet({ code }: { code: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="relative bg-[#0f172a] rounded-xl p-4 border border-glass-border/30 overflow-x-auto">
+      <button title="Copy code" onClick={() => { navigator.clipboard.writeText(code); setCopied(true); setTimeout(() => setCopied(false), 1800); }}
+        className="absolute top-2 right-2 p-1.5 rounded-lg bg-white/10 text-gray-300">{copied ? <Check size={14} /> : <Copy size={14} />}</button>
+      <pre className="text-xs font-mono text-gray-300 leading-relaxed">{code}</pre>
+    </div>
+  );
+}
+
+function useDashboardKey() {
+  const { role, active_role } = useAuthStore() as any;
   const { services } = useSpStore();
   const { networks } = useIspStore();
-
-  if (role === 'sp' && services.length > 0) {
-    const s = services[0];
-    return {
-      apiKey: s.apiKey || null,
-      secretKey: s.secretKey || null,
-      webhookSecret: s.webhookSecret || null,
-    };
-  }
-  if (role === 'isp' && networks.length > 0) {
-    const n = networks[0];
-    return {
-      apiKey: n.apiKey || null,
-      secretKey: n.apiSecret || null,
-      webhookSecret: null,
-    };
-  }
-  return { apiKey: null, secretKey: null, webhookSecret: null };
+  const { services: storeServices } = useStoreStore();
+  const kind = active_role || role;
+  const isp = kind === 'isp';
+  const own: { name: string; apiKey?: string }[] = isp ? networks : kind === 'store' ? storeServices : kind === 'sp' ? services : [];
+  return { apiKey: own[0]?.apiKey || null, name: own[0]?.name, more: own.length > 1, isp };
 }
 
 function KeyDisplay({ label, value, masked = true }: { label: string; value: string | null; masked?: boolean }) {
@@ -81,11 +83,9 @@ function KeyDisplay({ label, value, masked = true }: { label: string; value: str
 export default function SdkDocumentation() {
   usePageTitle('SDK Docs');
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState<'overview' | 'installation' | 'configuration' | 'events'>('overview');
-  const { apiKey, secretKey } = useDashboardKeys();
-
-  // Use real key in code samples, fall back to placeholder
-  const displayApiKey = apiKey ?? 'YOUR_API_KEY';
+  const [activeTab, setActiveTab] = useState<'overview' | 'server' | 'browser'>('overview');
+  const { apiKey, name, more, isp } = useDashboardKey();
+  const docs = partnerDocs(apiKey ?? 'YOUR_API_KEY', isp, ENDPOINT);
 
   return (
     <motion.div
@@ -94,12 +94,12 @@ export default function SdkDocumentation() {
       animate={{ opacity: 1, x: 0 }}
     >
       <div className="flex items-center gap-3">
-        <button onClick={() => navigate(-1)} className="p-2 bg-bg-secondary rounded-full hover:bg-glass-bg transition-colors">
+        <button aria-label="Back" onClick={() => navigate(-1)} className="p-2 bg-bg-secondary rounded-full hover:bg-glass-bg transition-colors">
           <ChevronLeft size={20} />
         </button>
         <div>
-          <h1 className="text-xl font-bold">NetReward Tracker SDK</h1>
-          <p className="text-xs text-text-secondary">v2.1.0 • Developer Documentation</p>
+          <h1 className="text-xl font-bold">Usage Reporting</h1>
+          <p className="text-xs text-text-secondary">For service providers, networks and stores</p>
         </div>
       </div>
 
@@ -107,9 +107,8 @@ export default function SdkDocumentation() {
       <div className="flex bg-bg-secondary p-1 rounded-xl overflow-x-auto scrollbar-hide border border-glass-border">
         {[
           { id: 'overview', label: 'Overview', icon: Layers },
-          { id: 'installation', label: 'Installation', icon: Terminal },
-          { id: 'configuration', label: 'Configuration', icon: Key },
-          { id: 'events', label: 'Event Tracking', icon: FileJson },
+          { id: 'server', label: 'Your server', icon: Terminal },
+          { id: 'browser', label: 'Web pages', icon: Globe },
         ].map((tab) => {
           const Icon = tab.icon;
           return (
@@ -134,167 +133,58 @@ export default function SdkDocumentation() {
 
         {activeTab === 'overview' && (
           <div className="space-y-6">
-            <div className="flex items-start gap-4">
-              <div className="w-12 h-12 rounded-xl bg-accent-primary/10 flex items-center justify-center shrink-0">
-                <Code size={24} className="text-accent-primary" />
-              </div>
-              <div>
-                <h2 className="text-xl font-bold">Introduction</h2>
-                <p className="text-sm text-text-secondary mt-2 leading-relaxed">
-                  The NetReward Tracker SDK is an industrial-grade telemetry client designed for Mobile Applications (iOS/Android), Web Applications, and backend services. It securely records data consumption, user sessions, and custom application events to calculate and distribute NRT rewards with cryptographic verifiable accuracy.
+            <div>
+              <h2 className="text-xl font-bold">How users earn from your service</h2>
+              <ol className="list-decimal pl-5 mt-3 space-y-2 text-sm text-text-secondary leading-relaxed">
+                <li>You create a signing secret on the {isp ? 'Edit Network page' : 'Edit Service page (stores: on the dashboard)'}. It is shown once and stays on your server.</li>
+                <li>A user joins your campaign and gets a code in NetReward. They enter it on your site while signed in there.</li>
+                <li>Your server swaps the code for a member ID and saves it with that user's account.</li>
+                <li>Your server reports how much data the member used. NetReward pays them from your campaign budget.</li>
+              </ol>
+            </div>
+            <div>
+              <h3 className="text-sm font-bold mb-2">What a report is worth</h3>
+              <p className="text-sm text-text-secondary leading-relaxed">
+                (bytes up + bytes down) ÷ 1,000,000,000 × your campaign's NRT per GB. That amount leaves your budget. By default the user gets 85%, and the rest is
+                set aside as service provider (10%) and network (5%) cashback. When the budget runs out, the campaign ends.
+              </p>
+            </div>
+            <KeyDisplay label={name ? `API key of ${name}` : 'API key'} value={apiKey} />
+            {more && <p className="text-xs text-text-secondary">Each {isp ? 'network' : 'service'} has its own key and secret. The examples use the key of {name}.</p>}
+          </div>
+        )}
+
+        {activeTab === 'server' && (
+          <div className="space-y-6">
+            <div>
+              <h2 className="text-xl font-bold mb-2">1. Sign your requests</h2>
+              <Snippet code={docs.server} />
+              <p className="text-xs text-text-secondary mt-2">Sign each request when you send it: a timestamp more than 5 minutes off is refused.</p>
+            </div>
+            <div><h2 className="text-xl font-bold mb-2">2. Link a member</h2><Snippet code={docs.link} /></div>
+            <div><h2 className="text-xl font-bold mb-2">3. Report usage</h2><Snippet code={docs.report} /></div>
+          </div>
+        )}
+
+        {activeTab === 'browser' && (
+          <div className="space-y-4">
+            <h2 className="text-xl font-bold">Let web pages measure usage</h2>
+            {isp ? (
+              <p className="text-sm text-text-secondary">Networks report from their own server only.</p>
+            ) : (
+              <>
+                <p className="text-sm text-text-secondary leading-relaxed">
+                  First turn on "Let web pages measure usage" next to your signing secret and choose a daily limit. Your server then gives the page a pass for one member.
+                  A pass lasts 15 minutes and the script asks for a new one by itself. The secret never goes to the page.
                 </p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 mt-6">
-              <div className="bg-bg-secondary p-4 rounded-xl border border-glass-border">
-                <h3 className="font-bold flex items-center gap-2"><CheckCircle2 size={16} className="text-green-500" /> BGP IP Validation</h3>
-                <p className="text-xs text-text-secondary mt-1">Automatically resolves device IP against global BGP routing tables to verify ISP authenticity and prevent VPN abuse.</p>
-              </div>
-              <div className="bg-bg-secondary p-4 rounded-xl border border-glass-border">
-                <h3 className="font-bold flex items-center gap-2"><CheckCircle2 size={16} className="text-green-500" /> Off-Chain Batching</h3>
-                <p className="text-xs text-text-secondary mt-1">Aggregates micro-transactions locally and flushes to the NetReward rollup periodically to save network bandwidth.</p>
-              </div>
-              <div className="bg-bg-secondary p-4 rounded-xl border border-glass-border">
-                <h3 className="font-bold flex items-center gap-2"><CheckCircle2 size={16} className="text-green-500" /> End-to-End Encryption</h3>
-                <p className="text-xs text-text-secondary mt-1">All telemetry data is signed using an ed25519 payload signature ensuring tamper-proof reward claims.</p>
-              </div>
-              <div className="bg-bg-secondary p-4 rounded-xl border border-glass-border">
-                <h3 className="font-bold flex items-center gap-2"><CheckCircle2 size={16} className="text-green-500" /> Multi-Platform</h3>
-                <p className="text-xs text-text-secondary mt-1">Available via NPM, CocoaPods, Gradle, and direct REST API for backend-to-backend integrations.</p>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {activeTab === 'installation' && (
-          <div className="space-y-6">
-            <h2 className="text-xl font-bold">Installation</h2>
-            <p className="text-sm text-text-secondary">Install the core tracking library into your application.</p>
-
-            <div className="space-y-4">
-              <div>
-                <h3 className="text-sm font-bold mb-2">Web / React Native (NPM)</h3>
-                <div className="bg-[#0f172a] rounded-xl p-4 border border-glass-border/30 relative group">
-                  <code className="text-xs font-mono text-accent-primary">npm install @netreward/tracker-sdk</code>
-                </div>
-              </div>
-
-              <div>
-                <h3 className="text-sm font-bold mb-2">iOS (CocoaPods)</h3>
-                <div className="bg-[#0f172a] rounded-xl p-4 border border-glass-border/30 relative group">
-                  <code className="text-xs font-mono text-accent-primary">pod 'NetRewardTracker', '~&gt; 2.1.0'</code>
-                </div>
-              </div>
-
-              <div>
-                <h3 className="text-sm font-bold mb-2">Android (Gradle)</h3>
-                <div className="bg-[#0f172a] rounded-xl p-4 border border-glass-border/30 relative group">
-                  <code className="text-xs font-mono text-accent-primary">implementation 'com.netreward.sdk:tracker:2.1.0'</code>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {activeTab === 'configuration' && (
-          <div className="space-y-6">
-            <h2 className="text-xl font-bold">Initialization & Configuration</h2>
-            <p className="text-sm text-text-secondary mb-4">You must initialize the SDK as early as possible in your application lifecycle (e.g., inside App.tsx or AppDelegate).</p>
-
-            {/* ── Your Keys ── */}
-            <div className="space-y-2 mb-4">
-              <h3 className="text-sm font-bold text-text-primary flex items-center gap-2">
-                <Key size={14} className="text-accent-primary" /> Your Credentials
-              </h3>
-              <KeyDisplay label="SDK / Tracker API Key" value={apiKey} />
-              <KeyDisplay label="Secret Key (backend only)" value={secretKey} />
-            </div>
-
-            <div className="bg-[#0f172a] rounded-xl p-4 border border-glass-border/30 overflow-x-auto">
-              <pre className="text-xs font-mono text-gray-300 leading-relaxed">
-{`import { NetRewardTracker } from '@netreward/tracker-sdk';
-
-// Initialize the tracker singleton
-NetRewardTracker.init({
-  apiKey: '${displayApiKey}',
-  environment: 'production',   // 'sandbox' | 'production'
-
-  // Optional: Advanced configuration
-  config: {
-    batchIntervalMs: 60000,    // Flush data every 60s
-    maxRetries: 3,             // Retry failed uploads
-    logLevel: 'warn',          // 'debug' | 'info' | 'warn' | 'error'
-    captureBackground: true    // Track data while app is backgrounded
-  }
-});`}
-              </pre>
-            </div>
-
-            <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl p-4 mt-4">
-              <h4 className="text-sm font-bold text-amber-500 mb-1">Security Warning</h4>
-              <p className="text-xs text-amber-500/80">Never expose your Secret Key on client-side applications. The <code>apiKey</code> above is for client telemetry only. For secure backend verification, use your Secret Key via the REST API.</p>
-            </div>
-          </div>
-        )}
-
-        {activeTab === 'events' && (
-          <div className="space-y-6">
-            <h2 className="text-xl font-bold">Tracking Data & Events</h2>
-            <p className="text-sm text-text-secondary">Track standard data consumption or custom conversion events.</p>
-
-            <div className="space-y-6">
-              <div>
-                <h3 className="text-sm font-bold mb-2 border-b border-glass-border pb-1">1. User Identification</h3>
-                <p className="text-xs text-text-secondary mb-2">Link the telemetry to a specific user to ensure they receive NRT rewards.</p>
-                <div className="bg-[#0f172a] rounded-xl p-4 border border-glass-border/30 overflow-x-auto">
-                  <pre className="text-xs font-mono text-gray-300 leading-relaxed">
-{`NetRewardTracker.identify('user_12345', {
-  nrtWalletAddress: 'NRTx8p9b...', // If the user has a linked wallet
-  deviceType: 'ios'
-});`}
-                  </pre>
-                </div>
-              </div>
-
-              <div>
-                <h3 className="text-sm font-bold mb-2 border-b border-glass-border pb-1">2. Tracking Data Usage (Automated)</h3>
-                <p className="text-xs text-text-secondary mb-2">Once initialized, the SDK automatically tracks network requests made via standard fetch/XHR interfaces. To manually log bulk data (e.g., video streaming buffers):</p>
-                <div className="bg-[#0f172a] rounded-xl p-4 border border-glass-border/30 overflow-x-auto">
-                  <pre className="text-xs font-mono text-gray-300 leading-relaxed">
-{`// Log 50MB of downloaded streaming data
-NetRewardTracker.logDataConsumption({
-  bytesReceived: 52428800, // 50MB in bytes
-  contentType: 'video/mp4',
-  source: 'cdn-east-1'
-});`}
-                  </pre>
-                </div>
-              </div>
-
-              <div>
-                <h3 className="text-sm font-bold mb-2 border-b border-glass-border pb-1">3. Custom Events</h3>
-                <p className="text-xs text-text-secondary mb-2">Track user interactions that may trigger specific campaign bonuses.</p>
-                <div className="bg-[#0f172a] rounded-xl p-4 border border-glass-border/30 overflow-x-auto">
-                  <pre className="text-xs font-mono text-gray-300 leading-relaxed">
-{`NetRewardTracker.track('Checkout_Completed', {
-  orderValue: 125.50,
-  currency: 'USD',
-  items: ['Premium_Subscription']
-});`}
-                  </pre>
-                </div>
-              </div>
-            </div>
+                <Snippet code={docs.pass} />
+                <p className="text-xs text-text-secondary">data-category can be streaming, gaming, social, browsing, ecommerce, ai, cloud or other. For games, add data-gaming-platform.</p>
+              </>
+            )}
           </div>
         )}
       </div>
 
-      <div className="flex justify-center pt-4">
-        <a href="#" className="flex items-center gap-2 text-sm font-bold text-accent-primary hover:underline">
-          View full API Reference <ExternalLink size={14} />
-        </a>
-      </div>
     </motion.div>
   );
 }

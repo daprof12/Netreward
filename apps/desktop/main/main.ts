@@ -1,4 +1,5 @@
-import { app, BrowserWindow, Tray, Menu, nativeImage, ipcMain, Notification } from 'electron';
+import { app, BrowserWindow, Tray, Menu, nativeImage, ipcMain, Notification, shell } from 'electron';
+import * as fs from 'fs';
 import * as path from 'path';
 import { autoUpdater } from 'electron-updater';
 import * as si from 'systeminformation';
@@ -7,6 +8,10 @@ import * as si from 'systeminformation';
 let mainWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let isQuitting = false;
+let pendingLink: string | null = null;
+const developing = !app.isPackaged && (process.env.NODE_ENV === 'development' || process.argv.includes('--dev'));
+// Started with the computer: only the tray icon, no window.
+const startWithComputer = (on: boolean) => app.setLoginItemSettings({ openAtLogin: on, openAsHidden: true, args: ['--hidden'] });
 
 // Tracking stats (updated by renderer via IPC)
 let trackingStats = { gbTracked: 0, nrtEarned: 0, isActive: true, activeService: '' };
@@ -43,6 +48,12 @@ if (!gotLock) {
 function handleProtocolUrl(url: string) {
   try {
     const parsedUrl = new URL(url);
+    if (parsedUrl.host === 'auth' && mainWindow) {
+      mainWindow.webContents.send('social-signin', url);
+      mainWindow.show();
+      mainWindow.focus();
+      return;
+    }
     if (parsedUrl.host === 'pay' && parsedUrl.searchParams.has('session')) {
       const sessionId = parsedUrl.searchParams.get('session');
       if (sessionId && mainWindow) {
@@ -54,6 +65,11 @@ function handleProtocolUrl(url: string) {
   } catch (e) {
     console.error('Failed to parse protocol URL', e);
   }
+}
+
+/** Other websites, such as payment pages, open in the person's own browser and never inside the app. */
+function openOutside(url: string) {
+  if (/^https:\/\//i.test(url) || /^mailto:/i.test(url)) void shell.openExternal(url);
 }
 
 // ── Create Main Window ──────────────────────────────────────────────────────
@@ -76,8 +92,22 @@ function createWindow() {
     show: false,
   });
 
+  const isOwnPage = (url: string) => url.startsWith(developing ? 'http://localhost:5173' : 'file://');
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => { openOutside(url); return { action: 'deny' }; });
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    if (isOwnPage(url)) return;
+    event.preventDefault();
+    openOutside(url);
+  });
+  // A netreward:// link that started the app: open it once the page can listen.
+  mainWindow.webContents.once('did-finish-load', () => {
+    const link = pendingLink ?? process.argv.find(arg => arg.startsWith('netreward://'));
+    pendingLink = null;
+    if (link) handleProtocolUrl(link);
+  });
+
   // Load the Vite dev server or built files
-  if (process.env.NODE_ENV === 'development' || process.argv.includes('--dev')) {
+  if (developing) {
     mainWindow.loadURL('http://localhost:5173');
     mainWindow.webContents.openDevTools({ mode: 'detach' });
   } else {
@@ -86,7 +116,7 @@ function createWindow() {
   }
 
   mainWindow.once('ready-to-show', () => {
-    mainWindow?.show();
+    if (!process.argv.includes('--hidden')) mainWindow?.show();
   });
 
   // CRITICAL: Minimize to tray instead of closing
@@ -133,7 +163,7 @@ function updateTrayMenu() {
       enabled: false,
     },
     {
-      label: trackingStats.activeService ? `🚀 Active Campaign: ${trackingStats.activeService}` : '📡 Waiting for network...',
+      label: trackingStats.activeService ? `🚀 Active Campaign: ${trackingStats.activeService}` : '📡 No campaign is active',
       enabled: false,
     },
     { type: 'separator' },
@@ -159,13 +189,8 @@ function updateTrayMenu() {
     {
       label: 'Start on Boot',
       type: 'checkbox',
-      checked: app.getLoginItemSettings().openAtLogin,
-      click: (menuItem: any) => {
-        app.setLoginItemSettings({
-          openAtLogin: menuItem.checked,
-          openAsHidden: true,
-        });
-      },
+      checked: app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin,
+      click: (menuItem) => startWithComputer(menuItem.checked),
     },
     { type: 'separator' },
     {
@@ -238,7 +263,7 @@ function setupAutoUpdater() {
   });
 
   // Check on startup
-  autoUpdater.checkForUpdatesAndNotify();
+  if (app.isPackaged) autoUpdater.checkForUpdatesAndNotify().catch(() => { /* already reported by the error event */ });
 }
 
 // ── Bandwidth Tracking ──────────────────────────────────────────────────────
@@ -265,8 +290,6 @@ async function startBandwidthTracking() {
 
   // Poll every 5 seconds
   setInterval(async () => {
-    if (!trackingStats.isActive) return; // Don't track if paused
-
     try {
       const stats = await si.networkStats();
       if (stats && stats.length > 0) {
@@ -283,7 +306,8 @@ async function startBandwidthTracking() {
         lastTx = sumTx;
 
         // Ensure valid diff (handles counter wraps/reboots)
-        if (diffRx > 0 || diffTx > 0) {
+        // While paused the counter is still read, so that this data is not added when tracking starts again.
+        if (trackingStats.isActive && (diffRx > 0 || diffTx > 0)) {
           mainWindow?.webContents.send('network-stats-update', {
             rxBytes: Math.max(0, diffRx),
             txBytes: Math.max(0, diffTx)
@@ -298,18 +322,19 @@ async function startBandwidthTracking() {
 
 // ── App Lifecycle ───────────────────────────────────────────────────────────
 app.whenReady().then(() => {
+  if (!gotLock) return; // another NetReward is already running
   createWindow();
   createTray();
   setupIPC();
   setupAutoUpdater();
   startBandwidthTracking();
 
-  // Auto-start on boot (default: enabled)
-  if (!app.getLoginItemSettings().openAtLogin) {
-    app.setLoginItemSettings({
-      openAtLogin: true,
-      openAsHidden: true,
-    });
+  // Start with the computer unless the person switches it off. Only the first start decides this, so their choice stays.
+  const chosen = path.join(app.getPath('userData'), 'start-with-computer-set');
+  if (app.isPackaged && !fs.existsSync(chosen)) {
+    startWithComputer(true);
+    fs.writeFileSync(chosen, '');
+    updateTrayMenu();
   }
 });
 
@@ -337,5 +362,6 @@ app.on('window-all-closed', () => {
 // macOS: Handle protocol URLs when app is already running
 app.on('open-url', (event, url) => {
   event.preventDefault();
-  handleProtocolUrl(url);
+  if (mainWindow && !mainWindow.webContents.isLoading()) handleProtocolUrl(url);
+  else pendingLink = url;
 });

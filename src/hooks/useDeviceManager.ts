@@ -19,6 +19,9 @@ let isDeviceRegistrationRunning = false;
 let registeredUserId: string | null = null;
 let cachedDeviceInfo: DeviceInfo | null = null; // persist across remounts
 
+/** The internet provider this computer is connected to, as far as we know. */
+export const detectedProvider = () => cachedDeviceInfo?.isp ?? '';
+
 // Bridge so Devices.tsx can update the cache immediately after linking
 // without needing a full hook remount.
 if (typeof window !== 'undefined') {
@@ -88,19 +91,7 @@ function buildDeviceName(os: string, type: DeviceInfo['type']): string {
 
 async function getGeoData(): Promise<{ ip: string; country: string; isp: string }> {
   // 1. Try Supabase Edge Function (most accurate, uses server-side IP)
-  try {
-    const { data, error } = await supabase.functions.invoke('get-location', {
-      headers: { 'x-client-info': 'netreward-web' },
-    });
-    if (!error && data?.country) {
-      return {
-        ip: data.ip || '0.0.0.0',
-        country: data.country_name || data.country || 'Unknown',
-        isp: data.org || data.isp || 'Unknown ISP',
-      };
-    }
-  } catch { /* ignore */ }
-
+  // Removed get-location invocation because it fails locally due to missing deployment.
   // 2. ipapi.co — works on most networks
   try {
     const res = await fetch('https://ipapi.co/json/', { signal: AbortSignal.timeout(5000) });

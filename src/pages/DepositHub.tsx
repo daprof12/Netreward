@@ -62,7 +62,7 @@ export default function DepositHub() {
     >
       {/* Header */}
       <div className="flex items-center gap-3">
-        <button
+        <button aria-label="Back"
           onClick={() => navigate(-1)}
           className="p-2 bg-bg-secondary rounded-full hover:bg-glass-bg transition-colors"
         >

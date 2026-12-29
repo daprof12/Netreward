@@ -7,6 +7,7 @@ export interface Campaign {
   id: string;
   sp_id: string;
   isp_id: string;
+  service_id: string | null;
   title: string;
   target_app: string;
   reward_rate_per_gb: number;
@@ -18,6 +19,9 @@ export interface Campaign {
   category?: string;
   target_locations?: any[];
   country?: string;
+  is_featured?: boolean;
+  custom_target_incentive_usd?: number | null;
+  created_at?: string;
   web_url?: string | null;
   android_url?: string | null;
   ios_url?: string | null;
@@ -36,6 +40,18 @@ export interface UserCampaign {
   data_consumed_gb: number;
   nrt_earned: number;
   status: string;
+}
+
+// Store campaigns point to their service through store_service_id. It is read separately because older databases lack that column.
+async function attachStoreServices(campaigns: any[]) {
+  const ids = [...new Set(campaigns.map(c => c?.store_service_id).filter(Boolean))];
+  if (ids.length === 0) return;
+  const { data } = await supabase
+    .from('services')
+    .select('id, name, logo_url, category, web_url, android_url, ios_url, android_package_name, ios_bundle_id, steam_url, playstation_url, xbox_url, oculus_url, nintendo_url')
+    .in('id', ids);
+  const byId = new Map((data || []).map((s: any) => [s.id, s]));
+  campaigns.forEach(c => { if (c?.store_service_id && !c.svc) c.svc = byId.get(c.store_service_id) ?? null; });
 }
 
 export function useCampaigns() {
@@ -64,7 +80,8 @@ export function useCampaigns() {
 
   // Fetch all active campaigns
   const { data: activeCampaigns, isLoading: isLoadingCampaigns } = useQuery({
-    queryKey: ['campaigns', 'active'],
+    queryKey: ['campaigns', 'active', user?.id],
+    enabled: !!user, // signed-out visitors get an empty list, which would then be cached
     queryFn: async () => {
       const { data, error } = await supabase
         .from('campaigns')
@@ -72,7 +89,7 @@ export function useCampaigns() {
           *,
           sp:sp_profiles (company_name, logo_url, users (display_name)),
           isp:isp_profiles (isp_name, logo_url, users (display_name)),
-          svc:services (name, logo_url, category, web_url, android_url, ios_url, android_package_name, ios_bundle_id, steam_url, playstation_url, xbox_url, oculus_url, nintendo_url),
+          svc:services!service_id (name, logo_url, category, web_url, android_url, ios_url, android_package_name, ios_bundle_id, steam_url, playstation_url, xbox_url, oculus_url, nintendo_url),
           net:networks (name, logo_url, category)
         `)
         .eq('status', 'active');
@@ -81,6 +98,8 @@ export function useCampaigns() {
         console.error('Error fetching campaigns:', error);
         throw error;
       }
+
+      await attachStoreServices(data || []);
 
       const normalized = (data || []).map((camp: any) => {
         const sp = getSingle(camp.sp);
@@ -132,7 +151,7 @@ export function useCampaigns() {
             *,
             sp:sp_profiles (company_name, logo_url, users (display_name)),
             isp:isp_profiles (isp_name, logo_url, users (display_name)),
-            svc:services (name, logo_url, category, web_url, android_url, ios_url, android_package_name, ios_bundle_id, steam_url, playstation_url, xbox_url, oculus_url, nintendo_url),
+            svc:services!service_id (name, logo_url, category, web_url, android_url, ios_url, android_package_name, ios_bundle_id, steam_url, playstation_url, xbox_url, oculus_url, nintendo_url),
             net:networks (name, logo_url, category)
           )
         `)
@@ -143,8 +162,22 @@ export function useCampaigns() {
         throw error;
       }
 
+      await attachStoreServices((data || []).map((en: any) => en.campaigns));
+
       return (data || []).map((en: any) => {
-        if (!en.campaigns) return en;
+        // The campaign was stopped or deleted, so it is no longer readable. Keep the row (the earnings are still the user's) with a stand-in,
+        // because every page reads the campaign's fields.
+        if (!en.campaigns) {
+          return {
+            ...en,
+            status: 'completed',
+            campaigns: {
+              id: `ended-${en.id}`, title: 'Campaign ended', target_app: 'Campaign ended', creator_name: 'No longer available',
+              status: 'completed', category: 'General', target_locations: [], logo_url: null, creator_logo: null,
+              reward_rate_per_gb: 0, total_budget: 0, budget_spent: 0,
+            },
+          };
+        }
         const camp = en.campaigns;
         const sp = getSingle(camp.sp);
         const isp = getSingle(camp.isp);
@@ -180,7 +213,7 @@ export function useCampaigns() {
     },
     enabled: !!user,
     staleTime: 1000 * 60 * 5,
-    refetchInterval: 10000, // Poll every 10s to dynamically update stats
+    refetchInterval: 5 * 60_000, // changes arrive live, this is only a safety net
   });
 
   // Mutation to join a campaign

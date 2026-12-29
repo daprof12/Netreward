@@ -1,3 +1,5 @@
+import { pressOnKey } from '@/lib/pressOnKey';
+import { confirmAction } from '@/lib/confirm';
 import { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronLeft, Image as ImageIcon, CheckCircle2, Save, ChevronDown, Network, Signal, Globe, Key, Copy, Loader2, Check, AlertCircle } from 'lucide-react';
@@ -5,6 +7,8 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useIspStore, type IspNetwork } from '@/stores/useIspStore';
 import { useToastStore } from '@/stores/useToastStore';
 
+import UsageReportingCard from '@/components/UsageReportingCard';
+import MerchantWebhookCard from '@/components/MerchantWebhookCard';
 import LocationSearch from '@/components/LocationSearch';
 import * as z from 'zod';
 import { usePageTitle } from '@/hooks/usePageTitle';
@@ -20,17 +24,18 @@ const networkSchema = z.object({
   asn: z.string().optional(),
   ipRanges: z.string().optional(),
   handshakeUrl: z.string().url('Must be a valid URL').optional().or(z.literal('')),
-  webhookUrl: z.string().url('Must be a valid URL').optional().or(z.literal('')),
 });
 
 export default function EditNetwork() {
   usePageTitle('Edit Network');
   const { networkId } = useParams();
   const navigate = useNavigate();
-  const { networks, updateNetwork, isLoading: isStoreLoading } = useIspStore();
+  const { networks, updateNetwork, replaceNetworkKey, isLoading: isStoreLoading } = useIspStore();
   const { showToast } = useToastStore();
 
   const [isSaving, setIsSaving] = useState(false);
+  const [isReplacingKey, setIsReplacingKey] = useState(false);
+  const loadedId = useRef<string | undefined>(undefined);
 
   // Form state
   const [name, setName] = useState('');
@@ -44,9 +49,7 @@ export default function EditNetwork() {
   const [asn, setAsn] = useState('');
   const [ipRanges, setIpRanges] = useState('');
   const [handshakeUrl, setHandshakeUrl] = useState('');
-  const [webhookUrl, setWebhookUrl] = useState('');
   const [apiKey, setApiKey] = useState('');
-  const [apiSecret, setApiSecret] = useState('');
   
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -55,6 +58,9 @@ export default function EditNetwork() {
   useEffect(() => {
     const network = networks.find(n => n.id === networkId);
     if (network) {
+      setApiKey(network.apiKey || '');
+      if (loadedId.current === networkId) return; // keep unsaved edits
+      loadedId.current = networkId;
       setName(network.name);
       setLogoPreview(network.logoUrl || null);
       setCategory(network.category);
@@ -64,25 +70,35 @@ export default function EditNetwork() {
       setAsn(network.asn || '');
       setIpRanges(network.ipRanges ? network.ipRanges.join('\n') : '');
       setHandshakeUrl(network.handshakeUrl || '');
-      setWebhookUrl(network.webhookUrl || '');
-      setApiKey(network.apiKey || '');
-      setApiSecret(network.apiSecret || '');
     } else if (!isStoreLoading) {
       showToast('Network not found', 'danger');
       navigate('/campaigns?tab=networks');
     }
   }, [networkId, networks, isStoreLoading, navigate, showToast]);
 
+  const handleReplaceKey = async () => {
+    if (!networkId || !(await confirmAction({ title: 'Create a new API key?', message: 'Any key you use now stops working right away, so update every app and website that uses it.', confirmLabel: 'Create key', danger: true }))) return;
+    setIsReplacingKey(true);
+    try {
+      setApiKey(await replaceNetworkKey(networkId));
+      showToast('New API key created', 'success');
+    } catch (err: any) {
+      showToast(err.message || 'Could not replace the key', 'danger');
+    } finally {
+      setIsReplacingKey(false);
+    }
+  };
+
   const handleSave = async () => {
     try {
       networkSchema.parse({
-        name, category, country, signalStrength, coverage, asn, ipRanges, handshakeUrl, webhookUrl
+        name, category, country, signalStrength, coverage, asn, ipRanges, handshakeUrl
       });
       setErrors({});
     } catch (error) {
       if (error instanceof z.ZodError) {
         const newErrors: Record<string, string> = {};
-        error.errors.forEach(e => {
+        error.issues.forEach(e => {
           if (e.path[0]) newErrors[e.path[0] as string] = e.message;
         });
         setErrors(newErrors);
@@ -104,8 +120,7 @@ export default function EditNetwork() {
         coverage: coverage || undefined,
         asn: asn || undefined,
         ipRanges: ipRanges ? ipRanges.split('\n').map(s => s.trim()).filter(Boolean) : undefined,
-        handshakeUrl: handshakeUrl || undefined,
-        webhookUrl: webhookUrl || undefined
+        handshakeUrl: handshakeUrl || undefined
       });
       showToast('Network updated successfully', 'success');
       navigate('/campaigns?tab=networks');
@@ -155,7 +170,7 @@ export default function EditNetwork() {
     <div className="min-h-screen bg-bg-primary pb-24">
       {/* Header */}
       <div className="sticky top-0 z-50 bg-bg-primary/80 backdrop-blur-lg border-b border-glass-border px-4 py-4 flex items-center justify-between">
-        <button 
+        <button aria-label="Back" 
           onClick={() => navigate(-1)}
           className="w-10 h-10 flex items-center justify-center rounded-full bg-bg-secondary text-text-primary hover:bg-glass-bg transition-colors"
         >
@@ -189,7 +204,7 @@ export default function EditNetwork() {
               }
             }}
           />
-          <div 
+          <div role="button" tabIndex={0} onKeyDown={pressOnKey} 
             onClick={() => fileInputRef.current?.click()}
             className="w-24 h-24 rounded-3xl bg-bg-secondary border-2 border-dashed border-glass-border flex flex-col items-center justify-center text-text-secondary hover:text-accent-primary hover:border-accent-primary transition-colors cursor-pointer mb-2 overflow-hidden relative"
           >
@@ -208,7 +223,7 @@ export default function EditNetwork() {
         <div className="space-y-4">
           <div>
             <label className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-2 block">Network Name *</label>
-            <input 
+            <input aria-label="Network Name" 
               type="text" 
               value={name}
               onChange={e => setName(e.target.value)}
@@ -221,7 +236,7 @@ export default function EditNetwork() {
           {/* Category Dropdown */}
           <div className="relative">
             <label className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-2 block">Category</label>
-            <div 
+            <div role="button" tabIndex={0} onKeyDown={pressOnKey} 
               onClick={() => setShowCategoryDropdown(!showCategoryDropdown)}
               className={`w-full bg-bg-secondary border ${errors.category ? 'border-red-500' : 'border-glass-border'} rounded-xl px-4 py-3.5 text-sm text-text-primary flex justify-between items-center cursor-pointer font-medium hover:border-glass-border-hover transition-colors`}
             >
@@ -240,7 +255,7 @@ export default function EditNetwork() {
                   className="absolute z-10 w-full mt-2 py-2 bg-bg-secondary border border-glass-border rounded-xl shadow-xl overflow-hidden"
                 >
                   {CATEGORIES.map(cat => (
-                    <div
+                    <div role="button" tabIndex={0} onKeyDown={pressOnKey}
                       key={cat}
                       onClick={() => {
                         setCategory(cat);
@@ -276,7 +291,7 @@ export default function EditNetwork() {
               <span className="flex items-center gap-1.5"><Signal size={14} /> Signal Strength</span>
             </label>
             <div className="flex items-center gap-4">
-              <input 
+              <input aria-label="Signal Strength" 
                 type="range" 
                 min="0" 
                 max="100" 
@@ -295,7 +310,7 @@ export default function EditNetwork() {
             <label className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-2 block">
               <span className="flex items-center gap-1.5"><Globe size={14} /> Coverage Regions</span>
             </label>
-            <input 
+            <input aria-label="Coverage Regions" 
               type="text" 
               value={coverage}
               onChange={e => setCoverage(e.target.value)}
@@ -319,16 +334,16 @@ export default function EditNetwork() {
                 <CopyButton text={apiKey} id="api-key" />
               </div>
               <p className="text-xs font-mono text-text-primary break-all bg-bg-secondary rounded-lg px-3 py-2">{apiKey || 'Not available'}</p>
-            </div>
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <label className="text-[10px] font-bold text-text-secondary uppercase tracking-wider flex items-center gap-1"><Key size={12} /> API Secret</label>
-                <CopyButton text={apiSecret} id="api-secret" />
-              </div>
-              <p className="text-xs font-mono text-text-primary break-all bg-bg-secondary rounded-lg px-3 py-2">{apiSecret || 'Not available'}</p>
+              <button type="button" onClick={handleReplaceKey} disabled={isReplacingKey} className="mt-3 text-xs font-bold text-accent-primary disabled:opacity-50">
+                {isReplacingKey ? 'Replacing…' : 'Replace key'}
+              </button>
             </div>
           </div>
         </div>
+
+        {networkId && <MerchantWebhookCard kind="network" id={networkId} />}
+
+        {networkId && <UsageReportingCard kind="network" id={networkId} />}
 
         {/* Technical Details */}
         <div className="space-y-4 pt-4 border-t border-glass-border">
@@ -339,7 +354,7 @@ export default function EditNetwork() {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-1.5 block">ASN</label>
-              <input 
+              <input aria-label="ASN" 
                 type="text" 
                 value={asn}
                 onChange={e => setAsn(e.target.value)}
@@ -350,7 +365,7 @@ export default function EditNetwork() {
             </div>
             <div>
               <label className="text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-1.5 block">Handshake URL</label>
-              <input 
+              <input aria-label="Handshake URL" 
                 type="text" 
                 value={handshakeUrl}
                 onChange={e => setHandshakeUrl(e.target.value)}
@@ -363,7 +378,7 @@ export default function EditNetwork() {
           
           <div>
             <label className="text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-1.5 block">IP Ranges (CIDR blocks, one per line)</label>
-            <textarea 
+            <textarea aria-label="IP Ranges (CIDR blocks, one per line)" 
               value={ipRanges}
               onChange={e => setIpRanges(e.target.value)}
               placeholder={"197.210.0.0/16\n102.89.0.0/16"}
@@ -373,17 +388,6 @@ export default function EditNetwork() {
             {errors.ipRanges && <p className="text-red-500 text-xs mt-1 flex items-center gap-1"><AlertCircle size={12} /> {errors.ipRanges}</p>}
           </div>
 
-          <div>
-            <label className="text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-1.5 block">Webhook URL</label>
-            <input 
-              type="text" 
-              value={webhookUrl}
-              onChange={e => setWebhookUrl(e.target.value)}
-              placeholder="https://your-isp.com/webhooks/netreward"
-              className={`w-full bg-bg-secondary border ${errors.webhookUrl ? 'border-red-500' : 'border-glass-border'} rounded-xl px-4 py-3 text-sm text-text-primary focus:outline-none focus:border-accent-primary transition-colors placeholder:text-text-secondary/50 font-medium`}
-            />
-            {errors.webhookUrl && <p className="text-red-500 text-xs mt-1 flex items-center gap-1"><AlertCircle size={12} /> {errors.webhookUrl}</p>}
-          </div>
         </div>
 
         <div className="pt-6">

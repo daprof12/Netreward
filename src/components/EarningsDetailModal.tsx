@@ -1,4 +1,5 @@
-import { motion, AnimatePresence } from 'framer-motion';
+import { ModalFrame } from '@/components/ui/Modal';
+import { AnimatePresence } from 'framer-motion';
 import { X, Globe, Wifi, MapPin, ArrowDownToLine, Clock, CheckCircle2, Loader2 } from 'lucide-react';
 import NrtAmount from '@/components/ui/NrtAmount';
 import { useNetworkStatus } from '@/hooks/useNetworkStatus';
@@ -39,7 +40,7 @@ export default function EarningsDetailModal({
   recentActivity,
 }: EarningsDetailModalProps) {
   const totalData = enrollment?.data_consumed_gb || 0;
-  const nrtEarned = (enrollment?.nrt_earned || 0) + (enrollment?.unclaimed_nrt || 0);
+  const nrtEarned = enrollment?.nrt_earned || 0; // includes what is not claimed yet
 
   const { signalPercentage } = useNetworkStatus();
   const strength = signalPercentage
@@ -55,28 +56,14 @@ export default function EarningsDetailModal({
   return (
     <AnimatePresence>
       {earningCampaign && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          className="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 backdrop-blur-sm"
-          onClick={onClose}
-        >
-          <motion.div
-            initial={{ y: '100%' }}
-            animate={{ y: 0 }}
-            exit={{ y: '100%' }}
-            transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-            className="w-full max-w-md glass rounded-t-[24px] border-t border-glass-border overflow-y-auto max-h-[90vh] flex flex-col"
-            onClick={e => e.stopPropagation()}
-          >
+        <ModalFrame onClose={onClose} position="bottom" className="w-full max-w-md glass rounded-t-[24px] border-t border-glass-border overflow-y-auto max-h-[90vh] flex flex-col">
             {/* Scrollable body */}
             <div className="p-5 space-y-5 flex-1 overflow-y-auto">
 
               {/* Header */}
               <div className="flex justify-between items-center">
                 <h3 className="font-bold text-lg">Earnings Detail</h3>
-                <button onClick={onClose} className="p-1.5 bg-bg-secondary rounded-full">
+                <button aria-label="Close" onClick={onClose} className="p-1.5 bg-bg-secondary rounded-full">
                   <X size={16} />
                 </button>
               </div>
@@ -111,7 +98,7 @@ export default function EarningsDetailModal({
                 </div>
 
                 <p className="text-xs text-text-secondary leading-relaxed">
-                  You are earning rewards by using {earningCampaign.target_app}. Keep the app open to maximize your earnings.
+                  You are earning rewards by using {earningCampaign.target_app}. Just use it as you normally do: downloads, updates and backups don't count.
                 </p>
 
                 {/* ISP + Signal */}
@@ -197,8 +184,7 @@ export default function EarningsDetailModal({
                 Claim Rewards
               </button>
             </div>
-          </motion.div>
-        </motion.div>
+          </ModalFrame>
       )}
     </AnimatePresence>
   );

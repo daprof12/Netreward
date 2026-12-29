@@ -7,6 +7,9 @@ interface SystemSettings {
   gbPerNrt: number;
   nrtUsdValue: number;
   targetReachCostUsd: number;
+  featuredCampaignFeeNrt: number;
+  featuredMaxSlots: number;
+  featuredDurationDays: number;
   notificationsEnabled: boolean;
   soundEnabled: boolean;
   vibrationEnabled: boolean;
@@ -24,8 +27,11 @@ export const useSystemStore = create<SystemStore>((set) => ({
     spCashbackPercentage: 10,
     ispCashbackPercentage: 5,
     gbPerNrt: 2250, // Default fallback
-    nrtUsdValue: 450, // Default fallback
+    nrtUsdValue: 0.005, // Default fallback
     targetReachCostUsd: 0.10, // Default fallback
+    featuredCampaignFeeNrt: 50, // Default fallback
+    featuredMaxSlots: 5,
+    featuredDurationDays: 7,
     notificationsEnabled: true,
     soundEnabled: true,
     vibrationEnabled: true,
@@ -40,21 +46,30 @@ export const useSystemStore = create<SystemStore>((set) => ({
       const { data, error } = await supabase
         .from('kv_settings')
         .select('key, value')
-        .in('key', ['system_config', 'reward_config']);
+        .in('key', ['system_config', 'reward_config', 'featured_campaign_config']);
       
       if (error) {
         console.error('Error fetching system settings:', error);
       } else if (data && data.length > 0) {
-        const config = data.find(s => s.key === 'system_config')?.value || {};
-        const rewardConfig = data.find(s => s.key === 'reward_config')?.value || {};
+        // The admin screens save settings as JSON text, so read both forms.
+        const read = (key: string) => {
+          const value = data.find(s => s.key === key)?.value;
+          return (typeof value === 'string' ? JSON.parse(value) : value) || {};
+        };
+        const config = read('system_config');
+        const rewardConfig = read('reward_config');
+        const parsedFeatured = read('featured_campaign_config');
         
         set({
           settings: {
-            spCashbackPercentage: Number(config.spCashbackPercentage || 10),
-            ispCashbackPercentage: Number(config.ispCashbackPercentage || 5),
+            spCashbackPercentage: Number(rewardConfig.spCashbackPct ?? config.spCashbackPercentage ?? 10),
+            ispCashbackPercentage: Number(rewardConfig.ispCashbackPct ?? config.ispCashbackPercentage ?? 5),
             gbPerNrt: Number(rewardConfig.gbPerNrt || 2250),
-            nrtUsdValue: Number(rewardConfig.nrtUsdValue || 450),
+            nrtUsdValue: Number(rewardConfig.nrtUsdValue || 0.005),
             targetReachCostUsd: Number(rewardConfig.targetReachCostUsd || 0.10),
+            featuredCampaignFeeNrt: Number(parsedFeatured.feeNrt || 50),
+            featuredMaxSlots: Number(parsedFeatured.maxFeaturedSlots || 5),
+            featuredDurationDays: Number(parsedFeatured.durationDays || 7),
             notificationsEnabled: config.notificationsEnabled ?? true,
             soundEnabled: config.soundEnabled ?? true,
             vibrationEnabled: config.vibrationEnabled ?? true,

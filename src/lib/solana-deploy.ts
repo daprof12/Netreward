@@ -1,298 +1,106 @@
+import { ComputeBudgetProgram, Connection, Keypair, PublicKey, SystemProgram, Transaction, type TransactionInstruction } from '@solana/web3.js';
 import {
-  Connection,
-  Keypair,
-  SystemProgram,
-  Transaction,
-  PublicKey,
-  ComputeBudgetProgram,
-} from '@solana/web3.js';
-import {
-  ExtensionType,
-  TOKEN_2022_PROGRAM_ID,
-  createInitializeMintInstruction,
-  getMintLen,
-  createInitializeTransferFeeConfigInstruction,
-  createInitializeInterestBearingMintInstruction,
-  createInitializeMetadataPointerInstruction,
-  createMintToInstruction,
-  createSetAuthorityInstruction,
-  AuthorityType,
-  getAssociatedTokenAddressSync,
-  createAssociatedTokenAccountInstruction
+  AuthorityType, ExtensionType, TOKEN_2022_PROGRAM_ID, createAssociatedTokenAccountIdempotentInstruction, createInitializeInterestBearingMintInstruction, createInitializeMetadataPointerInstruction,
+  createInitializeMintInstruction, createInitializeTransferFeeConfigInstruction, createMintToInstruction, createSetAuthorityInstruction, getAssociatedTokenAddressSync, getMintLen,
 } from '@solana/spl-token';
-import {
-  createInitializeInstruction as createInitializeMetadataInstruction,
-  pack,
-  TOKEN_METADATA_DISCRIMINATOR,
-} from '@solana/spl-token-metadata';
+import { TOKEN_METADATA_DISCRIMINATOR, createInitializeInstruction, createUpdateAuthorityInstruction, pack } from '@solana/spl-token-metadata';
+import { MOST_RAW, split, toRaw, type TokenLaunchConfig } from './solana-types';
 
 export type { TokenLaunchConfig } from './solana-types';
+type Sign = (tx: Transaction) => Promise<Transaction>;
+type Say = (msg: string) => void;
+const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
+export const isAddress = (s: string) => { try { return new PublicKey(s.trim()).toBase58() === s.trim(); } catch { return false; } };
 
-/**
- * Polls getSignatureStatus until confirmed, errored, or timed out.
- * Fallback for when WebSocket-based confirmTransaction throws.
- */
-async function waitForConfirmation(
-  connection: Connection,
-  signature: string,
-  onProgress: (msg: string) => void,
-  label = 'TX',
-  maxAttempts = 60,
-  delayMs = 2000
-): Promise<void> {
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    await new Promise(r => setTimeout(r, delayMs));
-    const { value } = await connection.getSignatureStatus(signature, {
-      searchTransactionHistory: true,
-    });
-    if (value) {
-      if (value.err) {
-        throw new Error(`${label} failed on-chain: ${JSON.stringify(value.err)}`);
-      }
-      if (
-        value.confirmationStatus === 'confirmed' ||
-        value.confirmationStatus === 'finalized'
-      ) {
-        onProgress(`✓ ${label} confirmed.`);
-        return;
-      }
-    }
-    if (attempt % 5 === 0) {
-      onProgress(`Still waiting for ${label}... (${attempt}/${maxAttempts})`);
-    }
-  }
-  throw new Error(
-    `${label} not confirmed after ${(maxAttempts * delayMs) / 1000}s. Sig: ${signature}. Check Solana Explorer — it may still land.`
-  );
+/** Everything that is wrong with the plan, in words for the admin. Empty when it can be launched. */
+export function launchProblems(c: TokenLaunchConfig): string[] {
+  const out: string[] = [], supply = toRaw(c.supply, c.decimals), fee = toRaw(c.maxFee, c.decimals), total = c.buckets.reduce((a, b) => a + (Number(b.percentage) || 0), 0);
+  if (!c.name.trim() || c.name.length > 32) out.push('The name needs 1 to 32 letters.');
+  if (!/^[A-Za-z0-9]{1,10}$/.test(c.symbol)) out.push('The short name needs 1 to 10 letters or numbers.');
+  if (!/^https:\/\/\S+\.\S+/.test(c.uri)) out.push('Publish the token details first, so wallets can show the name and logo.');
+  if (!Number.isInteger(c.decimals) || c.decimals < 0 || c.decimals > 9) out.push('Decimals must be 0 to 9.');
+  if (!supply || supply <= 0n) out.push('Write how much NRT to make.');
+  else if (supply > MOST_RAW) out.push('That is more NRT than Solana can count with these decimals.');
+  if (!(c.transferFeeBasisPoints >= 0 && c.transferFeeBasisPoints <= 10000)) out.push('The transfer fee must be 0 to 100%.');
+  if (fee === null || fee > MOST_RAW) out.push('The highest fee is not a valid amount.');
+  if (!(c.interestBasisPoints >= 0 && c.interestBasisPoints <= 32767)) out.push('The interest is not valid.');
+  if (Math.abs(total - 100) > 0.001) out.push(`The parts add up to ${Math.round(total * 100) / 100}%, not 100%.`);
+  for (const b of c.buckets) if (!(b.percentage > 0)) out.push(`${b.name || 'A part'} needs a share above 0%.`); else if (!isAddress(b.address)) out.push(`${b.name || 'A part'} needs a valid Solana address.`);
+  if (c.owner && !isAddress(c.owner)) out.push('The address of the owner wallet is not valid.');
+  return out;
 }
 
-async function sendAndConfirm(
-  connection: Connection,
-  tx: Transaction,
-  payer: PublicKey,
-  signTransaction: (tx: Transaction) => Promise<Transaction>,
-  onProgress: (msg: string) => void,
-  label: string,
-  partialSigners: Keypair[] = []
-): Promise<string> {
-  const bh = await connection.getLatestBlockhash('confirmed');
-  tx.recentBlockhash = bh.blockhash;
-  tx.feePayer = payer;
-  for (const kp of partialSigners) tx.partialSign(kp);
+// ── The instructions, apart from sending them, so they can be tried without a launch ──
+const extensions = (c: TokenLaunchConfig) => [ExtensionType.TransferFeeConfig, ExtensionType.MetadataPointer, ...(c.interestBasisPoints > 0 ? [ExtensionType.InterestBearingConfig] : [])];
+const details = (c: TokenLaunchConfig, payer: PublicKey, mint: PublicKey) => ({ updateAuthority: payer, mint, name: c.name, symbol: c.symbol, uri: c.uri, additionalMetadata: [] as [string, string][] });
+export const mintSize = (c: TokenLaunchConfig) => getMintLen(extensions(c));
+/** With the name, symbol and link: 4 bytes of header, then a marker, then the text. */
+export const fullSize = (c: TokenLaunchConfig, payer: PublicKey, mint: PublicKey) => mintSize(c) + 4 + TOKEN_METADATA_DISCRIMINATOR.length + pack(details(c, payer, mint)).length;
 
-  const signed = await signTransaction(tx);
-  const sig = await connection.sendRawTransaction(signed.serialize(), {
-    skipPreflight: true,
-    maxRetries: 5,
+export function createMint(c: TokenLaunchConfig, payer: PublicKey, mint: PublicKey, lamports: number): TransactionInstruction[] {
+  return [
+    SystemProgram.createAccount({ fromPubkey: payer, newAccountPubkey: mint, space: mintSize(c), lamports, programId: TOKEN_2022_PROGRAM_ID }),
+    createInitializeTransferFeeConfigInstruction(mint, payer, payer, c.transferFeeBasisPoints, toRaw(c.maxFee, c.decimals)!, TOKEN_2022_PROGRAM_ID),
+    createInitializeMetadataPointerInstruction(mint, payer, mint, TOKEN_2022_PROGRAM_ID),
+    ...(c.interestBasisPoints > 0 ? [createInitializeInterestBearingMintInstruction(mint, payer, c.interestBasisPoints, TOKEN_2022_PROGRAM_ID)] : []),
+    createInitializeMintInstruction(mint, c.decimals, payer, payer, TOKEN_2022_PROGRAM_ID), // must come after the extensions
+  ];
+}
+export function writeDetails(c: TokenLaunchConfig, payer: PublicKey, mint: PublicKey, rent: number): TransactionInstruction[] {
+  return [
+    ...(rent > 0 ? [SystemProgram.transfer({ fromPubkey: payer, toPubkey: mint, lamports: rent })] : []),
+    createInitializeInstruction({ programId: TOKEN_2022_PROGRAM_ID, metadata: mint, updateAuthority: payer, mint, mintAuthority: payer, name: c.name, symbol: c.symbol, uri: c.uri }),
+  ];
+}
+export function giveSupply(c: TokenLaunchConfig, payer: PublicKey, mint: PublicKey): TransactionInstruction[] {
+  const parts = split(toRaw(c.supply, c.decimals)!, c.buckets.map(b => b.percentage));
+  return c.buckets.flatMap((b, i) => {
+    // `true`: the vault of a multi-signature wallet such as Squads is a program address, and it may own tokens too.
+    const to = new PublicKey(b.address), account = getAssociatedTokenAddressSync(mint, to, true, TOKEN_2022_PROGRAM_ID);
+    return [createAssociatedTokenAccountIdempotentInstruction(payer, account, to, mint, TOKEN_2022_PROGRAM_ID), createMintToInstruction(mint, account, payer, parts[i], [], TOKEN_2022_PROGRAM_ID)];
   });
-  onProgress(`${label} sent: ${sig.slice(0, 20)}... Confirming...`);
-
-  try {
-    const result = await connection.confirmTransaction(
-      { signature: sig, blockhash: bh.blockhash, lastValidBlockHeight: bh.lastValidBlockHeight },
-      'confirmed'
-    );
-    if (result.value.err) {
-      throw new Error(`${label} failed: ${JSON.stringify(result.value.err)}`);
-    }
-    onProgress(`✓ ${label} confirmed.`);
-  } catch {
-    onProgress(`WebSocket timeout — polling for ${label}...`);
-    await waitForConfirmation(connection, sig, onProgress, label);
-  }
-  return sig;
+}
+/** Every right over the token, not only making new NRT. Cannot be taken back by the launching wallet. */
+export function handOver(c: TokenLaunchConfig, payer: PublicKey, mint: PublicKey): TransactionInstruction[] {
+  if (!c.owner) return [];
+  const to = new PublicKey(c.owner), rights = [AuthorityType.FreezeAccount, AuthorityType.TransferFeeConfig, AuthorityType.WithheldWithdraw, AuthorityType.MetadataPointer, ...(c.interestBasisPoints > 0 ? [AuthorityType.InterestRate] : []), AuthorityType.MintTokens];
+  return [createUpdateAuthorityInstruction({ programId: TOKEN_2022_PROGRAM_ID, metadata: mint, oldAuthority: payer, newAuthority: to }), ...rights.map(r => createSetAuthorityInstruction(mint, payer, r, to, [], TOKEN_2022_PROGRAM_ID))];
 }
 
-/**
- * Deploys the NRT token using SPL Token-2022.
- *
- * Three-transaction flow:
- *   TX1 — Create Mint: allocate + init extensions + init mint
- *   TX2 — Init Metadata: transfer rent + write name/symbol/uri into mint
- *   TX3 — Distribute:   create ATAs + mintTo buckets + transfer authority
- */
-export async function deployNRT(
-  connection: Connection,
-  payer: PublicKey,
-  signTransaction: (tx: Transaction) => Promise<Transaction>,
-  config: TokenLaunchConfig,
-  onProgress: (msg: string) => void
-) {
-  try {
-    onProgress('Generating Mint Keypair...');
-    const mintKeypair = Keypair.generate();
-    const mint = mintKeypair.publicKey;
-
-    // ── Space Calculation ──────────────────────────────────────────────────
-    // Fixed-size extensions only — TokenMetadata (type 19) is variable-length
-    // and must NOT be passed to getMintLen.
-    const fixedExtensions: ExtensionType[] = [
-      ExtensionType.TransferFeeConfig,
-      ExtensionType.MetadataPointer,
-    ];
-    if (config.interestRate > 0) fixedExtensions.push(ExtensionType.InterestBearingConfig);
-
-    // TX1 allocates only the fixed-extension space. Metadata space is funded
-    // via a SystemProgram.transfer in TX2 (canonical Token-2022 pattern).
-    const mintLen = getMintLen(fixedExtensions);
-    const mintLamports = await connection.getMinimumBalanceForRentExemption(mintLen);
-
-    // Pre-compute metadata fields for TX2 rent estimation
-    const tokenMetadata = {
-      updateAuthority: payer,
-      mint,
-      name: config.name,
-      symbol: config.symbol,
-      uri: config.uri || 'https://arweave.net/metadata.json',
-      additionalMetadata: [] as [string, string][],
-    };
-
-    // pack() does NOT include the 8-byte TOKEN_METADATA_DISCRIMINATOR prefix.
-    // The on-chain program writes [discriminant(8) + packed_data] so we must
-    // account for those 8 bytes in the rent calculation.
-    const metadataPackedLen = TOKEN_METADATA_DISCRIMINATOR.length + pack(tokenMetadata).length;
-    // TLV header = 2 bytes (type) + 2 bytes (length) = 4 bytes
-    const totalMintLenWithMeta = mintLen + 4 + metadataPackedLen;
-    const totalLamportsNeeded = await connection.getMinimumBalanceForRentExemption(totalMintLenWithMeta);
-    const metadataRentTopUp = totalLamportsNeeded - mintLamports;
-
-    // ── TX1: Create + Initialise Mint ────────────────────────────────────
-    onProgress('Creating Mint Account (TX 1 of 3)...');
-
-    const tx1 = new Transaction();
-    tx1.add(ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 300_000 }));
-
-    // 1. Allocate account
-    tx1.add(SystemProgram.createAccount({
-      fromPubkey: payer,
-      newAccountPubkey: mint,
-      space: mintLen,
-      lamports: mintLamports,
-      programId: TOKEN_2022_PROGRAM_ID,
-    }));
-
-    // 2. Pre-mint: Transfer Fee extension
-    tx1.add(createInitializeTransferFeeConfigInstruction(
-      mint, payer, payer,
-      config.transferFeeBasisPoints,
-      BigInt(config.maxTransferFee),
-      TOKEN_2022_PROGRAM_ID
-    ));
-
-    // 3. Pre-mint: Metadata Pointer (register that metadata lives on the mint itself)
-    tx1.add(createInitializeMetadataPointerInstruction(
-      mint, payer, mint, TOKEN_2022_PROGRAM_ID
-    ));
-
-    // 4. Pre-mint: Interest Bearing (optional)
-    if (config.interestRate > 0) {
-      tx1.add(createInitializeInterestBearingMintInstruction(
-        mint, payer, config.interestRate, TOKEN_2022_PROGRAM_ID
-      ));
-    }
-
-    // 5. Finalise the mint — MUST be last pre-metadata instruction
-    tx1.add(createInitializeMintInstruction(
-      mint, config.decimals, payer, payer, TOKEN_2022_PROGRAM_ID
-    ));
-
-    const sig1 = await sendAndConfirm(
-      connection, tx1, payer, signTransaction, onProgress, 'Mint TX', [mintKeypair]
-    );
-    onProgress(`✓ Mint created: ${mint.toBase58()}`);
-
-    // ── TX2: Initialize Token Metadata ───────────────────────────────────
-    // The metadata instruction MUST run in a separate transaction AFTER the
-    // mint is confirmed on-chain. We also top-up the mint's lamport balance
-    // to cover the additional rent for the metadata bytes.
-    onProgress('Initializing Token Metadata (TX 2 of 3)...');
-
-    const tx2 = new Transaction();
-    tx2.add(ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 300_000 }));
-
-    // Transfer additional rent so the mint can hold the metadata data
-    if (metadataRentTopUp > 0) {
-      tx2.add(SystemProgram.transfer({
-        fromPubkey: payer,
-        toPubkey: mint,
-        lamports: metadataRentTopUp,
-      }));
-    }
-
-    // Write TokenMetadata content into the finalized mint account
-    tx2.add(createInitializeMetadataInstruction({
-      programId: TOKEN_2022_PROGRAM_ID,
-      metadata: mint,
-      updateAuthority: payer,
-      mint,
-      mintAuthority: payer,
-      name: tokenMetadata.name,
-      symbol: tokenMetadata.symbol,
-      uri: tokenMetadata.uri,
-    }));
-
-    await sendAndConfirm(
-      connection, tx2, payer, signTransaction, onProgress, 'Metadata TX'
-    );
-    onProgress('✓ Token metadata initialized.');
-
-    // ── TX3: Distribute Supply + Transfer Authority ───────────────────────
-    const tx3 = new Transaction();
-    tx3.add(ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 300_000 }));
-    let hasTx3Actions = false;
-    const createdAtas = new Set<string>();
-
-    for (const bucket of config.treasuryBuckets) {
-      if (!bucket.address || bucket.percentage <= 0) continue;
-      onProgress(`Preparing distribution → ${bucket.name} (${bucket.percentage}%)...`);
-
-      try {
-        const recipient = new PublicKey(bucket.address);
-        const ata = getAssociatedTokenAddressSync(mint, recipient, false, TOKEN_2022_PROGRAM_ID);
-        const ataKey = ata.toBase58();
-
-        if (!createdAtas.has(ataKey)) {
-          tx3.add(createAssociatedTokenAccountInstruction(
-            payer, ata, recipient, mint, TOKEN_2022_PROGRAM_ID
-          ));
-          createdAtas.add(ataKey);
-        }
-
-        const bucketAmount = Math.floor(config.initialSupply * (bucket.percentage / 100));
-        const rawAmount = BigInt(bucketAmount) * (BigInt(10) ** BigInt(config.decimals));
-        tx3.add(createMintToInstruction(mint, ata, payer, rawAmount, [], TOKEN_2022_PROGRAM_ID));
-        hasTx3Actions = true;
-      } catch (e: any) {
-        onProgress(`⚠ Skipping ${bucket.name}: ${e.message}`);
-      }
-    }
-
-    if (config.multiSigAddress) {
-      onProgress('Queueing authority transfer to Multi-Sig...');
-      try {
-        const multiSig = new PublicKey(config.multiSigAddress);
-        tx3.add(createSetAuthorityInstruction(
-          mint, payer, AuthorityType.MintTokens, multiSig, [], TOKEN_2022_PROGRAM_ID
-        ));
-        hasTx3Actions = true;
-      } catch {
-        onProgress('⚠ Invalid multi-sig address — authority transfer skipped.');
-      }
-    }
-
-    if (hasTx3Actions) {
-      onProgress('Broadcasting Distribution Transaction (TX 3 of 3)...');
-      await sendAndConfirm(
-        connection, tx3, payer, signTransaction, onProgress, 'Distribution TX'
-      );
-      onProgress('✓ Supply distributed and authority transferred.');
-    }
-
-    onProgress('🚀 Deployment Complete!');
-    return { mint: mint.toBase58(), signature: sig1 };
-
-  } catch (err: any) {
-    onProgress(`✗ Error: ${err.message}`);
-    throw err;
+async function confirm(connection: Connection, signature: string, lastBlock: number, say: Say, label: string) {
+  for (let i = 1; ; i++) {
+    await wait(2000);
+    let value = null, height = 0;
+    try { [value, height] = await Promise.all([connection.getSignatureStatus(signature, { searchTransactionHistory: true }).then(r => r.value), connection.getBlockHeight('confirmed')]); } catch { if (i > 90) throw new Error(`Solana gives no answer about "${label}". Look up ${signature} before you try again.`); continue; }
+    if (value?.err) throw new Error(`"${label}" failed on Solana: ${JSON.stringify(value.err)}`);
+    if (value?.confirmationStatus === 'confirmed' || value?.confirmationStatus === 'finalized') return;
+    if (height > lastBlock + 20) throw new Error(`"${label}" was not accepted in time. Look up ${signature} before you try again.`);
+    if (i % 5 === 0) say(`Waiting for Solana: ${label}`);
   }
+}
+/** Asks the wallet to sign, sends, and waits until Solana has it. */
+export async function send(connection: Connection, steps: TransactionInstruction[], payer: PublicKey, sign: Sign, say: Say, label: string, extra: Keypair[] = []) {
+  const tx = new Transaction().add(ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 300_000 }), ...steps), block = await connection.getLatestBlockhash('confirmed');
+  tx.recentBlockhash = block.blockhash; tx.feePayer = payer;
+  if (extra.length) tx.partialSign(...extra);
+  say(`Sign in your wallet: ${label}`);
+  const signed = await sign(tx), signature = await connection.sendRawTransaction(signed.serialize(), { skipPreflight: true, maxRetries: 5 });
+  say(`Sent: ${label}`);
+  await confirm(connection, signature, block.lastValidBlockHeight, say, label);
+  say(`Done: ${label}`);
+  return signature;
+}
+
+/** Makes the token in three or four signed steps. `made` is called as soon as the token exists, so its address is never lost. */
+export async function deployNRT(connection: Connection, payer: PublicKey, sign: Sign, c: TokenLaunchConfig, say: Say, made: (mint: string) => Promise<void> | void) {
+  const wrong = launchProblems(c);
+  if (wrong.length) throw new Error(wrong[0]);
+  const key = Keypair.generate(), mint = key.publicKey;
+  const [rent, full] = await Promise.all([connection.getMinimumBalanceForRentExemption(mintSize(c)), connection.getMinimumBalanceForRentExemption(fullSize(c, payer, mint))]);
+  await send(connection, createMint(c, payer, mint, rent), payer, sign, say, 'make the token', [key]);
+  await made(mint.toBase58());
+  await send(connection, writeDetails(c, payer, mint, full - rent), payer, sign, say, 'write name and logo');
+  await send(connection, giveSupply(c, payer, mint), payer, sign, say, 'make and share out the NRT');
+  if (c.owner) await send(connection, handOver(c, payer, mint), payer, sign, say, 'hand the rights to the owner wallet');
+  return mint.toBase58();
 }

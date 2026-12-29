@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/stores/useAuthStore';
+import { useWalletStore } from '@/stores/useWalletStore';
 
 export interface Wallet {
   id: string;
@@ -29,6 +30,8 @@ export function useWallet() {
 
       // If no wallet exists yet, we could trigger creation logic here,
       // but for now we return the data (which may be null)
+      // The pages show the balance from this store, so keep both the same.
+      if (data) useWalletStore.setState({ balanceNRT: data.nrt_balance, walletId: data.id });
       return data as Wallet | null;
     },
     enabled: !!user,

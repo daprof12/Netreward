@@ -15,6 +15,7 @@ export interface Transaction {
   tx_type: TransactionType;
   description: string;
   status?: string;
+  is_reported?: boolean;
   created_at: string;
 }
 
@@ -76,13 +77,13 @@ export function useTransactions() {
   // Calculate totals
   const totalEarned = transactions
     ? transactions
-        .filter(t => ['reward', 'deposit', 'referral_bonus', 'cashback', 'refund'].includes(t.tx_type) && t.amount > 0)
+        .filter(t => ['reward', 'referral_bonus', 'leaderboard_reward', 'cashback'].includes(t.tx_type) && t.amount > 0)
         .reduce((sum, t) => sum + t.amount, 0)
     : 0;
 
   const totalWithdrawn = transactions
     ? transactions
-        .filter(t => t.tx_type === 'withdrawal' || t.amount < 0)
+        .filter(t => t.tx_type === 'withdrawal' && t.status !== 'rejected' && t.status !== 'failed')
         .reduce((sum, t) => sum + Math.abs(t.amount), 0)
     : 0;
 

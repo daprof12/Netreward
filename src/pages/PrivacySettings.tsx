@@ -1,13 +1,15 @@
-import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { ChevronLeft, ShieldCheck, Activity, Database, AlertCircle } from 'lucide-react';
 import { useNavigate, Link } from 'react-router-dom';
+import { useTelemetryStore } from '@/stores/useTelemetryStore';
 import { usePageTitle } from '@/hooks/usePageTitle';
 
 export default function PrivacySettings() {
   usePageTitle('Privacy');
   const navigate = useNavigate();
-  const [dataTrackingEnabled, setDataTrackingEnabled] = useState(true);
+  const { isTracking: dataTrackingEnabled, setTracking: setDataTrackingEnabled } = useTelemetryStore();
+  // A browser tab can't see the computer's data. Only the desktop app counts, and only there is the switch real.
+  const isDesktop = !!window.electronAPI;
 
   return (
     <motion.div 
@@ -17,7 +19,7 @@ export default function PrivacySettings() {
       exit={{ opacity: 0, x: -20 }}
     >
       <div className="sticky top-0 z-50 bg-bg-primary/80 backdrop-blur-lg border-b border-glass-border px-4 py-4 flex items-center justify-between">
-        <button 
+        <button aria-label="Back" 
           onClick={() => navigate(-1)}
           className="w-10 h-10 flex items-center justify-center rounded-full bg-bg-secondary text-text-primary hover:bg-glass-bg transition-colors"
         >
@@ -44,14 +46,16 @@ export default function PrivacySettings() {
           <div className="flex items-start gap-3">
             <Activity size={20} className="text-blue-500 shrink-0 mt-0.5" />
             <div>
-              <p className="text-sm font-semibold text-text-primary">Foreground & Background Tracking</p>
+              <p className="text-sm font-semibold text-text-primary">{isDesktop ? "This computer's data" : 'Only the apps measure data'}</p>
               <p className="text-xs text-text-secondary mt-1 leading-relaxed">
-                By default, our app tracks and monitors background and foreground data usage using the system's inbuilt data consumption reports and our own intelligent tracker to accurately calculate your NRT rewards.
+                {isDesktop
+                  ? 'The desktop app counts how much internet this computer uses, for the internet provider campaigns you joined. Only totals: never which websites or apps.'
+                  : 'This web page does not measure your data. The desktop app and the NetReward app for Android do, when you allow it there. They count only totals: never which websites or apps.'}
               </p>
             </div>
           </div>
 
-          <div className="pt-3 border-t border-glass-border flex items-center justify-between">
+          {isDesktop && <div className="pt-3 border-t border-glass-border flex items-center justify-between">
             <div>
               <p className="font-semibold text-text-primary">Allow Data Tracking</p>
               {!dataTrackingEnabled && (
@@ -69,7 +73,7 @@ export default function PrivacySettings() {
               />
               <div className="w-11 h-6 bg-bg-secondary peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-accent-primary"></div>
             </label>
-          </div>
+          </div>}
         </div>
 
         <div className="space-y-3">

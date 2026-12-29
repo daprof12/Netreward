@@ -16,6 +16,7 @@ export default function ProfileSettings() {
   const navigate = useNavigate();
   const { user, profile } = useAuthStore();
   const { updateProfile, isUpdating } = useProfile();
+  const { showToast } = useToastStore();
   
   const [activeTab, setActiveTab] = useState<'profile' | 'password'>('profile');
 
@@ -192,7 +193,7 @@ export default function ProfileSettings() {
       exit={{ opacity: 0, x: -20 }}
     >
       <div className="sticky top-0 z-50 bg-bg-primary/80 backdrop-blur-lg border-b border-glass-border px-4 py-4 flex items-center justify-between">
-        <button 
+        <button aria-label="Back" 
           onClick={() => navigate(-1)}
           className="w-10 h-10 flex items-center justify-center rounded-full bg-bg-secondary text-text-primary hover:bg-glass-bg transition-colors"
         >
@@ -323,7 +324,7 @@ export default function ProfileSettings() {
                   <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                     <Mail size={18} className="text-text-secondary" />
                   </div>
-                  <input 
+                  <input aria-label="Email Address" 
                     type="email" 
                     value={user?.email || ''}
                     readOnly
@@ -339,7 +340,7 @@ export default function ProfileSettings() {
                   <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                     <Phone size={18} className="text-text-secondary" />
                   </div>
-                  <input 
+                  <input aria-label="Phone Number" 
                     type="tel" 
                     value={phone}
                     onChange={e => setPhone(e.target.value)}
@@ -366,7 +367,7 @@ export default function ProfileSettings() {
                   <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                     <Lock size={18} className="text-text-secondary" />
                   </div>
-                  <input 
+                  <input aria-label="Current Password" 
                     type="password" 
                     value={currentPassword}
                     onChange={e => setCurrentPassword(e.target.value)}
@@ -382,7 +383,7 @@ export default function ProfileSettings() {
                   <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                     <Lock size={18} className="text-text-secondary" />
                   </div>
-                  <input 
+                  <input aria-label="New Password" 
                     type="password" 
                     value={newPassword}
                     onChange={e => setNewPassword(e.target.value)}
@@ -398,7 +399,7 @@ export default function ProfileSettings() {
                   <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                     <Lock size={18} className="text-text-secondary" />
                   </div>
-                  <input 
+                  <input aria-label="Confirm New Password" 
                     type="password" 
                     value={confirmPassword}
                     onChange={e => setConfirmPassword(e.target.value)}

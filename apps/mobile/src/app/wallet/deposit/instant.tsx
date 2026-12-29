@@ -1,22 +1,23 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, Switch, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, KeyboardAvoidingView, Platform, Linking } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ChevronLeft, Zap } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useThemeColors } from '@/theme';
+import { useThemeColors, shadows } from '@/theme';
+import { useSystemStore } from '@/stores/useSystemStore';
+import { useToastStore } from '@/stores/useToastStore';
 import NrtAmount from '@/components/ui/NrtAmount';
 
 export default function InstantPurchaseScreen() {
   const router = useRouter();
   const colors = useThemeColors();
+  const { showToast } = useToastStore();
   const styles = createStyles(colors);
 
-  const RATE = 450; // $450 per NRT
+  const RATE = useSystemStore(s => s.settings.nrtUsdValue);
   const [usdAmount, setUsdAmount] = useState('');
-  const [selectedMethod, setSelectedMethod] = useState<'paystack' | 'flutterwave' | null>(null);
-  const [sendToSolana, setSendToSolana] = useState(false);
 
-  const nrtReceived = usdAmount ? (parseFloat(usdAmount) / RATE).toFixed(6) : '0';
+  const nrtReceived = usdAmount ? (parseFloat(usdAmount) / RATE).toFixed(2) : '0';
 
   const presets = [10, 25, 50, 100];
 
@@ -29,7 +30,7 @@ export default function InstantPurchaseScreen() {
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
         
         <View style={styles.header}>
-          <Pressable onPress={() => router.back()} style={styles.backBtn}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} style={styles.backBtn}>
             <ChevronLeft size={24} color={colors.textPrimary} />
           </Pressable>
           <View>
@@ -81,60 +82,12 @@ export default function InstantPurchaseScreen() {
             ))}
           </View>
 
-          <Text style={styles.sectionTitle}>Deposit Method</Text>
-
+          <Text style={styles.toggleSubtitle}>Card payment happens on the NetReward website. Sign in there with the same account; the NRT is added to your balance, also in this app.</Text>
           <Pressable
-            style={[styles.methodCard, selectedMethod === 'paystack' && styles.methodCardActive]}
-            onPress={() => setSelectedMethod('paystack')}
+            style={[styles.submitBtn, { marginTop: 16 }]}
+            onPress={() => Linking.openURL('https://netreward.online/wallet/deposit/instant').catch(() => showToast('Could not open the website', 'danger'))}
           >
-            <View style={styles.methodIconWrapper}>
-              <View style={[styles.methodIcon, { backgroundColor: '#e0f2fe' }]} />
-            </View>
-            <View style={styles.methodDetails}>
-              <Text style={styles.methodName}>Paystack</Text>
-              <Text style={styles.methodSub}>🌐 Nigeria · Ghana · SA · Kenya</Text>
-            </View>
-            <View style={styles.methodRight}>
-              <Text style={styles.methodFee}>Fee: 1.5% + ₦100 cap</Text>
-              <Text style={styles.methodType}>Popup Checkout</Text>
-            </View>
-          </Pressable>
-
-          <Pressable
-            style={[styles.methodCard, selectedMethod === 'flutterwave' && styles.methodCardActive]}
-            onPress={() => setSelectedMethod('flutterwave')}
-          >
-            <View style={styles.methodIconWrapper}>
-              <View style={[styles.methodIcon, { backgroundColor: '#fef3c7' }]} />
-            </View>
-            <View style={styles.methodDetails}>
-              <Text style={styles.methodName}>Flutterwave</Text>
-              <Text style={styles.methodSub}>🌐 Africa (35+ countries)</Text>
-            </View>
-            <View style={styles.methodRight}>
-              <Text style={styles.methodFee}>Fee: 1.4%</Text>
-              <Text style={styles.methodType}>Redirect Checkout</Text>
-            </View>
-          </Pressable>
-
-          <View style={styles.toggleRow}>
-            <View style={{ flex: 1, paddingRight: 16 }}>
-              <Text style={styles.toggleTitle}>Send directly to Solana wallet</Text>
-              <Text style={styles.toggleSubtitle}>Optional — leave off to keep NRT in your platform balance</Text>
-            </View>
-            <Switch
-              value={sendToSolana}
-              onValueChange={setSendToSolana}
-              trackColor={{ false: colors.bgSecondary, true: colors.accentPrimary }}
-              thumbColor="#fff"
-            />
-          </View>
-
-          <Pressable
-            style={[styles.submitBtn, (!usdAmount || parseFloat(usdAmount) <= 0 || !selectedMethod) && styles.submitBtnDisabled]}
-            disabled={!usdAmount || parseFloat(usdAmount) <= 0 || !selectedMethod}
-          >
-            <Text style={styles.submitBtnText}>Continue</Text>
+            <Text style={styles.submitBtnText}>Continue on the website</Text>
           </Pressable>
 
         </ScrollView>
@@ -146,15 +99,15 @@ export default function InstantPurchaseScreen() {
 const createStyles = (colors: any) => StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.bgPrimary },
   
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 20 },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 16, paddingBottom: 20 },
   backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center', marginRight: 16 },
   headerTitle: { fontSize: 20, fontWeight: 'bold', color: colors.textPrimary },
   headerSubtitle: { fontSize: 12, color: colors.textSecondary },
   
-  container: { flex: 1, paddingHorizontal: 20 },
+  container: { flex: 1, paddingHorizontal: 16 },
   
-  rateBanner: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(245, 158, 11, 0.1)', paddingHorizontal: 16, paddingVertical: 12, borderRadius: 12, marginBottom: 20, borderWidth: 1, borderColor: 'rgba(245, 158, 11, 0.2)' },
-  rateBannerText: { fontSize: 12, fontWeight: 'bold', color: '#f59e0b' },
+  rateBanner: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(245, 158, 11, 0.1)', paddingHorizontal: 16, paddingVertical: 12, borderRadius: 20, marginBottom: 20, borderWidth: 1, borderColor: 'rgba(245, 158, 11, 0.2)' },
+  rateBannerText: { fontSize: 12, fontWeight: 'bold', color: colors.amber },
 
   calculatorCard: { backgroundColor: colors.bgPrimary, borderRadius: 24, paddingHorizontal: 24, paddingVertical: 16, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 20, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.05, shadowRadius: 12, elevation: 2 },
   calcRow: { paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: colors.glassBorder },
@@ -175,7 +128,7 @@ const createStyles = (colors: any) => StyleSheet.create({
 
   sectionTitle: { fontSize: 14, fontWeight: 'bold', color: colors.textSecondary, marginBottom: 16 },
 
-  methodCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.bgSecondary, borderRadius: 20, padding: 16, marginBottom: 12, borderWidth: 2, borderColor: 'transparent' },
+  methodCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.glass, ...shadows.glass, borderRadius: 20, padding: 16, marginBottom: 12, borderWidth: 2, borderColor: 'transparent' },
   methodCardActive: { borderColor: colors.accentPrimary, backgroundColor: 'rgba(16, 185, 129, 0.05)' },
   methodIconWrapper: { marginRight: 12 },
   methodIcon: { width: 40, height: 40, borderRadius: 20 },
@@ -190,7 +143,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   toggleTitle: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 4 },
   toggleSubtitle: { fontSize: 11, color: colors.textSecondary, lineHeight: 16 },
 
-  submitBtn: { width: '100%', paddingVertical: 18, borderRadius: 16, backgroundColor: colors.accentPrimary, alignItems: 'center', shadowColor: colors.accentPrimary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 6 },
+  submitBtn: { width: '100%', paddingVertical: 18, borderRadius: 16, backgroundColor: colors.accentFill, alignItems: 'center', shadowColor: colors.accentPrimary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 6 },
   submitBtnDisabled: { backgroundColor: colors.textTertiary, shadowOpacity: 0, elevation: 0 },
   submitBtnText: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
 });

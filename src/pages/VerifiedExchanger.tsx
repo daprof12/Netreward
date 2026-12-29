@@ -1,3 +1,4 @@
+import { webLink } from '@/lib/links';
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
@@ -43,7 +44,7 @@ export default function VerifiedExchanger() {
       animate={{ opacity: 1, x: 0 }}
     >
       <div className="flex items-center gap-3">
-        <button onClick={() => navigate(-1)} className="p-2 bg-bg-secondary rounded-full">
+        <button aria-label="Back" onClick={() => navigate(-1)} className="p-2 bg-bg-secondary rounded-full">
           <ChevronLeft size={20} />
         </button>
         <div>
@@ -67,7 +68,7 @@ export default function VerifiedExchanger() {
           {exchangers.map((ex, i) => (
             <motion.a
               key={ex.id}
-              href={ex.website_url || '#'}
+              href={webLink(ex.website_url)}
               target="_blank"
               rel="noopener noreferrer"
               initial={{ opacity: 0, y: 12 }}

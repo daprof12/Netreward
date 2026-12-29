@@ -1,187 +1,109 @@
-import { useState, useMemo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  ArrowLeft, Search, Filter, CreditCard, Clock, Store, 
-  ChevronRight, Calendar, Info, Loader2
-} from 'lucide-react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { ArrowLeft, CreditCard, History, Store, Users } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
 import { usePageTitle } from '@/hooks/usePageTitle';
-import { useSubscriptions } from '@/hooks/useSubscriptions';
+import { subscriptionState, useSubscriptions, type Subscription } from '@/hooks/useSubscriptions';
 import { useAuthStore } from '@/stores/useAuthStore';
+import { useToastStore } from '@/stores/useToastStore';
+import { confirmAction } from '@/lib/confirm';
+import { Skeleton } from '@/components/ui/skeleton';
+import EmptyState from '@/components/ui/EmptyState';
+import NrtAmount from '@/components/ui/NrtAmount';
+
+const TONE = { good: 'bg-green-500/10 text-green-500', warn: 'bg-orange-500/10 text-orange-500', off: 'bg-bg-secondary text-text-secondary' };
+const day = (d: string) => new Date(d).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
 
 export default function ManageSubscriptions() {
-  usePageTitle('Manage Subscriptions');
+  usePageTitle('Subscriptions');
   const navigate = useNavigate();
-  const { role } = useAuthStore();
-  const { subscriptions, loading, toggleAutoRenew } = useSubscriptions();
+  const role = useAuthStore((s) => s.active_role);
+  const sells = role === 'sp' || role === 'isp' || role === 'store';
+  const [view, setView] = useState<'mine' | 'customers'>(sells ? 'customers' : 'mine');
+  const { subscriptions, loading, error, refresh, cancel, resume } = useSubscriptions(view);
+  const { showToast } = useToastStore();
+  const [busy, setBusy] = useState('');
 
-  const [searchQuery, setSearchQuery] = useState('');
-  const [filterType, setFilterType] = useState<'all' | 'sp' | 'isp'>('all');
+  const running = useMemo(() => subscriptions.filter((s) => s.auto_renew && s.status !== 'cancelled'), [subscriptions]);
+  const monthly = running.reduce((n, s) => n + s.amount_nrt * (s.billing_interval === 'week' ? 52 / 12 : s.billing_interval === 'year' ? 1 / 12 : 1), 0);
 
-  const filteredSubscriptions = useMemo(() => {
-    return subscriptions.filter(sub => {
-      const matchesSearch = sub.merchant_name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                            sub.category.toLowerCase().includes(searchQuery.toLowerCase());
-      const matchesType = filterType === 'all' || sub.merchant_type === filterType;
-      return matchesSearch && matchesType;
-    });
-  }, [subscriptions, searchQuery, filterType]);
-
-  const activeCount = filteredSubscriptions.filter(s => s.status === 'active').length;
+  const run = async (s: Subscription, stop: boolean) => {
+    const pays = !stop && new Date(s.next_renewal_at).getTime() <= Date.now();
+    const yes = await confirmAction(stop
+      ? { title: `Cancel ${s.merchant_name}?`, message: `You won't be charged again. What you paid for stays yours until ${day(s.next_renewal_at)}.`, confirmLabel: 'Cancel subscription', cancelLabel: 'Keep it', danger: true }
+      : { title: `Resume ${s.merchant_name}?`, message: pays ? 'You pay for a new period now, and then automatically.' : 'You pay nothing now. It renews automatically again.',
+          details: [['Price', `${s.amount_nrt} NRT every ${s.billing_interval}`], ['First payment', pays ? 'Now' : day(s.next_renewal_at)]], confirmLabel: pays ? 'Pay and resume' : 'Resume' });
+    if (!yes) return;
+    setBusy(s.id);
+    try {
+      const result = await (stop ? cancel : resume)(s.id);
+      showToast(stop ? 'Cancelled. You will not be charged again.' : result === 'paid' ? 'Paid. Your subscription is active.' : 'Your subscription renews again.', 'success');
+    } catch (e: any) { showToast(e.message || 'That did not work. Try again.', 'danger'); }
+    finally { setBusy(''); }
+  };
 
   return (
-    <motion.div 
-      className="space-y-6 pb-24 p-4 pt-8 min-h-screen relative"
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-    >
-      {/* Header */}
-      <div className="flex items-center justify-between mb-2">
-        <div className="flex items-center gap-3">
-          <button 
-            onClick={() => navigate('/settings')}
-            className="w-10 h-10 rounded-xl glass border border-glass-border flex items-center justify-center hover:bg-glass-bg active:scale-95 transition-all"
-          >
-            <ArrowLeft size={20} className="text-text-primary" />
-          </button>
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-text-primary">Subscriptions</h1>
-            <p className="text-xs text-text-secondary">{activeCount} active subscriptions</p>
-          </div>
-        </div>
-      </div>
+    <div className="space-y-5 pb-28 p-4 pt-8 min-h-screen">
+      <header className="flex items-center gap-3">
+        <button onClick={() => navigate(-1)} aria-label="Back" className="w-11 h-11 rounded-xl glass flex items-center justify-center"><ArrowLeft size={20} /></button>
+        <h1 className="text-2xl font-bold tracking-tight">Subscriptions</h1>
+      </header>
 
-      {/* Info Banner */}
-      <div className="flex items-start gap-3 bg-accent-primary/10 border border-accent-primary/20 rounded-xl px-4 py-4 mb-4">
-        <Info size={20} className="text-accent-primary mt-0.5 shrink-0" />
-        <p className="text-xs text-text-secondary leading-relaxed">
-          Manage your automated payments for services and networks paid via Scan2Pay or DeepLink checkouts.
-        </p>
-      </div>
-
-      {/* Filters and Search */}
-      <div className="space-y-4">
-        <div className="relative">
-          <Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-secondary" />
-          <input
-            type="text"
-            placeholder="Search by merchant or category..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-bg-secondary border border-glass-border rounded-xl pl-10 pr-4 py-3 text-sm text-text-primary placeholder:text-text-secondary/50 focus:outline-none focus:border-accent-primary/50 transition-colors"
-          />
-        </div>
-
-        <div className="flex gap-2">
-          {['all', 'sp', 'isp'].map((type) => (
-            <button
-              key={type}
-              onClick={() => setFilterType(type as any)}
-              className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors border ${
-                filterType === type 
-                  ? 'bg-accent-primary text-primary-foreground border-accent-primary' 
-                  : 'bg-bg-secondary text-text-secondary border-glass-border hover:border-text-secondary/30'
-              }`}
-            >
-              {type === 'all' ? 'All' : type === 'sp' ? 'Services' : 'Networks'}
-            </button>
+      {sells && (
+        <div role="tablist" className="flex gap-1 p-1 bg-bg-secondary rounded-xl">
+          {([['customers', 'My customers'], ['mine', 'What I pay for']] as const).map(([key, label]) => (
+            <button key={key} role="tab" aria-selected={view === key} onClick={() => setView(key)}
+              className={`flex-1 py-2.5 rounded-lg text-sm font-bold transition-colors ${view === key ? 'bg-bg-card shadow text-text-primary' : 'text-text-secondary'}`}>{label}</button>
           ))}
         </div>
-      </div>
+      )}
 
-      {/* Subscription List */}
-      <div className="space-y-4">
-        {loading ? (
-          <div className="py-12 flex flex-col items-center justify-center text-text-secondary space-y-4">
-            <Loader2 size={32} className="animate-spin text-accent-primary" />
-            <p className="text-sm">Loading subscriptions...</p>
-          </div>
-        ) : filteredSubscriptions.length === 0 ? (
-          <div className="py-12 flex flex-col items-center justify-center text-center space-y-4 glass rounded-2xl border border-glass-border p-6">
-            <div className="w-16 h-16 rounded-full bg-bg-secondary flex items-center justify-center">
-              <CreditCard size={28} className="text-text-secondary opacity-50" />
-            </div>
-            <div>
-              <p className="font-bold text-lg mb-1">No subscriptions found</p>
-              <p className="text-sm text-text-secondary">You don't have any active automated payments matching your filters.</p>
-            </div>
-          </div>
-        ) : (
-          <AnimatePresence mode="popLayout">
-            {filteredSubscriptions.map(sub => (
-              <motion.div
-                key={sub.id}
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.95 }}
-                className="glass p-5 rounded-2xl border border-glass-border space-y-4"
-              >
-                <div className="flex items-start justify-between">
-                  <div className="flex items-center gap-3">
-                    {sub.merchant_logo ? (
-                      <img src={sub.merchant_logo} alt="" className="w-12 h-12 rounded-xl object-cover" />
-                    ) : (
-                      <div className="w-12 h-12 rounded-xl bg-accent-primary/10 flex items-center justify-center">
-                        <Store size={24} className="text-accent-primary" />
+      {!loading && !error && subscriptions.length > 0 && (
+        <div className="grid grid-cols-2 gap-3">
+          <div className="glass rounded-2xl p-4"><p className="text-xs text-text-secondary">{view === 'mine' ? 'Renewing' : 'Paying customers'}</p><p className="text-2xl font-black mt-1">{running.length}</p></div>
+          <div className="glass rounded-2xl p-4"><p className="text-xs text-text-secondary">{view === 'mine' ? 'Per month, about' : 'Income per month, about'}</p><p className="text-lg font-black mt-1 text-accent-primary"><NrtAmount value={monthly} /></p></div>
+        </div>
+      )}
+
+      {loading ? [1, 2, 3].map((i) => <Skeleton key={i} className="h-40 w-full rounded-2xl" />)
+        : error ? <EmptyState icon={<CreditCard size={28} />} title="Something went wrong" message={error} action={{ label: 'Try again', onClick: refresh }} />
+        : subscriptions.length === 0 ? (view === 'mine'
+          ? <EmptyState icon={<CreditCard size={28} />} title="No subscriptions" message="When you subscribe to a service with NRT, you can see the next payment here and cancel at any time." />
+          : <EmptyState icon={<Users size={28} />} title="No subscribers yet" message="Create a checkout with is_subscription to let customers pay every week, month or year." action={{ label: 'Read how', onClick: () => navigate('/documentation/payment') }} />)
+        : (
+          <ul className="space-y-4">
+            <AnimatePresence initial={false}>
+              {subscriptions.map((s) => {
+                const state = subscriptionState(s);
+                const renews = s.auto_renew && s.status !== 'cancelled';
+                return (
+                  <motion.li key={s.id} layout="position" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="glass p-5 rounded-2xl space-y-4">
+                    <div className="flex items-start gap-3">
+                      {s.merchant_logo ? <img src={s.merchant_logo} alt="" loading="lazy" className="w-12 h-12 rounded-xl object-cover" />
+                        : <div className="w-12 h-12 shrink-0 rounded-xl bg-accent-primary/10 text-accent-primary flex items-center justify-center"><Store size={24} /></div>}
+                      <div className="min-w-0 flex-1">
+                        <h2 className="font-bold truncate">{s.merchant_name}</h2>
+                        <p className="text-xs text-text-secondary truncate">{view === 'mine' ? s.description || s.category : `Customer ${s.user_id.slice(-6).toUpperCase()}`}</p>
+                      </div>
+                      <span className={`text-xs font-bold px-2.5 py-1 rounded-full shrink-0 ${TONE[state.tone]}`}>{state.label}</span>
+                    </div>
+                    <div className="flex items-end justify-between gap-3 text-sm">
+                      <p className="text-text-secondary">{state.date}</p>
+                      <p className="text-right font-black"><NrtAmount value={s.amount_nrt} /> <span className="font-medium text-text-secondary">/ {s.billing_interval}</span></p>
+                    </div>
+                    {view === 'mine' && (
+                      <div className="flex gap-3">
+                        <Link to={`/transactions?merchant=${s.merchant_id}`} className="btn btn-secondary flex-1"><History size={16} /> Payments</Link>
+                        {renews ? <button disabled={busy === s.id} onClick={() => run(s, true)} className="btn btn-secondary flex-1 text-red-500">Cancel</button>
+                          : s.session_id && <button disabled={busy === s.id} onClick={() => run(s, false)} className="btn btn-primary flex-1">Resume</button>}
                       </div>
                     )}
-                    <div>
-                      <h3 className="font-bold text-text-primary">{sub.merchant_name}</h3>
-                      <div className="flex items-center gap-2 mt-0.5">
-                        <span className="text-[10px] uppercase tracking-wider font-bold text-accent-primary bg-accent-primary/10 px-2 py-0.5 rounded-md">
-                          {sub.category}
-                        </span>
-                        <span className="text-xs text-text-secondary flex items-center gap-1">
-                          <Clock size={12} /> {sub.merchant_type.toUpperCase()}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <p className="font-black text-accent-primary text-lg">{sub.amount_nrt} NRT</p>
-                    <p className="text-[10px] text-text-secondary">/ cycle</p>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between py-3 border-y border-glass-border">
-                  <div>
-                    <p className="text-xs font-bold text-text-primary flex items-center gap-1.5">
-                      <Calendar size={14} className="text-text-secondary" />
-                      Next Renewal
-                    </p>
-                    <p className="text-xs text-text-secondary mt-1 ml-5">
-                      {new Date(sub.next_renewal_at).toLocaleDateString()}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <span className="text-xs font-bold text-text-secondary">Auto-Renew</span>
-                    <button
-                      onClick={() => toggleAutoRenew(sub.id, !sub.auto_renew)}
-                      className={`relative w-11 h-6 rounded-full transition-colors ${
-                        sub.auto_renew ? 'bg-accent-primary' : 'bg-bg-secondary border border-glass-border'
-                      }`}
-                    >
-                      <motion.div
-                        className={`absolute top-1 left-1 w-4 h-4 rounded-full bg-white shadow-sm`}
-                        animate={{ x: sub.auto_renew ? 20 : 0 }}
-                        transition={{ type: "spring", stiffness: 500, damping: 30 }}
-                      />
-                    </button>
-                  </div>
-                </div>
-
-                <Link
-                  to={`/transactions?merchant=${sub.merchant_id}`}
-                  className="w-full py-3 bg-bg-secondary flex items-center justify-center gap-2 rounded-xl text-sm font-bold hover:bg-glass-bg transition-colors"
-                >
-                  <History size={16} />
-                  View History
-                </Link>
-              </motion.div>
-            ))}
-          </AnimatePresence>
+                  </motion.li>
+                );
+              })}
+            </AnimatePresence>
+          </ul>
         )}
-      </div>
-    </motion.div>
+    </div>
   );
 }

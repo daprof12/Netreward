@@ -175,4 +175,4 @@ CREATE TRIGGER p2p_order_notification_trigger
 -- ==========================================
 -- 4. ENABLE REALTIME for p2p_orders
 -- ==========================================
-ALTER PUBLICATION supabase_realtime ADD TABLE public.p2p_orders;
+-- ALTER PUBLICATION supabase_realtime ADD TABLE public.p2p_orders;

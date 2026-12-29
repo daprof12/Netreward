@@ -1,4 +1,4 @@
-# NetReward (NRT): The Global Data Economy Token
+# NetReward (NRT): Infrastructure for a fair data economy
 
 **Bridging the Worlds of Data, Artificial Intelligence, and Decentralized Finance**
 
@@ -250,7 +250,7 @@ Detailed government benefits are covered in [Section 19](#19-government-benefits
 
 ## 6. The NRT Token: Core Functional Utility
 
-NRT is not a meme coin. NRT is not a governance-only token. NRT is a **core functional utility token** that powers real economic activity across the global data, AI, and crypto ecosystems. Every function of the NetReward platform runs on NRT.
+NRT acts **strictly as an incentive utility tool and as infrastructure for a fair data economy** among all stakeholders: Users, Service Providers (SPs), and Internet Service Providers (ISPs). NRT is not a meme coin or a speculative security. It is a **core functional utility token** that powers real economic activity across the global data, AI, and crypto ecosystems, ensuring value is distributed fairly to the people and networks generating it. Every function of the NetReward platform runs on NRT.
 
 ### 6.1 The Three Pillars of NRT
 
@@ -301,11 +301,11 @@ NRT's price is not arbitrary. It is algorithmically derived from five real-world
 NRT Price = Base Price × Network Health Score Multiplier × (1 + Volume Bonus)
 
 Network Health Score (NHS) — 0 to 100:
-  ├── Campaign Demand      (30%) — How much are SPs spending?
-  ├── Trade Volume          (25%) — How actively is NRT being traded?
-  ├── Data Consumption      (20%) — How many GB are being consumed?
-  ├── P2P Activity          (15%) — How many peer-to-peer trades?
-  └── Investor Fund         (10%) — Treasury reserve health
+  ├── Campaign Demand                (30%) — How much are SPs spending?
+  ├── Trade & Checkout Volume        (25%) — How actively is NRT being traded?
+  ├── Data Consumption               (20%) — How many GB are being consumed?
+  ├── P2P Activity                   (15%) — How many peer-to-peer trades?
+  └── Investor Fund                  (10%) — Treasury reserve health
 ```
 
 This means NRT appreciates when:
@@ -380,6 +380,12 @@ NetReward generates revenue from:
 | **Scan2Pay Fees** | 1.5% | Fee on merchant payment transactions |
 | **Premium Features** | Flat fee | Priority support, advanced analytics, API rate increases |
 | **Interest/Treasury Yield** | Variable | Treasury reserves generate yield via DeFi protocols |
+
+### 8.4 Off-Chain Revenue Liquidation & Token Value Accrual
+To sustainably increase the value of the NRT token, NetReward employs an **Off-Chain to On-Chain Liquidation Mechanism**. Revenue generated entirely off-chain (e.g., fiat B2B software subscriptions, enterprise API access, hardware sales, and traditional ad-network revenue shares) is systematically deployed back on-chain. A portion of this off-chain fiat revenue is used to programmatically market-buy NRT from decentralized exchanges. These purchased tokens are either burned (reducing circulating supply) or added to the permanent liquidity pool, ensuring continuous buy-pressure and creating a robust financial floor for the token's value.
+
+### 8.5 Dynamic Reward Adjustment
+As the NetReward ecosystem gains traction and the fiat value of NRT appreciates, the token emission rate must be managed to prevent hyperinflation. NetReward utilizes a **Dynamic Reward Adjustment Oracle**. As the token price increases, the nominal amount of NRT rewarded per gigabyte of data consumed algorithmically decreases. This ensures that the *fiat-equivalent* value of the reward remains highly attractive and fair to the user, while drastically slowing the token emission rate. This algorithmic tapering protects the total supply cap and rewards early adopters who accumulated NRT when emission rates were higher.
 
 ---
 
@@ -762,6 +768,7 @@ One account. Every platform. All data, earnings, and settings sync instantly thr
 | **Biometric Auth** | Face ID and fingerprint login on mobile devices. |
 | **KYC & AML** | Tiered identity verification with liveness checks and document validation. |
 | **Multi-Sig Treasury** | 3-of-5 multi-signature wallet (Squads Protocol) for all treasury operations. |
+| **Smart Contract Audits** | Comprehensive pre-deployment safety audits by top-tier blockchain security firms to ensure robust protection against vulnerabilities. |
 | **RLS Policies** | Row-Level Security on all database tables ensuring users can only access their own data. |
 | **Audit Logging** | Every admin action, wallet mutation, and security event is logged with IP, user agent, and timestamp. |
 | **Emergency Controls** | Token freeze, maintenance mode, user suspension, and IP blocking — all available with one-click admin toggles. |
@@ -796,9 +803,17 @@ Raw Telemetry Event
 
 ---
 
-## 23. Legal Disclaimer
+## 23. Legal Disclaimer & Risk Disclosures
 
-This white paper is for informational purposes only and does not constitute financial, investment, legal, or tax advice. NRT tokens are utility tokens designed for use within the NetReward ecosystem. Token prices are determined by market forces and may fluctuate significantly. Past performance projections are estimates based on modeling and do not guarantee future results. Investors should conduct their own due diligence and consult qualified professionals before making investment decisions. NetReward complies with all applicable laws and regulations in the jurisdictions where it operates. Features described in this document may be subject to change based on regulatory requirements, technical feasibility, and market conditions.
+This white paper is for informational purposes only and does not constitute financial, investment, legal, or tax advice. 
+
+**Regulatory & Legal Risks:** NRT tokens are structured strictly as utility tokens designed for use within the NetReward ecosystem. However, regulatory frameworks governing digital assets remain unsettled globally. Future legislative actions by regulatory bodies could impact the token's classification, utility, or tradability.
+
+**Market & Economic Risks:** Token prices are determined by market forces and may fluctuate significantly. Past performance projections are estimates based on modeling and do not guarantee future results. There is no guarantee of liquidity, and token holders may lose some or all of their value. 
+
+**Smart Contract & Technical Risks:** While comprehensive smart contract safety audits are conducted prior to deployment, interacting with blockchain networks carries inherent risks, including undiscovered vulnerabilities, hacks, network congestion, or protocol failures. 
+
+Investors and users should conduct their own due diligence and consult qualified professionals before interacting with the ecosystem. NetReward complies with all applicable laws in its operating jurisdictions, but features described herein may change based on regulatory requirements, technical feasibility, and market conditions.
 
 ---
 

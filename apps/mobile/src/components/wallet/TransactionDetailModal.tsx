@@ -1,7 +1,9 @@
+import ToastHost from '@/components/ui/ToastHost';
+import { readableId, readableText } from '@/lib/readableId';
 import React from 'react';
 import { View, Text, StyleSheet, Pressable, Modal } from 'react-native';
 import { TrendingUp, ArrowDownToLine, TrendingDown, Gift, QrCode, Repeat, Coins, Lock, RefreshCw, AlertCircle } from 'lucide-react-native';
-import { useThemeColors } from '@/theme';
+import { useThemeColors, ink } from '@/theme';
 import { formatNrtText } from '@/lib/formatNrt';
 import NrtAmount from '@/components/ui/NrtAmount';
 
@@ -61,7 +63,7 @@ export default function TransactionDetailModal({ receipt, onClose }: Transaction
             <Pressable style={styles.receiptCard} onPress={e => e.stopPropagation()}>
               <View style={styles.receiptHeader}>
                 <View style={[styles.receiptIconCircle, { backgroundColor: m.bg }]}>
-                  <Icon size={32} color={m.color} />
+                  <Icon size={32} color={ink(m.color, colors)} />
                 </View>
                 <View style={styles.receiptAmountRow}>
                   <NrtAmount
@@ -72,10 +74,10 @@ export default function TransactionDetailModal({ receipt, onClose }: Transaction
                   />
                   <Text style={styles.receiptUnit}>NRT</Text>
                 </View>
-                <Text style={styles.receiptDesc}>{receipt.description}</Text>
+                <Text style={styles.receiptDesc}>{readableText(receipt.description)}</Text>
                 <View style={styles.receiptBadgeRow}>
                   <View style={[styles.receiptBadge, { backgroundColor: m.bg }]}>
-                    <Text style={[styles.receiptBadgeText, { color: m.color }]}>{m.label}</Text>
+                    <Text style={[styles.receiptBadgeText, { color: ink(m.color, colors) }]}>{m.label}</Text>
                   </View>
                   <View style={[styles.receiptBadge, { backgroundColor: `${stColor}18` }]}>
                     <Text style={[styles.receiptBadgeText, { color: stColor }]}>
@@ -87,7 +89,7 @@ export default function TransactionDetailModal({ receipt, onClose }: Transaction
 
               <View style={styles.receiptBody}>
                 {[
-                  { label: 'Transaction ID', value: receipt.id.slice(0, 8) + '...' },
+                  { label: 'Transaction ID', value: readableId('TXN', receipt.id) },
                   { label: 'Type', value: m.label },
                   { label: 'Date & Time', value: formatDate(receipt.created_at) },
                   { label: 'Status', value: (receipt.status || 'completed').charAt(0).toUpperCase() + (receipt.status || 'completed').slice(1) },
@@ -106,6 +108,7 @@ export default function TransactionDetailModal({ receipt, onClose }: Transaction
           </Pressable>
         );
       })()}
+      <ToastHost />
     </Modal>
   );
 }
@@ -113,14 +116,14 @@ export default function TransactionDetailModal({ receipt, onClose }: Transaction
 const createStyles = (colors: any) => StyleSheet.create({
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center', padding: 20 },
   receiptCard: { width: '100%', backgroundColor: colors.bgPrimary, borderRadius: 24, overflow: 'hidden' },
-  receiptHeader: { alignItems: 'center', padding: 28, backgroundColor: colors.bgSecondary, borderBottomWidth: 1, borderBottomColor: colors.glassBorder },
+  receiptHeader: { alignItems: 'center', padding: 28, backgroundColor: colors.bgPrimary, borderBottomWidth: 1, borderBottomColor: colors.glassBorder },
   receiptIconCircle: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
   receiptAmountRow: { flexDirection: 'row', alignItems: 'baseline', gap: 4, marginBottom: 2 },
   receiptAmount: { fontSize: 36, fontWeight: '900' },
   receiptUnit: { fontSize: 14, color: colors.textSecondary, fontWeight: 'bold' },
   receiptDesc: { fontSize: 14, color: colors.textSecondary, textAlign: 'center', marginBottom: 12 },
   receiptBadgeRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  receiptBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
+  receiptBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 14 },
   receiptBadgeText: { fontSize: 10, fontWeight: '900', letterSpacing: 0.5 },
   receiptBody: { padding: 24, gap: 16 },
   receiptRow: { flexDirection: 'row', justifyContent: 'space-between' },

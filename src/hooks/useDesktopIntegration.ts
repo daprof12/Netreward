@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { addUsage, resetUsage } from '../lib/usageReporter';
 import { useTelemetryStore } from '../stores/useTelemetryStore';
 import { useCampaigns } from './useCampaigns';
 import { useAuthStore } from '../stores/useAuthStore';
@@ -12,20 +13,22 @@ declare global {
       updateTrayStats: (stats: any) => void;
       showNotification: (title: string, body: string) => void;
       getPlatform: () => Promise<any>;
-      onTrackingToggled: (callback: (enabled: boolean) => void) => void;
-      onNetworkStats: (callback: (stats: { rxBytes: number; txBytes: number }) => void) => void;
-      onUpdaterEvent: (callback: (event: { type: string; info?: any }) => void) => void;
+      onTrackingToggled: (callback: (enabled: boolean) => void) => () => void;
+      onNetworkStats: (callback: (stats: { rxBytes: number; txBytes: number }) => void) => () => void;
+      onUpdaterEvent: (callback: (event: { type: string; info?: any }) => void) => () => void;
+      onSocialSignIn: (callback: (link: string) => void) => () => void;
+      onScan2Pay: (callback: (sessionId: string) => void) => () => void;
       installUpdate: () => void;
     };
   }
 }
 
 export function useDesktopIntegration() {
-  const { isTracking, updateStats } = useTelemetryStore();
+  const { isTracking, setTracking } = useTelemetryStore();
   const { userEnrollments } = useCampaigns();
   const [updaterState, setUpdaterState] = useState<{ status: string; progress?: number; version?: string } | null>(null);
   
-  const totalEarned = userEnrollments?.reduce((sum: number, en: any) => sum + (en.nrt_earned || 0) + (en.unclaimed_nrt || 0), 0) ?? 0;
+  const totalEarned = userEnrollments?.reduce((sum: number, en: any) => sum + (en.nrt_earned || 0), 0) ?? 0;
   const totalDataConsumedGb = userEnrollments?.reduce((sum: number, en: any) => sum + (en.data_consumed_gb || 0), 0) ?? 0;
   
   const [activeService, setActiveService] = useState<string>('');
@@ -77,19 +80,15 @@ export function useDesktopIntegration() {
   useEffect(() => {
     if (!window.electronAPI) return;
 
-    // 2. Listen for network stats from OS (Electron Main process via systeminformation)
-    window.electronAPI.onNetworkStats((netStats) => {
-      if (!isTracking) return;
-      
-      const totalBytes = netStats.rxBytes + netStats.txBytes;
-      if (totalBytes > 0) {
-        // Feed OS-level data into our telemetry store!
-        updateStats(totalBytes);
-      }
+    // 2. What the network card counted. Starting again forgets what was used while paused or by someone else.
+    resetUsage(user?.id);
+    const stopStats = window.electronAPI.onNetworkStats(({ rxBytes, txBytes }) => {
+      if (isTracking && user?.id) void addUsage(txBytes, rxBytes);
     });
+    const stopToggle = window.electronAPI.onTrackingToggled(setTracking);
 
     // 3. Listen for Auto-Updater events
-    window.electronAPI.onUpdaterEvent((event) => {
+    const stopUpdater = window.electronAPI.onUpdaterEvent((event) => {
       switch (event.type) {
         case 'checking':
           setUpdaterState({ status: 'checking' });
@@ -116,7 +115,9 @@ export function useDesktopIntegration() {
       }
     });
 
-  }, [isTracking, updateStats]);
+    // Without this every pause and resume would count the same data once more.
+    return () => { stopStats(); stopToggle(); stopUpdater(); };
+  }, [isTracking, setTracking, user?.id]);
 
   const installUpdate = () => {
     window.electronAPI?.installUpdate();

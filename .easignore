@@ -1,0 +1,31 @@
+# What Expo's build service receives: only the phone app. This file replaces every .gitignore for Expo builds.
+/*
+!/apps
+/apps/*
+!/apps/mobile
+
+# Never needed there, or secret
+node_modules
+/apps/mobile/android
+/apps/mobile/ios
+.expo
+dist
+web-build
+.kotlin
+.env
+.env.*
+*.jks
+*.keystore
+*.p8
+*.p12
+*.key
+*.pem
+*.mobileprovision
+credentials.json
+play-service-account.json
+*service-account*.json
+*firebase-adminsdk*.json
+*.log
+.DS_Store
+*.tsbuildinfo
+*.orig*

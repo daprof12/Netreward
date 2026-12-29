@@ -6,7 +6,7 @@ import { ChevronLeft, Copy, Share2, AlertTriangle, Check } from 'lucide-react-na
 import QRCode from 'react-native-qrcode-svg';
 import * as Clipboard from 'expo-clipboard';
 import { useWallet } from '@/hooks/useWallet';
-import { useThemeColors } from '@/theme';
+import { useThemeColors, shadows } from '@/theme';
 
 export default function DepositAddressScreen() {
   const router = useRouter();
@@ -43,7 +43,7 @@ export default function DepositAddressScreen() {
     return (
       <SafeAreaView style={styles.safeArea}>
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={colors.accentPrimary} />
+          <ActivityIndicator size="large" color={colors.accentText} />
         </View>
       </SafeAreaView>
     );
@@ -52,12 +52,12 @@ export default function DepositAddressScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.header}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} style={styles.backBtn}>
           <ChevronLeft size={24} color={colors.textPrimary} />
         </Pressable>
         <View>
           <Text style={styles.headerTitle}>My NRT Wallet</Text>
-          <Text style={styles.headerSubtitle}>Receive NRT to this address</Text>
+          <Text style={styles.headerSubtitle}>Your personal Solana address</Text>
         </View>
       </View>
 
@@ -78,7 +78,7 @@ export default function DepositAddressScreen() {
           
           <View style={styles.addressBox}>
             <Text style={styles.addressText} numberOfLines={2}>{walletAddress}</Text>
-            <Pressable onPress={handleCopy} style={styles.copyBtn}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Copy" onPress={handleCopy} style={styles.copyBtn}>
               {copied ? <Check size={18} color={colors.success} /> : <Copy size={18} color={colors.textSecondary} />}
             </Pressable>
           </View>
@@ -96,7 +96,7 @@ export default function DepositAddressScreen() {
             <Text style={styles.warningTitle}>Important</Text>
           </View>
           <Text style={styles.warningText}>
-            Only send <Text style={styles.boldText}>NRT tokens</Text> to this address. Sending any other token may result in permanent loss of funds.
+            Tokens sent to this address are not added to your NetReward balance automatically yet. Do not send anything here until NetReward announces that deposits are open.
           </Text>
         </View>
 
@@ -112,14 +112,6 @@ export default function DepositAddressScreen() {
             <Text style={styles.detailLabel}>Token</Text>
             <Text style={styles.detailValue}>NRT</Text>
           </View>
-          <View style={styles.detailRow}>
-            <Text style={styles.detailLabel}>Min. deposit</Text>
-            <Text style={styles.detailValue}>1 NRT</Text>
-          </View>
-          <View style={[styles.detailRow, { borderBottomWidth: 0, paddingBottom: 0 }]}>
-            <Text style={styles.detailLabel}>Confirmations</Text>
-            <Text style={styles.detailValue}>32 blocks</Text>
-          </View>
         </View>
 
       </ScrollView>
@@ -131,30 +123,30 @@ const createStyles = (colors: any) => StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.bgPrimary },
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 20 },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 16, paddingBottom: 20 },
   backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center', marginRight: 16 },
   headerTitle: { fontSize: 20, fontWeight: 'bold', color: colors.textPrimary },
   headerSubtitle: { fontSize: 12, color: colors.textSecondary },
   
-  container: { flex: 1, paddingHorizontal: 20 },
+  container: { flex: 1, paddingHorizontal: 16 },
   
-  qrCard: { backgroundColor: colors.bgSecondary, borderRadius: 24, padding: 24, alignItems: 'center', marginBottom: 20, borderWidth: 1, borderColor: colors.glassBorder },
+  qrCard: { backgroundColor: colors.glass, ...shadows.glass, borderRadius: 24, padding: 24, alignItems: 'center', marginBottom: 20, borderWidth: 1, borderColor: colors.glassBorder },
   qrWrapper: { padding: 16, backgroundColor: '#fff', borderRadius: 16, marginBottom: 20, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 8, elevation: 3 },
   addressLabel: { fontSize: 13, color: colors.textSecondary, marginBottom: 12, fontWeight: '500' },
-  addressBox: { width: '100%', flexDirection: 'row', alignItems: 'center', backgroundColor: colors.bgPrimary, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 12, marginBottom: 20, borderWidth: 1, borderColor: colors.glassBorder },
+  addressBox: { width: '100%', flexDirection: 'row', alignItems: 'center', backgroundColor: colors.bgSecondary, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 12, marginBottom: 20, borderWidth: 1, borderColor: colors.glassBorder },
   addressText: { flex: 1, fontSize: 13, fontFamily: 'monospace', color: colors.textPrimary, marginRight: 12, lineHeight: 20 },
   copyBtn: { padding: 4 },
   
-  shareBtn: { width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingVertical: 16, backgroundColor: colors.bgPrimary, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder },
+  shareBtn: { width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingVertical: 16, backgroundColor: colors.bgSecondary, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder },
   shareBtnText: { fontSize: 15, fontWeight: 'bold', color: colors.textPrimary },
 
   warningBox: { backgroundColor: 'rgba(245, 158, 11, 0.05)', borderRadius: 16, padding: 16, marginBottom: 20, borderWidth: 1, borderColor: 'rgba(245, 158, 11, 0.2)' },
   warningHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
-  warningTitle: { fontSize: 14, fontWeight: 'bold', color: '#f59e0b' },
+  warningTitle: { fontSize: 14, fontWeight: 'bold', color: colors.amber },
   warningText: { fontSize: 13, color: colors.textSecondary, lineHeight: 20 },
   boldText: { fontWeight: 'bold', color: colors.textPrimary },
 
-  detailsCard: { backgroundColor: colors.bgSecondary, borderRadius: 16, padding: 20, borderWidth: 1, borderColor: colors.glassBorder },
+  detailsCard: { backgroundColor: colors.glass, ...shadows.glass, borderRadius: 16, padding: 20, borderWidth: 1, borderColor: colors.glassBorder },
   detailsTitle: { fontSize: 15, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 16 },
   detailRow: { flexDirection: 'row', justifyContent: 'space-between', paddingBottom: 12, marginBottom: 12, borderBottomWidth: 1, borderBottomColor: colors.glassBorder },
   detailLabel: { fontSize: 14, color: colors.textSecondary },

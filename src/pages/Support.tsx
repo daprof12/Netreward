@@ -1,3 +1,5 @@
+import { pressOnKey } from '@/lib/pressOnKey';
+import { readableId } from '@/lib/readableId';
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { HelpCircle, Plus, MessageSquare, ChevronLeft, Send, AlertCircle, Loader2, Inbox } from 'lucide-react';
@@ -22,7 +24,19 @@ export default function Support() {
   usePageTitle('Support');
   const navigate = useNavigate();
   const [view, setView] = useState<'list' | 'create'>('list');
-  const { tickets, isLoading, createTicket, isCreating } = useSupportTickets();
+  const [openTicketId, setOpenTicketId] = useState<string | null>(null);
+  const [reply, setReply] = useState('');
+  const { tickets, isLoading, createTicket, isCreating, replyToTicket, isReplying } = useSupportTickets();
+
+  const sendReply = async (ticketId: string) => {
+    if (!reply.trim()) return;
+    try {
+      await replyToTicket({ ticketId, message: reply.trim() });
+      setReply('');
+    } catch (e: any) {
+      showToast(e.message || 'Could not send your reply', 'error');
+    }
+  };
   const { showToast } = useToastStore();
 
   const { register, handleSubmit, formState: { errors }, reset } = useForm<SupportFormValues>({
@@ -77,7 +91,7 @@ export default function Support() {
     >
       <div className="flex justify-between items-center mb-6">
         <div className="flex items-center gap-3">
-          <button
+          <button aria-label="Back"
             onClick={() => navigate(-1)}
             className="p-2 bg-bg-secondary rounded-full hover:bg-glass-bg transition-colors"
           >
@@ -87,7 +101,7 @@ export default function Support() {
         </div>
         
         {view === 'list' && (
-          <button 
+          <button aria-label="Add" 
             onClick={() => setView('create')}
             className="p-2 bg-accent-primary text-primary-foreground rounded-full shadow-lg shadow-accent-primary/20"
           >
@@ -129,9 +143,9 @@ export default function Support() {
                                     ticket.status === 'in_progress' ? 'In Progress' : 
                                     ticket.status === 'resolved' ? 'Resolved' : 'Closed';
                 return (
-                  <div key={ticket.id} className="glass p-4 rounded-xl border border-glass-border cursor-pointer hover:bg-glass-bg/50 transition-colors">
+                  <div role="button" tabIndex={0} onKeyDown={pressOnKey} key={ticket.id} onClick={() => { setOpenTicketId(openTicketId === ticket.id ? null : ticket.id); setReply(''); }} className="glass p-4 rounded-xl border border-glass-border cursor-pointer hover:bg-glass-bg/50 transition-colors">
                     <div className="flex justify-between items-start mb-2">
-                      <span className="text-xs font-mono text-text-secondary">{ticket.id.slice(0, 8).toUpperCase()}</span>
+                      <span className="text-xs font-mono text-text-secondary">{readableId('TKT', ticket.id)}</span>
                       <span className={`text-xs font-semibold px-2 py-0.5 rounded-md ${
                         ticket.status === 'open' ? 'bg-accent-primary/10 text-accent-primary' : 
                         ticket.status === 'in_progress' ? 'bg-amber-500/10 text-amber-500' :
@@ -145,6 +159,24 @@ export default function Support() {
                       <span>{formatDate(ticket.created_at)}</span>
                       <span className="flex items-center gap-1"><MessageSquare size={12} /> {ticket.category}</span>
                     </div>
+                    {openTicketId === ticket.id && (
+                      <div className="mt-3 pt-3 border-t border-glass-border space-y-2 cursor-default" onClick={e => e.stopPropagation()}>
+                        {ticket.messages.map(m => (
+                          <div key={m.id} className={`p-3 rounded-xl text-sm ${m.is_admin ? 'bg-accent-primary/10 text-text-primary' : 'bg-bg-secondary text-text-secondary'}`}>
+                            <p className="text-[10px] font-bold mb-1">{m.is_admin ? 'Support' : 'You'}</p>
+                            <p className="whitespace-pre-wrap break-words">{m.message}</p>
+                          </div>
+                        ))}
+                        {ticket.status !== 'resolved' && ticket.status !== 'closed' && (
+                          <div className="flex gap-2">
+                            <input value={reply} onChange={e => setReply(e.target.value)} placeholder="Write a reply..." maxLength={2000}
+                              className="flex-1 min-w-0 bg-bg-secondary border border-glass-border rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-accent-primary" />
+                            <button onClick={() => sendReply(ticket.id)} disabled={!reply.trim() || isReplying}
+                              className="px-4 py-2 rounded-xl bg-accent-primary text-primary-foreground text-sm font-bold disabled:opacity-50">Send</button>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 );
               })
@@ -162,7 +194,7 @@ export default function Support() {
             <form className="space-y-4" onSubmit={handleSubmit(onSubmit)}>
               <div>
                 <label className="block text-sm font-medium text-text-secondary mb-1">Category</label>
-                <select 
+                <select aria-label="Category" 
                   {...register('category')}
                   className="w-full bg-bg-secondary border border-glass-border rounded-xl p-3 text-text-primary outline-none focus:border-accent-primary appearance-none"
                 >
@@ -181,7 +213,7 @@ export default function Support() {
               
               <div>
                 <label className="block text-sm font-medium text-text-secondary mb-1">Subject</label>
-                <input 
+                <input aria-label="Subject" 
                   type="text" 
                   placeholder="Brief summary of your issue"
                   {...register('subject')}
@@ -196,7 +228,7 @@ export default function Support() {
 
               <div>
                 <label className="block text-sm font-medium text-text-secondary mb-1">Description</label>
-                <textarea 
+                <textarea aria-label="Description" 
                   placeholder="Please provide as much detail as possible..."
                   rows={5}
                   {...register('description')}

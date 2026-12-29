@@ -1,15 +1,17 @@
+import GettingStarted from '@/components/GettingStarted';
 import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, Dimensions, ActivityIndicator, Image, Modal, Animated } from 'react-native';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useWallet } from '@/hooks/useWallet';
+import { useUserDeviceStats } from '@/hooks/useDeviceAnalytics';
 import { useCampaigns } from '@/hooks/useCampaigns';
 import { useDevices } from '@/hooks/useDevices';
 import { useTelemetry } from '@/hooks/useTelemetry';
 import { useCurrencyStore } from '@/stores/useCurrencyStore';
 import { useToastStore } from '@/stores/useToastStore';
-import { useThemeColors } from '@/theme';
+import { useThemeColors, shadows } from '@/theme';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
+import { Megaphone, ArrowRight,
   Bell, Wallet, ArrowRightLeft, QrCode, Users, Flame, Zap, History,
   ChevronRight, Activity as ActivityIcon, X, CheckCircle2, ArrowDownToLine,
   Clock, Globe, Wifi, MapPin, Loader2, Star, ShieldCheck, ShieldAlert,
@@ -17,6 +19,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { supabase } from '@/lib/supabase';
+import { onLive } from '@/lib/liveSync';
 import { useQuery } from '@tanstack/react-query';
 import { formatNrtText } from '@/lib/formatNrt';
 import EarningsDetailModal from '@/components/EarningsDetailModal';
@@ -80,6 +83,7 @@ export default function UserHomeScreen() {
   const router = useRouter();
   const { user, profile } = useAuthStore();
   const { wallet, isLoading: isWalletLoading, claimRewards, isClaiming } = useWallet();
+  const { data: lifetime } = useUserDeviceStats('ALL');
   const { userEnrollments, isLoading: isCampaignsLoading, leaveCampaign } = useCampaigns();
   const { devices } = useDevices();
   const { offers } = useP2PStore();
@@ -115,9 +119,8 @@ export default function UserHomeScreen() {
   });
 
   useEffect(() => {
-    let intervalId: ReturnType<typeof setInterval>;
     const fetchActivities = async () => {
-      if (!user?.id) return;
+      if (!user?.id || !wallet?.id) return;
 
       const [sessionsRes, txRes] = await Promise.all([
         supabase.from('device_data_sessions')
@@ -126,7 +129,8 @@ export default function UserHomeScreen() {
           .limit(20),
         supabase.from('transactions')
           .select('*')
-          .or(`sender_id.eq.${user.id},receiver_id.eq.${user.id}`)
+          .eq('wallet_id', wallet.id)
+          .neq('tx_type', 'reward') // earnings are listed per campaign below
           .order('created_at', { ascending: false })
           .limit(20)
       ]);
@@ -150,7 +154,7 @@ export default function UserHomeScreen() {
 
       if (userEnrollments) {
         userEnrollments.forEach((en: any) => {
-          const earned = (en.nrt_earned || 0) + (en.unclaimed_nrt || 0);
+          const earned = en.nrt_earned || 0;
           if (earned > 0) {
             const lastSessionTs = latestSessionMap[en.campaign_id] || new Date(en.updated_at || en.created_at || 0).getTime();
             activities.push({
@@ -169,18 +173,18 @@ export default function UserHomeScreen() {
 
       if (txRes.data) {
         txRes.data.forEach((t: any) => {
-          const isSender = t.sender_id === user.id;
+          const isSender = Number(t.amount) < 0;
           const action = isSender ? 'Sent' : 'Received';
           const icon = isSender ? ArrowRightLeft : QrCode;
           const color = isSender ? '#ef4444' : '#10b981';
-          const title = t.tx_type === 'scan2pay' ? 'Scan2Pay' : 'Transfer';
+          const title = { scan2pay: 'Scan2Pay', p2p: 'P2P trade', withdrawal: 'Withdrawal', deposit: 'Deposit', refund: 'Refund', fee: 'Fee' }[t.tx_type as string] ?? 'Transfer';
 
           activities.push({
             id: `tx_${t.id}`,
             icon,
             type: 'tx',
             action,
-            amount: Number(t.amount),
+            amount: Math.abs(Number(t.amount)),
             title,
             time: new Date(t.created_at).getTime(),
             timeStr: relativeTime(new Date(t.created_at).getTime()),
@@ -194,13 +198,12 @@ export default function UserHomeScreen() {
     };
 
     fetchActivities();
-    intervalId = setInterval(fetchActivities, 10000);
-    return () => clearInterval(intervalId);
-  }, [user?.id, userEnrollments]);
+    return onLive(['transactions', 'user_campaigns'], () => void fetchActivities());
+  }, [user?.id, wallet?.id, userEnrollments]);
 
   const isLoading = isWalletLoading || isCampaignsLoading;
 
-  const displayName = user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'User';
+  const displayName = profile?.display_name || user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'User';
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
 
@@ -214,8 +217,10 @@ export default function UserHomeScreen() {
   const activeEnrollments = userEnrollments?.filter((en: any) => en.status === 'active') || [];
   const uniqueCampaignIds = new Set(activeEnrollments.map((en: any) => en.campaign_id));
   const enrollmentCount = uniqueCampaignIds.size;
-  const totalEarned = userEnrollments?.reduce((sum: number, en: any) => sum + (en.nrt_earned || 0) + (en.unclaimed_nrt || 0), 0) || 0;
-  const totalUnclaimed = userEnrollments?.reduce((sum: number, en: any) => sum + (en.unclaimed_nrt || 0), 0) || 0;
+  // Leaving a campaign removes its row here, but not what was earned in it. The wallet and the usage records still have it; a claim pays the larger amount.
+  const joinedSum = (key: 'nrt_earned' | 'unclaimed_nrt') => (userEnrollments || []).reduce((sum: number, en: any) => sum + Number(en[key] || 0), 0);
+  const totalEarned = Math.max(joinedSum('nrt_earned'), lifetime?.summary.totalNrt ?? 0);
+  const totalUnclaimed = Math.max(joinedSum('unclaimed_nrt'), Number((wallet as any)?.unclaimed_nrt ?? 0));
 
   async function handleClaim() {
     try {
@@ -243,7 +248,7 @@ export default function UserHomeScreen() {
   }
 
   // Sorted enrollments — most recently created first
-  const sortedEnrollments = [...(userEnrollments || [])].sort((a: any, b: any) => {
+  const sortedEnrollments = [...activeEnrollments].sort((a: any, b: any) => {
     const dateA = a.created_at || a.campaigns?.created_at || 0;
     const dateB = b.created_at || b.campaigns?.created_at || 0;
     return new Date(dateB).getTime() - new Date(dateA).getTime();
@@ -254,7 +259,7 @@ export default function UserHomeScreen() {
     ? userEnrollments?.find((e: any) => e.campaign_id === earningCampaign.id)
     : null;
   const earningTotalData = earningEnrollment?.data_consumed_gb || 0;
-  const earningNrt = (earningEnrollment?.nrt_earned || 0) + (earningEnrollment?.unclaimed_nrt || 0);
+  const earningNrt = earningEnrollment?.nrt_earned || 0;
   const durationSecs = earningCampaign ? (campaignDurations?.[earningCampaign.id] || 0) : 0;
   const durationFormatted =
     durationSecs >= 3600
@@ -273,7 +278,7 @@ export default function UserHomeScreen() {
   if (isLoading) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.bgPrimary, justifyContent: 'center', alignItems: 'center' }}>
-        <ActivityIndicator size="large" color={colors.accentPrimary} />
+        <ActivityIndicator size="large" color={colors.accentText} />
       </View>
     );
   }
@@ -296,7 +301,7 @@ export default function UserHomeScreen() {
               ) : getRoleKycStatus(profile, 'user') === 'pending' ? (
                 <View style={[styles.roleBadge, { backgroundColor: getRgba('#F59E0B', 0.15), borderColor: getRgba('#F59E0B', 0.2) }]}>
                   <Clock size={12} color="#F59E0B" style={{ marginRight: 4 }} />
-                  <Text style={[styles.roleText, { color: '#F59E0B' }]}>PENDING REVIEW</Text>
+                  <Text style={[styles.roleText, { color: colors.amber }]}>PENDING REVIEW</Text>
                 </View>
               ) : getRoleKycStatus(profile, 'user') === 'rejected' ? (
                 <View style={[styles.roleBadge, { backgroundColor: getRgba(colors.error, 0.15), borderColor: getRgba(colors.error, 0.2) }]}>
@@ -311,7 +316,7 @@ export default function UserHomeScreen() {
               )}
               {hasOffers && (
                 <View style={styles.ratingBadge}>
-                  <Star size={10} color={colors.accentPrimary} fill={colors.accentPrimary} style={{ marginRight: 4 }} />
+                  <Star size={10} color={colors.accentText} fill={colors.accentPrimary} style={{ marginRight: 4 }} />
                   <Text style={styles.ratingText}>{avgRating}</Text>
                 </View>
               )}
@@ -327,13 +332,13 @@ export default function UserHomeScreen() {
 
         {/* Balance Card */}
         <LinearGradient
-          colors={['#10B981', '#7c3aed', '#6366f1']}
+          colors={colors.gradient}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.balanceCard}
         >
           <View style={styles.walletIconBg}>
-            <Wallet size={120} color="rgba(255,255,255,0.1)" strokeWidth={1} />
+            <Wallet size={140} color="rgba(255,255,255,0.1)" strokeWidth={1} />
           </View>
           <Text style={styles.balanceLabel}>Total Balance</Text>
           <View style={styles.balanceRow}>
@@ -365,6 +370,7 @@ export default function UserHomeScreen() {
           </View>
         </LinearGradient>
 
+        <GettingStarted />
         {/* Stats Row */}
         <View style={styles.statsRow}>
           <View style={styles.statBox}>
@@ -373,7 +379,7 @@ export default function UserHomeScreen() {
           </View>
           <View style={styles.statBox}>
             <Text style={styles.statBoxLabel}>Earned</Text>
-            <NrtAmount value={totalEarned} hideUnit style={[styles.statBoxValue, { color: colors.accentPrimary }]} />
+            <NrtAmount value={totalEarned} hideUnit style={[styles.statBoxValue, { color: colors.accentText }]} />
           </View>
           <View style={styles.statBox}>
             <Text style={styles.statBoxLabel}>Devices</Text>
@@ -399,6 +405,15 @@ export default function UserHomeScreen() {
           </View>
         </View>
 
+        <Pressable accessibilityRole="link" onPress={() => router.push('/earning-tasks' as any)} style={styles.earnCard}>
+          <View style={styles.earnIcon}><Megaphone size={20} color="#6fd835" /></View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#fff' }}>Earn with posts</Text>
+            <Text style={{ fontSize: 12, lineHeight: 16, color: 'rgba(255,255,255,0.8)' }}>Tell your followers about a campaign and get paid in NRT.</Text>
+          </View>
+          <ArrowRight size={18} color="#fff" />
+        </Pressable>
+
         {/* Earnings Heatmap */}
         <View style={styles.card}>
           <View style={styles.cardHeader}>
@@ -412,7 +427,7 @@ export default function UserHomeScreen() {
               <View style={[styles.heatmapDot, { backgroundColor: getRgba(colors.accentPrimary, 0.25) }]} />
               <View style={[styles.heatmapDot, { backgroundColor: getRgba(colors.accentPrimary, 0.5) }]} />
               <View style={[styles.heatmapDot, { backgroundColor: getRgba(colors.accentPrimary, 0.75) }]} />
-              <View style={[styles.heatmapDot, { backgroundColor: colors.accentPrimary }]} />
+              <View style={[styles.heatmapDot, { backgroundColor: colors.accentFill }]} />
               <Text style={styles.heatmapLegendText}>More</Text>
             </View>
           </View>
@@ -426,7 +441,7 @@ export default function UserHomeScreen() {
               ))}
             </View>
             {isUserHeatmapLoading ? (
-              <ActivityIndicator size="small" color={colors.accentPrimary} style={{ flex: 1 }} />
+              <ActivityIndicator size="small" color={colors.accentText} style={{ flex: 1 }} />
             ) : (!userHeatmap || userHeatmap.length === 0) ? (
               <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 }}>
                 <ActivityIcon size={24} color={colors.textSecondary} style={{ marginBottom: 8 }} />
@@ -488,7 +503,7 @@ export default function UserHomeScreen() {
                 <Text style={{ fontSize: 14, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 8 }}>No Active Campaigns</Text>
                 <Text style={{ color: colors.textSecondary, fontSize: 12, textAlign: 'center', maxWidth: 250, lineHeight: 18, marginBottom: 12 }}>Join data-reward campaigns to start monetizing your internet usage.</Text>
                 <Pressable onPress={() => router.push('/campaigns')}>
-                  <Text style={{ color: colors.accentPrimary, fontWeight: 'bold', fontSize: 12 }}>Browse Campaigns</Text>
+                  <Text style={{ color: colors.accentText, fontWeight: 'bold', fontSize: 12 }}>Browse Campaigns</Text>
                 </Pressable>
               </View>
             </View>
@@ -580,46 +595,48 @@ const createStyles = (colors: any) => StyleSheet.create({
   greeting: { fontSize: 12, color: colors.textSecondary, marginBottom: 4 },
   nameContainer: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   name: { fontSize: 24, fontWeight: 'bold', color: colors.textPrimary, textTransform: 'capitalize' },
-  roleBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(5, 150, 105, 0.1)', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6, borderWidth: 1, borderColor: 'rgba(5, 150, 105, 0.2)' },
-  roleText: { color: colors.accentPrimary, fontSize: 10, fontWeight: '900' },
-  ratingBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(16, 185, 129, 0.1)', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6, borderWidth: 1, borderColor: 'rgba(16, 185, 129, 0.2)' },
-  ratingText: { color: colors.accentPrimary, fontSize: 10, fontWeight: '900' },
+  roleBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(5, 150, 105, 0.1)', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(5, 150, 105, 0.2)' },
+  roleText: { color: colors.accentText, fontSize: 10, fontWeight: '900' },
+  ratingBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(16, 185, 129, 0.1)', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(16, 185, 129, 0.2)' },
+  ratingText: { color: colors.accentText, fontSize: 10, fontWeight: '900' },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   bellContainer: { position: 'relative' },
-  avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.accentPrimary, alignItems: 'center', justifyContent: 'center' },
+  avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.accentFill, alignItems: 'center', justifyContent: 'center' },
   avatarText: { color: '#fff', fontWeight: 'bold', fontSize: 16 },
 
   balanceCard: { padding: 20, borderRadius: 24, marginBottom: 20, overflow: 'hidden' },
-  walletIconBg: { position: 'absolute', top: -20, right: -20 },
+  walletIconBg: { position: 'absolute', top: 0, right: 0 },
   balanceLabel: { color: 'rgba(255,255,255,0.7)', fontSize: 14, fontWeight: '500', marginBottom: 4 },
   balanceRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, marginBottom: 4 },
   balanceAmount: { fontSize: 32, fontWeight: 'bold', color: '#fff' },
   balanceCurrency: { fontSize: 18, color: 'rgba(255,255,255,0.8)', marginBottom: 4, fontWeight: 'bold' },
   balanceUsd: { fontSize: 14, color: 'rgba(255,255,255,0.6)' },
   balanceActions: { flexDirection: 'row', gap: 12, marginTop: 24 },
-  viewWalletBtn: { flex: 1, backgroundColor: 'rgba(255,255,255,0.2)', paddingVertical: 12, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)' },
+  viewWalletBtn: { flex: 1, backgroundColor: 'rgba(255,255,255,0.2)', paddingVertical: 12, borderRadius: 20, alignItems: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)' },
   viewWalletText: { color: '#fff', fontWeight: '600', fontSize: 14 },
-  claimBtn: { flex: 1, backgroundColor: 'rgba(255,255,255,0.1)', paddingVertical: 12, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  claimBtn: { flex: 1, backgroundColor: 'rgba(255,255,255,0.1)', paddingVertical: 12, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   claimBtnActive: { backgroundColor: '#fff' },
   claimText: { color: 'rgba(255,255,255,0.4)', fontWeight: '600', fontSize: 14 },
   claimTextActive: { color: '#6366f1' },
 
   statsRow: { flexDirection: 'row', gap: 8, marginBottom: 24 },
-  statBox: { flex: 1, backgroundColor: colors.bgSecondary, borderRadius: 16, padding: 12, alignItems: 'center', borderWidth: 1, borderColor: colors.glassBorder },
+  statBox: { flex: 1, backgroundColor: colors.glass, ...shadows.glass, borderRadius: 16, padding: 12, alignItems: 'center', borderWidth: 1, borderColor: colors.glassBorder },
   statBoxLabel: { fontSize: 12, color: colors.textSecondary, marginBottom: 4 },
   statBoxValue: { fontSize: 18, fontWeight: 'bold', color: colors.textPrimary },
 
   section: { marginBottom: 24 },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 16 },
   sectionTitle: { fontSize: 16, fontWeight: 'bold', color: colors.textPrimary },
-  viewAll: { fontSize: 12, color: colors.accentPrimary, fontWeight: '600' },
+  viewAll: { fontSize: 12, color: colors.accentText, fontWeight: '600' },
 
+  earnCard: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 44, borderRadius: 24, backgroundColor: '#07380a', padding: 16, marginBottom: 24 },
+  earnIcon: { width: 44, height: 44, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.1)', alignItems: 'center', justifyContent: 'center' },
   quickActionsGrid: { flexDirection: 'row', gap: 12 },
-  actionBox: { flex: 1, backgroundColor: colors.bgSecondary, borderRadius: 16, padding: 12, alignItems: 'center', borderWidth: 1, borderColor: colors.glassBorder },
+  actionBox: { flex: 1, backgroundColor: colors.glass, ...shadows.glass, borderRadius: 16, padding: 12, alignItems: 'center', borderWidth: 1, borderColor: colors.glassBorder },
   actionIconBox: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
   actionLabel: { fontSize: 10, fontWeight: '600', color: colors.textSecondary },
 
-  card: { backgroundColor: colors.bgSecondary, padding: 20, borderRadius: 24, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 24 },
+  card: { backgroundColor: colors.glass, ...shadows.glass, padding: 20, borderRadius: 24, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 24 },
   cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
   cardTitle: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary },
 
@@ -633,19 +650,19 @@ const createStyles = (colors: any) => StyleSheet.create({
   heatmapCol: { flex: 1, justifyContent: 'space-between', gap: 4 },
   heatmapCell: { width: '100%', aspectRatio: 1, backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: 3 },
 
-  campaignCard: { backgroundColor: colors.bgSecondary, padding: 16, borderRadius: 20, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 12 },
-  campLogo: { width: 48, height: 48, borderRadius: 12, backgroundColor: colors.bgPrimary, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: 1, borderColor: colors.glassBorder },
+  campaignCard: { backgroundColor: colors.glass, ...shadows.glass, padding: 16, borderRadius: 20, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 12 },
+  campLogo: { width: 48, height: 48, borderRadius: 20, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: 1, borderColor: colors.glassBorder },
   activePulse: { position: 'absolute', bottom: -2, right: -2, width: 10, height: 10, borderRadius: 5, backgroundColor: '#22c55e', borderWidth: 2, borderColor: colors.bgSecondary },
   liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#22c55e' },
   campTitle: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary },
   campDesc: { fontSize: 10, color: colors.textSecondary, marginTop: 2 },
-  campConsumed: { fontSize: 12, fontWeight: 'bold', color: colors.accentPrimary },
+  campConsumed: { fontSize: 12, fontWeight: 'bold', color: colors.accentText },
   campConsumedLabel: { fontSize: 8, color: colors.textSecondary, fontWeight: 'bold', marginTop: 2 },
-  campProgressBar: { flex: 1, height: 6, backgroundColor: colors.bgPrimary, borderRadius: 3, marginRight: 16, overflow: 'hidden' },
-  campProgressFill: { height: '100%', backgroundColor: colors.accentPrimary, borderRadius: 3 },
-  campNrt: { fontSize: 10, fontWeight: '900', color: colors.accentPrimary },
+  campProgressBar: { flex: 1, height: 6, backgroundColor: colors.bgSecondary, borderRadius: 3, marginRight: 16, overflow: 'hidden' },
+  campProgressFill: { height: '100%', backgroundColor: colors.accentFill, borderRadius: 3 },
+  campNrt: { fontSize: 10, fontWeight: '900', color: colors.accentText },
 
-  recentList: { backgroundColor: colors.bgSecondary, borderRadius: 20, borderWidth: 1, borderColor: colors.glassBorder, overflow: 'hidden' },
+  recentList: { backgroundColor: colors.glass, ...shadows.glass, borderRadius: 20, borderWidth: 1, borderColor: colors.glassBorder, overflow: 'hidden' },
   recentItem: { flexDirection: 'row', alignItems: 'center', padding: 16, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.05)' },
   recentIconBox: { width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(16, 185, 129, 0.1)', alignItems: 'center', justifyContent: 'center', marginRight: 12 },
   recentText: { flex: 1, fontSize: 14, color: colors.textPrimary, fontWeight: '500' },
@@ -653,22 +670,22 @@ const createStyles = (colors: any) => StyleSheet.create({
 
   // Earnings Detail Sheet
   sheetOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  sheet: { backgroundColor: colors.bgSecondary, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderTopWidth: 1, borderColor: colors.glassBorder, maxHeight: '90%' },
+  sheet: { backgroundColor: colors.bgPrimary, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderTopWidth: 1, borderColor: colors.glassBorder, maxHeight: '90%' },
   sheetHandle: { width: 40, height: 4, borderRadius: 2, backgroundColor: colors.glassBorder, alignSelf: 'center', marginTop: 12, marginBottom: 4 },
   sheetHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: colors.glassBorder },
   sheetTitle: { fontSize: 18, fontWeight: 'bold', color: colors.textPrimary },
-  sheetClose: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.bgPrimary, alignItems: 'center', justifyContent: 'center' },
+  sheetClose: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center' },
   sheetBody: { paddingHorizontal: 20, paddingTop: 16 },
   sheetCard: { backgroundColor: colors.bgPrimary, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder, padding: 16, gap: 14 },
 
   sheetIdentityRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  sheetLogoBox: { width: 48, height: 48, borderRadius: 12, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: 1, borderColor: colors.glassBorder },
-  sheetLogoText: { fontSize: 22, fontWeight: 'bold', color: colors.accentPrimary },
+  sheetLogoBox: { width: 48, height: 48, borderRadius: 20, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: 1, borderColor: colors.glassBorder },
+  sheetLogoText: { fontSize: 22, fontWeight: 'bold', color: colors.accentText },
   sheetAppName: { fontSize: 16, fontWeight: 'bold', color: colors.textPrimary },
   sheetAppCat: { fontSize: 11, color: colors.textSecondary },
-  sheetActiveBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(16,185,129,0.1)', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, borderWidth: 1, borderColor: 'rgba(16,185,129,0.2)' },
+  sheetActiveBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(16,185,129,0.1)', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(16,185,129,0.2)' },
   sheetPulseDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#10b981' },
-  sheetActiveBadgeText: { fontSize: 10, fontWeight: '900', color: '#10b981' },
+  sheetActiveBadgeText: { fontSize: 10, fontWeight: '900', color: colors.success },
 
   sheetDesc: { fontSize: 12, color: colors.textSecondary, lineHeight: 18 },
 
@@ -677,7 +694,7 @@ const createStyles = (colors: any) => StyleSheet.create({
 
   sheetLocations: { paddingTop: 12, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.05)' },
   sheetLocationsLabel: { fontSize: 10, fontWeight: 'bold', color: colors.textSecondary, letterSpacing: 0.5 },
-  sheetLocChip: { backgroundColor: colors.bgSecondary, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, borderWidth: 1, borderColor: colors.glassBorder },
+  sheetLocChip: { backgroundColor: colors.bgSecondary, borderRadius: 16, paddingHorizontal: 8, paddingVertical: 4, borderWidth: 1, borderColor: colors.glassBorder },
   sheetLocChipText: { fontSize: 10, color: colors.textPrimary, fontWeight: '500' },
 
   sheetDataRow: { gap: 8, paddingTop: 4 },
@@ -688,8 +705,8 @@ const createStyles = (colors: any) => StyleSheet.create({
   sheetTotalsValue: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary },
 
   sheetFooter: { flexDirection: 'row', gap: 12, paddingHorizontal: 20, paddingVertical: 16, borderTopWidth: 1, borderTopColor: colors.glassBorder },
-  sheetCloseBtn: { flex: 1, paddingVertical: 14, borderRadius: 14, backgroundColor: colors.bgPrimary, alignItems: 'center', borderWidth: 1, borderColor: colors.glassBorder },
+  sheetCloseBtn: { flex: 1, paddingVertical: 14, borderRadius: 14, backgroundColor: colors.bgSecondary, alignItems: 'center', borderWidth: 1, borderColor: colors.glassBorder },
   sheetCloseBtnText: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary },
-  sheetClaimBtn: { flex: 1, flexDirection: 'row', paddingVertical: 14, borderRadius: 14, backgroundColor: colors.accentPrimary, alignItems: 'center', justifyContent: 'center', gap: 8 },
+  sheetClaimBtn: { flex: 1, flexDirection: 'row', paddingVertical: 14, borderRadius: 14, backgroundColor: colors.accentFill, alignItems: 'center', justifyContent: 'center', gap: 8 },
   sheetClaimBtnText: { fontSize: 14, fontWeight: 'bold', color: colors.bgPrimary },
 });

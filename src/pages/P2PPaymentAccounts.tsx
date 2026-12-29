@@ -1,3 +1,5 @@
+import { ModalFrame } from '@/components/ui/Modal';
+import { confirmAction } from '@/lib/confirm';
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
@@ -56,7 +58,7 @@ export default function P2PPaymentAccounts() {
     } catch (error) {
       if (error instanceof z.ZodError) {
         const newErrors: Record<string, string> = {};
-        error.errors.forEach(e => {
+        error.issues.forEach(e => {
           if (e.path[0]) newErrors[e.path[0] as string] = e.message;
         });
         setErrors(newErrors);
@@ -80,7 +82,7 @@ export default function P2PPaymentAccounts() {
       {/* Header */}
       <div className="flex items-center justify-between mb-8">
         <div className="flex items-center gap-3">
-          <button onClick={() => navigate(-1)} className="p-2 bg-bg-secondary rounded-full">
+          <button aria-label="Back" onClick={() => navigate(-1)} className="p-2 bg-bg-secondary rounded-full">
             <ChevronLeft size={20} />
           </button>
           <div>
@@ -88,7 +90,7 @@ export default function P2PPaymentAccounts() {
             <p className="text-xs text-text-secondary">Used for P2P transactions</p>
           </div>
         </div>
-        <button 
+        <button aria-label="Add" 
           onClick={() => setShowAddModal(true)}
           className="p-2 bg-accent-primary text-white rounded-full shadow-lg shadow-accent-primary/20"
         >
@@ -128,8 +130,9 @@ export default function P2PPaymentAccounts() {
               </div>
 
               <button 
-                onClick={() => deletePaymentAccount(acc.id)}
-                className="p-2 text-text-secondary hover:text-red-400 transition-colors"
+                onClick={async () => { if (await confirmAction({ title: `Remove ${acc.provider}?`, message: 'You can no longer use this account in new trades.', confirmLabel: 'Remove', danger: true })) deletePaymentAccount(acc.id); }}
+                aria-label={`Remove ${acc.provider}`}
+                className="p-3 text-text-secondary hover:text-red-400 transition-colors"
               >
                 <Trash2 size={18} />
               </button>
@@ -167,19 +170,10 @@ export default function P2PPaymentAccounts() {
       {/* Add Modal */}
       <AnimatePresence>
         {showAddModal && (
-          <motion.div 
-            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
-            onClick={() => setShowAddModal(false)}
-          >
-            <motion.div 
-              initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }}
-              className="bg-bg-card border border-glass-border rounded-3xl w-full max-w-sm overflow-hidden"
-              onClick={e => e.stopPropagation()}
-            >
+          <ModalFrame onClose={() => setShowAddModal(false)} position="center" className="bg-bg-card border border-glass-border rounded-3xl w-full max-w-sm overflow-x-hidden overflow-y-auto max-h-[92dvh]">
               <div className="p-6 border-b border-glass-border flex justify-between items-center">
                 <h3 className="font-bold text-lg">Add Account</h3>
-                <button onClick={() => setShowAddModal(false)} className="p-1.5 bg-bg-secondary rounded-full">
+                <button aria-label="Close" onClick={() => setShowAddModal(false)} className="p-1.5 bg-bg-secondary rounded-full">
                   <X size={16} />
                 </button>
               </div>
@@ -239,7 +233,7 @@ export default function P2PPaymentAccounts() {
 
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold text-text-secondary uppercase">Account Name</label>
-                  <input 
+                  <input aria-label="Account Name" 
                     value={newAcc.accountName}
                     onChange={e => setNewAcc({ ...newAcc, accountName: e.target.value })}
                     placeholder="Matches your KYC"
@@ -250,7 +244,7 @@ export default function P2PPaymentAccounts() {
 
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold text-text-secondary uppercase">Account Number / ID</label>
-                  <input 
+                  <input aria-label="Account Number / ID" 
                     value={newAcc.accountNumber}
                     onChange={e => setNewAcc({ ...newAcc, accountNumber: e.target.value })}
                     placeholder="0000 0000 0000"
@@ -266,8 +260,7 @@ export default function P2PPaymentAccounts() {
                   Save Account
                 </button>
               </div>
-            </motion.div>
-          </motion.div>
+            </ModalFrame>
         )}
       </AnimatePresence>
     </motion.div>

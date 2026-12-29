@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { useToastStore } from '@/stores/useToastStore';
 import { usePageTitle } from '@/hooks/usePageTitle';
+import NrtLogo from '@/components/ui/NrtLogo';
 
 export default function ResetPassword() {
   usePageTitle('Reset Password');
@@ -76,6 +77,7 @@ export default function ResetPassword() {
         animate={{ opacity: 1, y: 0 }}
       >
         <div className="text-center mb-8">
+          <NrtLogo size={56} animate="draw" className="mx-auto mb-4" />
           <h1 className="text-4xl font-bold tracking-tight text-gradient mb-2">NetReward</h1>
           <p className="text-text-secondary">Your Data, Your Rewards, Your Power</p>
         </div>
@@ -112,14 +114,14 @@ export default function ResetPassword() {
                   <label className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-1.5 block">New Password</label>
                   <div className="relative">
                     <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" size={20} />
-                    <input
+                    <input aria-label="New Password"
                       type={showPassword ? 'text' : 'password'}
                       value={password}
                       onChange={e => setPassword(e.target.value)}
                       placeholder="Min. 6 characters"
                       className="w-full bg-bg-secondary border border-glass-border rounded-xl py-3 pl-10 pr-10 text-text-primary outline-none focus:border-accent-primary transition-colors"
                     />
-                    <button
+                    <button aria-label="Show or hide"
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
                       className="absolute right-3 top-1/2 -translate-y-1/2 text-text-secondary hover:text-text-primary transition-colors"
@@ -144,14 +146,14 @@ export default function ResetPassword() {
                   <label className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-1.5 block">Confirm Password</label>
                   <div className="relative">
                     <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" size={20} />
-                    <input
+                    <input aria-label="Confirm Password"
                       type={showConfirm ? 'text' : 'password'}
                       value={confirmPassword}
                       onChange={e => setConfirmPassword(e.target.value)}
                       placeholder="Repeat your password"
                       className={`w-full bg-bg-secondary border ${confirmPassword && confirmPassword !== password ? 'border-red-500' : 'border-glass-border'} rounded-xl py-3 pl-10 pr-10 text-text-primary outline-none focus:border-accent-primary transition-colors`}
                     />
-                    <button
+                    <button aria-label="Show or hide"
                       type="button"
                       onClick={() => setShowConfirm(!showConfirm)}
                       className="absolute right-3 top-1/2 -translate-y-1/2 text-text-secondary hover:text-text-primary transition-colors"

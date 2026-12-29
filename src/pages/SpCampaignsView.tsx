@@ -1,3 +1,4 @@
+import { ModalFrame } from '@/components/ui/Modal';
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -82,7 +83,7 @@ export default function SpCampaignsView() {
       setConfirmDialog({
         isOpen: true,
         title: 'Stop Campaign',
-        message: 'Are you sure you want to stop this campaign? Unspent NRT will be refunded and earned rewards auto-claimed.',
+        message: 'Are you sure you want to stop this campaign? Unspent NRT will be refunded. Users keep what they earned and can still claim it.',
         confirmText: 'Stop Campaign',
         confirmVariant: 'danger',
         onConfirm: async () => {
@@ -92,7 +93,7 @@ export default function SpCampaignsView() {
             const refundMsg = result.refundedAmount > 0
               ? ` ${result.refundedAmount.toLocaleString()} NRT refunded to your wallet.`
               : '';
-            showToast(`Campaign stopped.${refundMsg} Earned rewards auto-claimed.`, 'success');
+            showToast(`Campaign stopped.${refundMsg}`, 'success');
             setManagingCampaign(null);
           } catch (e: any) {
             showToast(e.message || 'Error stopping campaign', 'danger');
@@ -148,7 +149,7 @@ export default function SpCampaignsView() {
       <div className="flex justify-between items-center">
         <h1 className="text-2xl font-bold tracking-tight">Campaign Manager</h1>
         <div className="flex items-center gap-2">
-          <button
+          <button aria-label="Add"
             onClick={() => setShowCreateSheet(true)}
             className="flex items-center justify-center w-8 h-8 rounded-full bg-accent-primary text-primary-foreground shadow-lg shadow-accent-primary/20 active:scale-95 transition-transform"
           >
@@ -196,13 +197,13 @@ export default function SpCampaignsView() {
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="px-2 py-1 bg-green-500/10 text-green-500 text-[10px] font-bold rounded-md uppercase tracking-wider">
-                    Verified
+                  <span className={`px-2 py-1 text-[10px] font-bold rounded-md uppercase tracking-wider ${service.verified && service.status === 'active' ? 'bg-green-500/10 text-green-500' : 'bg-amber-500/10 text-amber-500'}`}>
+                    {service.status === 'suspended' ? 'Suspended' : service.verified && service.status === 'active' ? 'Verified' : 'In review'}
                   </span>
-                  <Link to={`/campaigns/edit-service/${service.id}`} className="p-1.5 text-text-secondary hover:text-accent-primary hover:bg-accent-primary/10 rounded-lg transition-colors">
+                  <Link aria-label="Edit" to={`/campaigns/edit-service/${service.id}`} className="p-1.5 text-text-secondary hover:text-accent-primary hover:bg-accent-primary/10 rounded-lg transition-colors">
                     <Edit size={16} />
                   </Link>
-                  <button onClick={() => handleDeleteService(service.id)} className="p-1.5 text-destructive hover:bg-destructive/10 rounded-lg transition-colors">
+                  <button aria-label="Delete" onClick={() => handleDeleteService(service.id)} className="p-1.5 text-destructive hover:bg-destructive/10 rounded-lg transition-colors">
                     <Trash2 size={16} />
                   </button>
                 </div>
@@ -330,21 +331,7 @@ export default function SpCampaignsView() {
       {/* Create Selection Sheet */}
       <AnimatePresence>
         {showCreateSheet && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[100] flex items-end justify-center bg-black/60 backdrop-blur-sm"
-            onClick={() => setShowCreateSheet(false)}
-          >
-            <motion.div
-              initial={{ y: '100%' }}
-              animate={{ y: 0 }}
-              exit={{ y: '100%' }}
-              transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-              className="w-full max-w-md bg-bg-primary rounded-t-3xl border-t border-glass-border overflow-hidden pb-safe"
-              onClick={e => e.stopPropagation()}
-            >
+          <ModalFrame closeButton onClose={() => setShowCreateSheet(false)} position="bottom" className="w-full max-w-md bg-bg-primary rounded-t-3xl border-t border-glass-border overflow-x-hidden overflow-y-auto pb-safe max-h-[92dvh]">
               <div className="p-6">
                 <div className="w-12 h-1 bg-glass-border rounded-full mx-auto mb-6" />
                 <h3 className="text-xl font-bold mb-6 text-center">What would you like to create?</h3>
@@ -371,32 +358,17 @@ export default function SpCampaignsView() {
                   </Link>
                 </div>
               </div>
-            </motion.div>
-          </motion.div>
+            </ModalFrame>
         )}
       </AnimatePresence>
 
       {/* Managing Campaign Modal */}
       <AnimatePresence>
         {managingCampaign && (
-          <motion.div
-            key="manage-modal"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[110] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
-            onClick={() => !isProcessingAction && setManagingCampaign(null)}
-          >
-            <motion.div
-              initial={{ scale: 0.9, y: 20 }}
-              animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.9, y: 20 }}
-              className="bg-bg-primary rounded-2xl w-full max-w-sm overflow-hidden"
-              onClick={e => e.stopPropagation()}
-            >
+          <ModalFrame key="manage-modal" onClose={() => !isProcessingAction && setManagingCampaign(null)} position="center" className="bg-bg-primary rounded-2xl w-full max-w-sm overflow-x-hidden overflow-y-auto max-h-[92dvh]">
               <div className="p-4 border-b border-glass-border flex justify-between items-center bg-bg-secondary">
                 <h3 className="font-bold">Manage {managingCampaign.name}</h3>
-                <button 
+                <button aria-label="Close" 
                   onClick={() => !isProcessingAction && setManagingCampaign(null)}
                   disabled={isProcessingAction}
                   className="p-1 bg-bg-primary rounded-full disabled:opacity-50"
@@ -437,7 +409,7 @@ export default function SpCampaignsView() {
                     </div>
                     <div>
                       <p className="font-semibold text-sm text-text-primary">Stop Campaign</p>
-                      <p className="text-[10px] text-text-secondary">Triggers auto-claim for users</p>
+                      <p className="text-[10px] text-text-secondary">Refunds unspent NRT. Users keep what they earned.</p>
                     </div>
                   </button>
                 )}
@@ -461,28 +433,13 @@ export default function SpCampaignsView() {
                   <span className="font-semibold text-sm text-destructive">Delete Campaign</span>
                 </button>
               </div>
-            </motion.div>
-          </motion.div>
+            </ModalFrame>
         )}
       </AnimatePresence>
       {/* Confirmation Modal */}
       <AnimatePresence>
         {confirmDialog && confirmDialog.isOpen && (
-          <motion.div
-            key="confirm-modal"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[120] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
-            onClick={() => !isProcessingAction && setConfirmDialog(null)}
-          >
-            <motion.div
-              initial={{ scale: 0.9, y: 20 }}
-              animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.9, y: 20 }}
-              className="bg-bg-primary rounded-2xl w-full max-w-sm overflow-hidden"
-              onClick={e => e.stopPropagation()}
-            >
+          <ModalFrame key="confirm-modal" onClose={() => !isProcessingAction && setConfirmDialog(null)} position="center" className="bg-bg-primary rounded-2xl w-full max-w-sm overflow-x-hidden overflow-y-auto max-h-[92dvh]">
               <div className="p-4 border-b border-glass-border">
                 <h3 className="font-bold text-lg">{confirmDialog.title}</h3>
               </div>
@@ -513,8 +470,7 @@ export default function SpCampaignsView() {
                   {confirmDialog.confirmText}
                 </button>
               </div>
-            </motion.div>
-          </motion.div>
+            </ModalFrame>
         )}
       </AnimatePresence>
     </motion.div>

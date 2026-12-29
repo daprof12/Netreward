@@ -1,161 +1,71 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Search, ShoppingCart, DollarSign, Users, Loader2 } from 'lucide-react';
-import LocationSearch from '@/components/LocationSearch';
+import { useState } from 'react';
+import { Flag } from 'lucide-react';
+import { Facts, Kind, List, Note, PageHead, Stats, Tag, Two, Window, type Tone } from '@/components/admin/list';
+import { byIds, count, countryOf, loadAll, sum, useRows, words } from '@/lib/adminList';
+import { readableId, readableText } from '@/lib/readableId';
 import { supabase } from '@/lib/supabase';
+import { dollars, nrt, when } from '@/lib/treasury';
+import { useSystemStore } from '@/stores/useSystemStore';
 import { usePageTitle } from '@/hooks/usePageTitle';
+
+interface Session { id: string; merchant_id: string | null; merchant_email: string | null; merchant_country: string | null; paid_by: string | null; payer_email: string | null; amount_nrt: number; description: string | null; status: string; is_subscription: boolean | null; billing_interval: string | null; is_reported: boolean | null; transaction_id: string | null; created_at: string; paid_at: string | null; expires_at: string | null; seller?: Person; payer?: Person }
+interface Person { id: string; email: string; display_name: string | null; country: string | null }
+const STATUS: Record<string, [string, Tone]> = { completed: ['Paid', 'good'], pending: ['Not paid yet', 'warn'], expired: ['Expired', 'plain'], failed: ['Failed', 'bad'], cancelled: ['Cancelled', 'plain'] };
+/** An open request that is past its time can no longer be paid, but keeps the word "pending" in the database. */
+const state = (s: Session) => (s.status === 'pending' && s.expires_at && +new Date(s.expires_at) < Date.now() ? 'expired' : s.status);
+async function load(): Promise<Session[]> {
+  const rows = await loadAll<Session>((a, b) => supabase.from('scan2pay_sessions').select('id, merchant_id, merchant_email, merchant_country, paid_by, payer_email, amount_nrt, description, status, is_subscription, billing_interval, is_reported, transaction_id, created_at, paid_at, expires_at').order('created_at', { ascending: false }).order('id').range(a, b));
+  const by = await byIds<Person>(rows.flatMap(s => [s.merchant_id, s.paid_by]), ids => supabase.from('users').select('id, email, display_name, country').in('id', ids));
+  return rows.map(s => ({ ...s, seller: by.get(s.merchant_id ?? ''), payer: by.get(s.paid_by ?? '') }));
+}
+const seller = (s: Session) => s.seller?.display_name || s.seller?.email || s.merchant_email || 'Unknown';
+const payer = (s: Session) => s.payer?.display_name || s.payer?.email || s.payer_email || (s.status === 'completed' ? 'Deleted account' : 'Nobody yet');
+const country = (s: Session) => countryOf(s.seller?.country ?? s.merchant_country);
+const Status = ({ s }: { s: Session }) => { const k = state(s), [l, t] = STATUS[k] ?? [words(k), 'plain' as Tone]; return <Tag tone={t}>{l}</Tag>; };
 
 export default function AdminCheckout() {
   usePageTitle('Admin — Checkout');
-  const [checkouts, setCheckouts] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
-  const [countryFilter, setCountryFilter] = useState('Global');
-  const [receipt, setReceipt] = useState<any | null>(null);
-
-  useEffect(() => {
-    (async () => {
-      try {
-        const { data } = await supabase
-          .from('scan2pay_sessions')
-          .select('*')
-          .order('created_at', { ascending: false });
-          
-        setCheckouts((data || []).map((c: any) => ({
-          ...c,
-          spEmail: c.merchant_email || c.merchant?.email || 'Unknown',
-          userEmail: c.payer_email || c.payer?.email || 'Unknown',
-          serviceName: c.description || 'Scan2Pay',
-          nrtAmount: Number(c.amount_nrt || 0),
-          usdValue: Number(c.amount_nrt || 0) * 0.05,
-          country: c.merchant_country || c.merchant?.country || 'Global',
-          createdAt: c.created_at,
-        })));
-      } catch (e) { console.error(e); }
-      finally { setLoading(false); }
-    })();
-  }, []);
-
-  const allCountries = useMemo(() => {
-    const uniqueCountries = new Set(checkouts.map(c => c.country));
-    return ['All', ...Array.from(uniqueCountries).sort()];
-  }, [checkouts]);
-
-  const filtered = useMemo(() => checkouts.filter(c => {
-    const q = search.toLowerCase();
-    const matchQ = !q || (c.spEmail || '').toLowerCase().includes(q) || (c.userEmail || '').toLowerCase().includes(q) || (c.serviceName || '').toLowerCase().includes(q);
-    const matchCountry = countryFilter === 'Global' || c.country === countryFilter;
-    return matchQ && matchCountry;
-  }), [checkouts, search, countryFilter]);
-
-  const totalNrt = filtered.reduce((s, c) => s + c.nrtAmount, 0);
-  const totalUsd = filtered.reduce((s, c) => s + c.usdValue, 0);
-
+  const price = useSystemStore(s => s.settings.nrtUsdValue), data = useRows(load, ['scan2pay_sessions']);
+  const rows = data.rows ?? [], paid = rows.filter(s => s.status === 'completed'), month = paid.filter(s => Date.now() - +new Date(s.paid_at ?? s.created_at) < 30 * 864e5), closed = rows.filter(s => state(s) !== 'pending');
+  const [picked, setPicked] = useState<Record<string, string>>({}), [s, setS] = useState<Session | null>(null);
   return (
-    <motion.div className="space-y-5" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-      <div>
-        <h1 className="text-2xl font-black">Checkout (SP Platform)</h1>
-        <p className="text-sm text-text-secondary">{filtered.length} checkouts · {totalNrt.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 6 })} NRT · ${totalUsd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 9 })} USD</p>
-      </div>
-
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
-        {[
-          { icon: ShoppingCart, label: 'Total Checkouts', value: filtered.length.toString(), color: '#3B82F6', bg: 'bg-blue-500/10' },
-          { icon: DollarSign, label: 'Total NRT', value: `${totalNrt.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 6 })} NRT`, color: '#8b5cf6', bg: 'bg-purple-500/10' },
-          { icon: Users, label: 'USD Value', value: `$${totalUsd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 9 })}`, color: '#10B981', bg: 'bg-emerald-500/10' },
-        ].map(({ icon: Icon, label, value, color, bg }) => (
-          <div key={label} className="glass p-4 rounded-2xl border border-glass-border">
-            <div className={`w-9 h-9 rounded-full ${bg} flex items-center justify-center mb-2`}>
-              <Icon size={18} style={{ color }} />
-            </div>
-            <p className="text-xs text-text-secondary font-medium">{label}</p>
-            <h3 className="text-xl font-bold text-text-primary mt-0.5">{value}</h3>
-          </div>
-        ))}
-      </div>
-
-      <div className="flex gap-3">
-        <div className="relative flex-1">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" />
-          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by SP, user, or service..."
-            className="w-full bg-bg-secondary border border-glass-border rounded-xl pl-9 pr-4 py-2.5 text-sm focus:outline-none focus:border-accent-primary" />
-        </div>
-        <div className="min-w-[200px] flex-1 sm:flex-none"><LocationSearch value={countryFilter} onChange={setCountryFilter} /></div>
-      </div>
-
-      <div className="bg-bg-card border border-glass-border rounded-xl overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-glass-border bg-bg-secondary">
-                {['SP Email', 'Service', 'User', 'NRT', 'USD Value', 'Country', 'Status', 'Date'].map(h => (
-                  <th key={h} className="text-left px-4 py-3 text-xs font-bold text-text-secondary uppercase tracking-wider">{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-glass-border">
-              {filtered.map(c => (
-                <tr key={c.id} onClick={() => setReceipt(c)} className="hover:bg-bg-secondary/50 transition-colors cursor-pointer">
-                  <td className="px-4 py-3 text-text-primary">{c.spEmail}</td>
-                  <td className="px-4 py-3 font-semibold">{c.serviceName}</td>
-                  <td className="px-4 py-3 text-text-secondary">{c.userEmail}</td>
-                  <td className="px-4 py-3 font-bold text-accent-primary">{c.nrtAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 6 })} NRT</td>
-                  <td className="px-4 py-3 text-text-secondary">${c.usdValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 9 })}</td>
-                  <td className="px-4 py-3 text-text-secondary">{c.country}</td>
-                  <td className="px-4 py-3">
-                    <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${c.status === 'completed' ? 'bg-green-500/10 text-green-500' : c.status === 'pending' ? 'bg-amber-500/10 text-amber-500' : 'bg-red-500/10 text-red-500'}`}>{c.status}</span>
-                  </td>
-                  <td className="px-4 py-3 text-text-secondary text-xs">{new Date(c.createdAt).toLocaleDateString()}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {filtered.length === 0 && <div className="text-center py-12 text-text-secondary">No checkout records found.</div>}
-        </div>
-      </div>
-
-      {/* Receipt Modal */}
-      <AnimatePresence>
-        {receipt && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onClick={() => setReceipt(null)}>
-            <motion.div initial={{ scale: 0.9 }} animate={{ scale: 1 }} exit={{ scale: 0.9 }}
-              className="bg-bg-card border border-glass-border rounded-2xl w-full max-w-sm overflow-hidden" onClick={e => e.stopPropagation()}>
-              
-              <div className="p-6 flex flex-col items-center border-b border-glass-border">
-                <div className="w-16 h-16 rounded-full bg-blue-500/10 flex items-center justify-center mb-3">
-                  <ShoppingCart size={32} className="text-blue-500" />
-                </div>
-                <h3 className="text-2xl font-black">{receipt.nrtAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 6 })} NRT</h3>
-                <p className="text-sm text-text-secondary mt-1">Checkout Receipt</p>
-                <span className={`mt-2 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${receipt.status === 'completed' ? 'bg-green-500/10 text-green-500' : 'bg-amber-500/10 text-amber-500'}`}>{receipt.status}</span>
-              </div>
-
-              <div className="p-5 space-y-3">
-                {[
-                  { label: 'Checkout ID', value: receipt.id },
-                  { label: 'Service', value: receipt.serviceName },
-                  { label: 'SP', value: receipt.spEmail },
-                  { label: 'User', value: receipt.userEmail },
-                  { label: 'NRT Amount', value: `${receipt.nrtAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 6 })} NRT` },
-                  { label: 'USD Value', value: `$${receipt.usdValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 9 })}` },
-                  { label: 'Country', value: receipt.country },
-                  { label: 'Date & Time', value: new Date(receipt.createdAt).toLocaleString() },
-                ].map(({ label, value }) => (
-                  <div key={label} className="flex justify-between text-sm">
-                    <span className="text-text-secondary">{label}</span>
-                    <span className="font-semibold text-text-primary">{value}</span>
-                  </div>
-                ))}
-              </div>
-
-              <div className="p-4 border-t border-glass-border">
-                <button onClick={() => setReceipt(null)} className="w-full py-2.5 rounded-xl bg-bg-secondary font-bold text-sm border border-glass-border hover:bg-glass-border transition-colors">Close</button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </motion.div>
+    <div className="space-y-5">
+      <PageHead title="Checkout (SP Platform)" sub="Payments in NRT to service providers and stores, by link, QR code or subscription." busy={data.busy} reload={data.reload} />
+      <Stats ready={!!data.rows} items={[
+        { label: 'Paid in 30 days', value: nrt(sum(month, x => x.amount_nrt)), note: `${count(month.length, 'payment')}, about ${dollars(sum(month, x => x.amount_nrt) * price)} at today's price` },
+        { label: 'Paid in total', value: nrt(sum(paid, x => x.amount_nrt)), note: count(paid.length, 'payment'), pick: () => setPicked({ status: 'completed' }) },
+        { label: 'Paid out of all started', value: closed.length ? `${Math.round((paid.length / closed.length) * 100)}%` : 'None yet', note: 'Without those still open' },
+        { label: 'Reported by the payer', value: String(rows.filter(x => x.is_reported).length), warn: rows.some(x => x.is_reported), pick: () => setPicked({ reported: 'yes' }) },
+      ]} />
+      <List data={data} name="Checkouts" id={x => x.id} hint="Seller, payer, text or number" picked={picked} setPicked={setPicked} date={x => x.created_at}
+        find={x => [seller(x), x.seller?.email, payer(x), x.payer?.email, readableText(x.description)]} ids={x => [x.id, x.transaction_id]}
+        filters={[
+          { key: 'status', label: 'Status', of: state, names: k => STATUS[k]?.[0] ?? words(k) }, { key: 'kind', label: 'Kind', of: x => (x.is_subscription ? 'sub' : 'once'), names: { sub: 'Subscription', once: 'One payment' } },
+          { key: 'country', label: 'Country of the seller', of: country }, { key: 'reported', label: 'Reported', of: x => (x.is_reported ? 'yes' : 'no'), names: { yes: 'Reported', no: 'Not reported' } },
+        ]}
+        total={x => { const p = x.filter(y => y.status === 'completed'), n = sum(p, y => y.amount_nrt); return `${count(x.length, 'checkout')}, ${p.length.toLocaleString('en-US')} paid with ${nrt(n)}, about ${dollars(n * price)} at today's price`; }}
+        columns={[
+          { head: 'Seller', sort: x => seller(x).toLowerCase(), cell: x => <Two top={seller(x)} under={readableText(x.description) || readableId('PAY', x.id)} /> },
+          { head: 'Status', phone: 'side', sort: state, cell: x => <Status s={x} /> },
+          { head: 'Payer', sort: x => payer(x).toLowerCase(), cell: x => <span className="[overflow-wrap:anywhere]">{payer(x)}</span> },
+          { head: 'Kind', cell: x => <span className="inline-flex items-center gap-2"><Kind>{x.is_subscription ? 'Subscription' : 'One payment'}</Kind>{x.is_reported && <Flag size={15} className="text-red-700 dark:text-red-400" aria-label="Reported" />}</span> },
+          { head: 'Amount', right: true, sort: x => Number(x.amount_nrt), cell: x => <Two top={nrt(x.amount_nrt)} under={dollars(Number(x.amount_nrt) * price)} /> },
+          { head: 'Started', sort: x => x.created_at, cell: x => <span className="whitespace-nowrap">{when(x.created_at)}</span> },
+        ]}
+        open={setS}
+        file={{ name: 'netreward-checkouts', head: ['Checkout', 'Seller', 'Seller email', 'Payer', 'Payer email', 'Country', 'Text', 'Kind', 'NRT', 'Status', 'Reported', 'Started', 'Paid'], row: x => [readableId('PAY', x.id), seller(x), x.seller?.email ?? x.merchant_email, payer(x), x.payer?.email ?? x.payer_email, country(x), readableText(x.description), x.is_subscription ? 'subscription' : 'once', Number(x.amount_nrt), state(x), x.is_reported ? 'yes' : '', x.created_at, x.paid_at] }}
+        empty="Nobody has started a checkout yet." />
+      <Window open={!!s} close={() => setS(null)} title="Checkout">
+        {s && <>
+          <div className="flex items-center justify-between gap-3"><div><p className="text-2xl font-black">{nrt(s.amount_nrt)}</p><p className="text-sm text-text-secondary">About {dollars(Number(s.amount_nrt) * price)} at today's price</p></div><Status s={s} /></div>
+          {s.is_reported && <Note tone="bad">The payer reported this payment. Look for a ticket from them under Support Tickets.</Note>}
+          <Facts rows={[
+            ['Checkout', readableId('PAY', s.id), s.id], ['For', readableText(s.description)], ['Seller', seller(s)], ['Seller email', s.seller?.email ?? s.merchant_email], ['Payer', payer(s)], ['Payer email', s.payer?.email ?? s.payer_email],
+            ['Kind', s.is_subscription ? `Subscription${s.billing_interval ? `, every ${s.billing_interval}` : ''}` : 'One payment'], ['Started', when(s.created_at)], ['Paid', s.paid_at && when(s.paid_at)], ['Can be paid until', state(s) === 'pending' && s.expires_at && when(s.expires_at)],
+            ['Transaction', s.transaction_id && readableId('TXN', s.transaction_id), s.transaction_id ?? undefined],
+          ]} />
+        </>}
+      </Window>
+    </div>
   );
 }

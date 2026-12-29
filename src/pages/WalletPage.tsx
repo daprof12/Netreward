@@ -1,9 +1,13 @@
+import { ModalFrame } from '@/components/ui/Modal';
+import { pressOnKey } from '@/lib/pressOnKey';
+import { askText } from '@/lib/confirm';
+import { readableId, readableText } from '@/lib/readableId';
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import {
   ArrowDownToLine, ArrowUpFromLine, Users, ChevronLeft,
-  TrendingUp, TrendingDown, Wallet, QrCode, History, Copy, Check
+  TrendingUp, TrendingDown, Wallet, QrCode, History, Copy, Check, AlertCircle
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useWallet } from '@/hooks/useWallet';
@@ -11,6 +15,7 @@ import { useWalletStore } from '@/stores/useWalletStore';
 import { useCurrencyStore } from '@/stores/useCurrencyStore';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useToastStore } from '@/stores/useToastStore';
+import { supabase } from '@/lib/supabase';
 import { Skeleton } from '@/components/ui/skeleton';
 import AnalyticsChart from '@/components/ui/AnalyticsChart';
 import { useTransactions } from '@/hooks/useTransactions';
@@ -35,11 +40,13 @@ function WalletSkeleton() {
 export default function WalletPage() {
   usePageTitle('Wallet');
   const { wallet, isLoading } = useWallet();
-  const { balanceNRT, fetchBalance, subscribeToWallet } = useWalletStore();
+  const { balanceNRT, fetchBalance } = useWalletStore();
   const { user } = useAuthStore();
   const { selectedCurrency, convertNrt } = useCurrencyStore();
   const [receipt, setReceipt] = useState<any>(null);
   const [copied, setCopied] = useState(false);
+  const [reportLoading, setReportLoading] = useState(false);
+  const { showToast } = useToastStore();
 
   // Trigger automated wallet generation if missing
   const { isSyncing } = useWalletAutomation();
@@ -48,13 +55,10 @@ export default function WalletPage() {
   const [isWithdrawModalOpen, setIsWithdrawModalOpen] = useState(false);
   const navigate = useNavigate();
 
-  // Setup real-time balance subscription
   useEffect(() => {
     if (!user?.id) return;
     fetchBalance(user.id);
-    const unsubscribe = subscribeToWallet(user.id);
-    return () => unsubscribe();
-  }, [user?.id, fetchBalance, subscribeToWallet]);
+  }, [user?.id, fetchBalance]);
 
   const displayBalance = balanceNRT;
 
@@ -67,7 +71,7 @@ export default function WalletPage() {
       animate={{ opacity: 1 }}
     >
       <div className="flex items-center gap-3">
-        <button onClick={() => navigate(-1)} className="p-2 bg-bg-secondary rounded-full hover:bg-glass-border transition-colors">
+        <button aria-label="Back" onClick={() => navigate(-1)} className="p-2 bg-bg-secondary rounded-full hover:bg-glass-border transition-colors">
           <ChevronLeft size={20} />
         </button>
         <h1 className="text-2xl font-bold tracking-tight">Wallet</h1>
@@ -169,7 +173,7 @@ export default function WalletPage() {
           <p className="font-mono text-xs text-text-secondary truncate pr-4">
             {wallet?.solana_public_key || 'Generating address...'}
           </p>
-          <button 
+          <button aria-label="Copy the wallet address"
             onClick={() => {
               if (wallet?.solana_public_key) {
                 navigator.clipboard.writeText(wallet.solana_public_key);
@@ -226,7 +230,7 @@ export default function WalletPage() {
             </div>
           )}
           {transactions.map((tx, i) => (
-            <motion.div
+            <motion.div role="button" tabIndex={0} onKeyDown={pressOnKey}
               key={tx.id}
               initial={{ opacity: 0, x: -10 }}
               animate={{ opacity: 1, x: 0 }}
@@ -247,7 +251,7 @@ export default function WalletPage() {
                 )}
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold text-text-primary truncate">{tx.description}</p>
+                <p className="text-sm font-semibold text-text-primary truncate">{readableText(tx.description)}</p>
                 <p className="text-xs text-text-secondary mt-0.5">
                   {new Date(tx.created_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true })}
                 </p>
@@ -263,10 +267,7 @@ export default function WalletPage() {
       {/* Transaction Receipt Modal */}
       <AnimatePresence>
         {receipt && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onClick={() => setReceipt(null)}>
-            <motion.div initial={{ scale: 0.9 }} animate={{ scale: 1 }} exit={{ scale: 0.9 }}
-              className="bg-bg-card border border-glass-border rounded-3xl w-full max-w-sm overflow-hidden" onClick={e => e.stopPropagation()}>
+          <ModalFrame label="Receipt" onClose={() => setReceipt(null)} position="center" className="bg-bg-card border border-glass-border rounded-3xl w-full max-w-sm overflow-x-hidden overflow-y-auto max-h-[92dvh]">
               
               <div className="p-6 flex flex-col items-center border-b border-glass-border bg-gradient-to-b from-bg-secondary to-transparent">
                 <div className={`w-16 h-16 rounded-full flex items-center justify-center mb-4 ${
@@ -287,7 +288,7 @@ export default function WalletPage() {
                 <p className="text-xs text-text-secondary font-medium mt-1">
                   ≈ {convertNrt(Math.abs(receipt.amount)).symbol}{convertNrt(Math.abs(receipt.amount)).amount} {selectedCurrency.split(' ')[0]}
                 </p>
-                <p className="text-sm text-text-secondary font-medium mt-1">{receipt.description}</p>
+                <p className="text-sm text-text-secondary font-medium mt-1">{readableText(receipt.description)}</p>
                 <div className="mt-4">
                   <span className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${
                     receipt.status === 'completed' ? 'bg-emerald-500/10 text-emerald-400' :
@@ -302,7 +303,7 @@ export default function WalletPage() {
 
               <div className="p-6 space-y-4">
                 {[
-                  { label: 'Transaction ID', value: receipt.id.slice(0, 8) + '...' },
+                  { label: 'Transaction ID', value: readableId('TXN', receipt.id) },
                   { label: 'Type', value: receipt.tx_type, capitalize: true },
                   { label: 'Date & Time', value: new Date(receipt.created_at).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }) },
                   { label: 'Status', value: 'Completed', capitalize: true },
@@ -313,12 +314,51 @@ export default function WalletPage() {
                   </div>
                 ))}
               </div>
+              
+              {/* Reporting UI */}
+              {receipt.tx_type === 'scan2pay' && (
+                <div className="px-6 pb-2">
+                  {receipt.is_reported ? (
+                    <div className="w-full flex items-center justify-center gap-2 py-3 bg-red-500/10 text-red-400 font-bold text-xs rounded-2xl border border-red-500/20">
+                      <AlertCircle size={16} />
+                      Reported by User
+                    </div>
+                  ) : receipt.amount < 0 ? (
+                    <button 
+                      onClick={async () => {
+                        const reason = await askText({ title: 'Report this payment', message: 'Our support team and the merchant look at it.', input: { label: 'What went wrong?', placeholder: 'For example: I paid, but my plan did not start', required: true }, confirmLabel: 'Send report' });
+                        if (!reason) return;
+                        
+                        setReportLoading(true);
+                        try {
+                          const { error } = await supabase.rpc('report_scan2pay_transaction', {
+                            p_tx_id: receipt.id,
+                            p_reason: reason
+                          });
+                          
+                          if (error) throw error;
+                          showToast('Transaction successfully reported to support.', 'success');
+                          setReceipt({ ...receipt, is_reported: true });
+                        } catch (err: any) {
+                          showToast(err.message || 'Failed to report transaction.', 'error');
+                        } finally {
+                          setReportLoading(false);
+                        }
+                      }}
+                      disabled={reportLoading}
+                      className="w-full flex items-center justify-center gap-2 py-3 bg-red-500 text-white font-bold text-xs rounded-2xl active:scale-[0.98] transition-all disabled:opacity-50"
+                    >
+                      <AlertCircle size={16} />
+                      {reportLoading ? 'Reporting...' : 'Report Transaction'}
+                    </button>
+                  ) : null}
+                </div>
+              )}
 
               <div className="p-6 border-t border-glass-border">
                 <button onClick={() => setReceipt(null)} className="w-full py-3.5 rounded-2xl bg-bg-secondary font-bold text-sm border border-glass-border hover:bg-glass-border transition-colors">Close</button>
               </div>
-            </motion.div>
-          </motion.div>
+            </ModalFrame>
         )}
       </AnimatePresence>
       <WithdrawModal isOpen={isWithdrawModalOpen} onClose={() => setIsWithdrawModalOpen(false)} />

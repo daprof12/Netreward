@@ -1,551 +1,225 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Search, MessageSquare, AlertCircle, CheckCircle2, X, Tags, ArrowLeftRight, CreditCard, Loader2 } from 'lucide-react';
-import LocationSearch from '@/components/LocationSearch';
-import { useToastStore } from '@/stores/useToastStore';
+import { useState, type ReactNode } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { Eye, EyeOff, FileText, Send } from 'lucide-react';
+import { btn, Chat, Facts, Kind, List, Note, PageHead, Stats, Tabs, Tag, Two, Window, type Tone } from '@/components/admin/list';
+import { byIds, count, countryOf, loadAll, sum, useRows, words, type Rows } from '@/lib/adminList';
+import { confirmAction } from '@/lib/confirm';
+import { readableId } from '@/lib/readableId';
 import { supabase } from '@/lib/supabase';
+import { daysAgo, dollars, message, nrt, ui, when } from '@/lib/treasury';
+import { useAuthStore } from '@/stores/useAuthStore';
+import { useToastStore } from '@/stores/useToastStore';
 import { usePageTitle } from '@/hooks/usePageTitle';
 
-const TAB_OPTIONS = [
-  { id: 'disputes', label: 'Disputes', icon: MessageSquare },
-  { id: 'offers', label: 'Offers', icon: Tags },
-  { id: 'trades', label: 'Trades', icon: ArrowLeftRight },
-  { id: 'payment_methods', label: 'Payment Methods', icon: CreditCard },
-] as const;
+interface Person { id: string; email: string; display_name: string | null; country: string | null }
+interface Trade { id: string; offer_id: string | null; seller_id: string; buyer_id: string; nrt_amount: number; fiat_amount: number; payment_method: string | null; status: string; proof_url: string | null; created_at: string; updated_at: string | null; buyer?: Person; seller?: Person }
+interface Dispute { id: string; user_id: string | null; order_id: string | null; trade_id: string | null; reason: string | null; description: string | null; status: string; created_at: string; trade: Trade | null; opener?: Person; messages: { who: string; mine: boolean; text: string; at: string }[] }
+interface Offer { id: string; user_id: string; type: string; nrt_amount: number; price_per_nrt: number; min_limit: number | null; max_limit: number | null; payment_methods: string[] | null; status: string; country: string | null; created_at: string; owner?: Person }
+interface Account { id: string; user_id: string; provider: string | null; account_name: string | null; account_number: string | null; is_verified: boolean | null; created_at: string; owner?: Person }
 
-function DisputeTab() {
-  const { showToast } = useToastStore();
-  const [p2pDisputes, setP2pDisputes] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
-  const [countryFilter, setCountryFilter] = useState('Global');
-  const [viewDispute, setViewDispute] = useState<any | null>(null);
-  const [reply, setReply] = useState('');
-  const [replyTarget, setReplyTarget] = useState<'buyer' | 'seller' | 'both'>('both');
-  const [internalNote, setInternalNote] = useState('');
-  const [resolutionSummary, setResolutionSummary] = useState('');
-  const [showResolutionForm, setShowResolutionForm] = useState(false);
+const TRADE: Record<string, [string, Tone]> = { pending: ['Waiting for the seller', 'warn'], accepted: ['Waiting for payment', 'warn'], paid: ['Paid, not released', 'warn'], disputed: ['In dispute', 'bad'], completed: ['Finished', 'good'], cancelled: ['Cancelled', 'plain'] };
+const DISPUTE: Record<string, [string, Tone]> = { open: ['New', 'bad'], investigating: ['Being checked', 'warn'], escalated: ['Escalated', 'bad'], resolved: ['Decided', 'good'], dismissed: ['Dismissed', 'plain'] };
+const LOCKED = ['accepted', 'paid', 'disputed'], RUNNING = ['pending', ...LOCKED];
+const label = (map: Record<string, [string, Tone]>) => (s: string) => map[s]?.[0] ?? words(s);
+const State = ({ map, s }: { map: Record<string, [string, Tone]>; s: string }) => <Tag tone={map[s]?.[1] ?? 'plain'}>{label(map)(s)}</Tag>;
+const called = (p?: Person) => p?.display_name || p?.email || 'Deleted account';
+const Who = ({ p }: { p?: Person }) => <Two top={called(p)} under={p?.display_name ? p.email : undefined} />;
+const people = (ids: (string | null | undefined)[]) => byIds<Person>(ids, part => supabase.from('users').select('id, email, display_name, country').in('id', part));
 
-  const fetchDisputes = useCallback(async () => {
-    setLoading(true);
-    try {
-      const { data, error } = await supabase.from('p2p_disputes').select('*').order('created_at', { ascending: false });
-      if (error) throw error;
-      setP2pDisputes((data || []).map((d: any) => ({
-        ...d,
-        tradeId: d.trade_id || d.order_id || d.id,
-        buyerEmail: d.buyer_email || d.buyer_id || 'Unknown',
-        sellerEmail: d.seller_email || d.seller_id || 'Unknown',
-        amount: Number(d.amount || 0),
-        reason: d.reason || '',
-        country: d.country || 'Unknown',
-        createdAt: d.created_at,
-        messages: d.messages || [],
-      })));
-    } catch (e: any) { console.error('Fetch disputes:', e); }
-    finally { setLoading(false); }
-  }, []);
-
-  useEffect(() => { fetchDisputes(); }, [fetchDisputes]);
-
-  const allCountries = React.useMemo(() => {
-    const uniqueCountries = new Set(p2pDisputes.map(d => d.country || 'Unknown'));
-    return ['All', ...Array.from(uniqueCountries).sort()];
-  }, [p2pDisputes]);
-
-  const filtered = React.useMemo(() => p2pDisputes.filter(d => {
-    const q = search.toLowerCase();
-    const matchQ = !q || (d.tradeId || '').toLowerCase().includes(q) || (d.buyerEmail || '').toLowerCase().includes(q) || (d.sellerEmail || '').toLowerCase().includes(q);
-    const matchCountry = countryFilter === 'Global' || (d.country || 'Unknown') === countryFilter;
-    return matchQ && matchCountry;
-  }), [p2pDisputes, search, countryFilter]);
-
-  const handleResolve = async (id: string) => {
-    if (!confirm('Resolve this dispute? This action is final.')) return;
-    try {
-      await supabase.from('p2p_disputes').update({ status: 'resolved' }).eq('id', id);
-      setP2pDisputes(prev => prev.map(d => d.id === id ? { ...d, status: 'resolved' } : d));
-      showToast('Dispute marked as resolved.', 'success');
-      if (viewDispute?.id === id) setViewDispute(null);
-    } catch (e: any) { showToast(e.message || 'Update failed', 'error'); }
-  };
-
-  const handleEscalate = async (id: string) => {
-    try {
-      await supabase.from('p2p_disputes').update({ status: 'escalated' }).eq('id', id);
-      setP2pDisputes(prev => prev.map(d => d.id === id ? { ...d, status: 'escalated' } : d));
-      showToast('Dispute escalated to senior admin.', 'warning');
-    } catch (e: any) { showToast(e.message || 'Update failed', 'error'); }
-  };
-
-  const handleReply = async () => {
-    if (!reply.trim() || !viewDispute) return;
-    const msg = { sender: 'admin', text: reply, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), target: replyTarget };
-    const updatedMessages = [...(viewDispute.messages || []), msg];
-    try {
-      await supabase.from('p2p_disputes').update({ messages: updatedMessages }).eq('id', viewDispute.id);
-      setViewDispute({ ...viewDispute, messages: updatedMessages });
-      setP2pDisputes(prev => prev.map(d => d.id === viewDispute.id ? { ...d, messages: updatedMessages } : d));
-      setReply('');
-      showToast('Message sent.', 'success');
-    } catch (e: any) { showToast(e.message || 'Send failed', 'error'); }
-  };
-
-  return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {[
-          { icon: MessageSquare, label: 'Total Disputes', value: p2pDisputes.length.toString(), color: '#3B82F6', bg: 'bg-blue-500/10' },
-          { icon: AlertCircle, label: 'Open', value: p2pDisputes.filter(d => d.status === 'open').length.toString(), color: '#F59E0B', bg: 'bg-amber-500/10' },
-          { icon: X, label: 'Escalated', value: p2pDisputes.filter(d => d.status === 'escalated').length.toString(), color: '#EF4444', bg: 'bg-red-500/10' },
-        ].map(({ icon: Icon, label, value, color, bg }) => (
-          <div key={label} className="glass p-5 rounded-2xl border border-glass-border">
-            <div className={`w-10 h-10 rounded-full ${bg} flex items-center justify-center mb-3`}>
-              <Icon size={20} style={{ color }} />
-            </div>
-            <p className="text-[10px] text-text-secondary font-bold uppercase tracking-wider">{label}</p>
-            <h3 className="text-2xl font-black text-text-primary mt-1">{value}</h3>
-          </div>
-        ))}
-      </div>
-
-      <div className="flex gap-3">
-        <div className="relative flex-1">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" />
-          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by trade ID or email..."
-            className="w-full bg-bg-secondary border border-glass-border rounded-xl pl-9 pr-4 py-2.5 text-sm focus:outline-none focus:border-accent-primary" />
-        </div>
-        <div className="min-w-[200px] flex-1 sm:flex-none"><LocationSearch value={countryFilter} onChange={setCountryFilter} /></div>
-      </div>
-
-      <div className="bg-bg-card border border-glass-border rounded-xl overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-glass-border bg-bg-secondary">
-                {['Trade ID', 'Buyer', 'Seller', 'Amount (NRT)', 'Reason', 'Country', 'Status', 'Date', 'Actions'].map(h => (
-                  <th key={h} className="text-left px-4 py-3 text-xs font-bold text-text-secondary uppercase tracking-wider">{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-glass-border">
-              {filtered.map(d => (
-                <tr key={d.id} className="hover:bg-bg-secondary/50 transition-colors">
-                  <td className="px-4 py-3 font-mono text-xs font-bold text-text-primary">{d.tradeId}</td>
-                  <td className="px-4 py-3 text-text-secondary">{d.buyerEmail}</td>
-                  <td className="px-4 py-3 text-text-secondary">{d.sellerEmail}</td>
-                  <td className="px-4 py-3 font-bold text-accent-primary">{d.amount}</td>
-                  <td className="px-4 py-3 text-text-secondary max-w-[200px] truncate">{d.reason}</td>
-                  <td className="px-4 py-3 text-text-secondary">{d.country || '-'}</td>
-                  <td className="px-4 py-3">
-                    <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${d.status === 'resolved' ? 'bg-green-500/10 text-green-500' : d.status === 'open' ? 'bg-amber-500/10 text-amber-500' : 'bg-red-500/10 text-red-500'}`}>{d.status}</span>
-                  </td>
-                  <td className="px-4 py-3 text-text-secondary text-xs">{new Date(d.createdAt).toLocaleDateString()}</td>
-                  <td className="px-4 py-3">
-                    <button onClick={() => setViewDispute(d)} className="flex items-center gap-1.5 px-3 py-1.5 bg-bg-secondary border border-glass-border rounded-lg text-xs font-bold text-text-secondary hover:text-accent-primary transition-colors">
-                      <MessageSquare size={14} /> View Chat
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {filtered.length === 0 && <div className="text-center py-12 text-text-secondary">No disputes found.</div>}
-        </div>
-      </div>
-
-      <AnimatePresence>
-        {viewDispute && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onClick={() => setViewDispute(null)}>
-            <motion.div initial={{ scale: 0.9 }} animate={{ scale: 1 }} exit={{ scale: 0.9 }}
-              className="bg-bg-card border border-glass-border rounded-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[80vh]" onClick={e => e.stopPropagation()}>
-              
-              <div className="p-4 border-b border-glass-border flex justify-between items-center bg-bg-secondary shrink-0">
-                <div>
-                  <h3 className="font-bold flex items-center gap-2">Dispute: {viewDispute.tradeId}</h3>
-                  <p className="text-xs text-text-secondary">Buyer: {viewDispute.buyerEmail} | Seller: {viewDispute.sellerEmail}</p>
-                </div>
-                <button onClick={() => setViewDispute(null)} className="p-1.5 rounded-full hover:bg-glass-border transition-colors"><X size={16} /></button>
-              </div>
-
-              <div className="flex-1 overflow-y-auto p-4 space-y-4">
-                <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-sm text-text-primary">
-                  <span className="font-bold text-red-500 mr-2">Reason:</span>{viewDispute.reason}
-                </div>
-                
-                {viewDispute.messages.map((m, i) => (
-                  <div key={i} className={`flex flex-col ${m.sender === 'admin' ? 'items-end' : 'items-start'}`}>
-                    <div className="flex items-baseline gap-2 mb-1">
-                      <span className="text-xs font-bold text-text-secondary">{m.sender}</span>
-                      {m.target && m.target !== 'both' && (
-                        <span className="text-[10px] font-bold text-accent-primary bg-accent-primary/10 px-1.5 py-0.5 rounded uppercase">
-                          To: {m.target}
-                        </span>
-                      )}
-                      <span className="text-[10px] text-text-secondary">{m.time}</span>
-                    </div>
-                    <div className={`px-4 py-2 rounded-xl text-sm ${m.sender === 'admin' ? 'bg-accent-primary text-white' : 'bg-bg-secondary border border-glass-border text-text-primary'}`}>
-                      {m.text}
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="p-4 border-t border-glass-border bg-bg-secondary shrink-0">
-                {viewDispute.status !== 'resolved' ? (
-                  <div className="space-y-4">
-                    {/* Internal Investigation Notes */}
-                    <div className="bg-bg-card/50 border border-glass-border rounded-xl p-3">
-                      <label className="text-[10px] font-black text-text-secondary uppercase mb-2 block tracking-wider">Internal Investigation Notes (Private)</label>
-                      <textarea
-                        value={internalNote}
-                        onChange={e => setInternalNote(e.target.value)}
-                        placeholder="Add private notes about your manual investigation steps..."
-                        className="w-full bg-transparent text-xs text-text-primary outline-none min-h-[60px] resize-none"
-                      />
-                    </div>
-
-                    {!showResolutionForm ? (
-                      <div className="space-y-3">
-                        <div className="flex gap-2">
-                          <select 
-                            value={replyTarget} 
-                            onChange={e => setReplyTarget(e.target.value as any)}
-                            className="bg-bg-card border border-glass-border rounded-xl px-2 py-2 text-sm focus:outline-none focus:border-accent-primary text-text-secondary"
-                          >
-                            <option value="both">Both</option>
-                            <option value="buyer">Buyer</option>
-                            <option value="seller">Seller</option>
-                          </select>
-                          <input value={reply} onChange={e => setReply(e.target.value)} onKeyDown={e => e.key === 'Enter' && handleReply()}
-                            placeholder="Type admin reply..." className="flex-1 bg-bg-card border border-glass-border rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-accent-primary" />
-                          <button onClick={handleReply} className="px-4 py-2 bg-accent-primary text-white rounded-xl text-sm font-bold shadow-lg shadow-accent-primary/20">Send</button>
-                        </div>
-                        <div className="flex gap-2">
-                          <button onClick={() => setShowResolutionForm(true)} className="flex-1 flex items-center justify-center gap-2 py-2 bg-green-500/10 text-green-500 border border-green-500/20 rounded-xl text-sm font-bold hover:bg-green-500/20 transition-colors"><CheckCircle2 size={16} /> Resolve Case</button>
-                          <button onClick={() => handleEscalate(viewDispute.id)} className="flex-1 flex items-center justify-center gap-2 py-2 bg-amber-500/10 text-amber-500 border border-amber-500/20 rounded-xl text-sm font-bold hover:bg-amber-500/20 transition-colors"><AlertCircle size={16} /> Escalate</button>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="space-y-3 animate-in slide-in-from-bottom-2 duration-300">
-                        <div className="bg-green-500/5 border border-green-500/20 rounded-xl p-3">
-                          <label className="text-[10px] font-black text-green-500 uppercase mb-2 block">Final Resolution Summary</label>
-                          <textarea
-                            value={resolutionSummary}
-                            onChange={e => setResolutionSummary(e.target.value)}
-                            placeholder="Explain the final decision and actions taken (will be visible to both parties)..."
-                            className="w-full bg-transparent text-sm text-text-primary outline-none min-h-[80px] resize-none"
-                          />
-                        </div>
-                        <div className="flex gap-2">
-                          <button onClick={() => setShowResolutionForm(false)} className="flex-1 py-2 text-sm font-bold text-text-secondary">Back</button>
-                          <button 
-                            onClick={() => {
-                              if (!resolutionSummary.trim()) {
-                                showToast('Please provide a resolution summary', 'warning');
-                                return;
-                              }
-                              handleResolve(viewDispute.id);
-                            }} 
-                            className="flex-2 flex-grow py-2 bg-green-500 text-white rounded-xl text-sm font-bold"
-                          >
-                            Confirm Resolution & Close Case
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  <div className="text-center text-sm font-bold text-green-500 py-2">This dispute has been resolved.</div>
-                )}
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  );
-}
-
-function OffersTab() {
-  const [p2pOffers, setP2pOffers] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
-  const [countryFilter, setCountryFilter] = useState('Global');
-
-  useEffect(() => {
-    (async () => {
-      try {
-        const { data } = await supabase.from('p2p_offers').select('*').order('created_at', { ascending: false });
-        setP2pOffers((data || []).map((o: any) => ({
-          ...o,
-          userEmail: o.user_email || o.user_id || 'Unknown',
-          nrtAmount: Number(o.nrt_amount || o.amount || 0),
-          pricePerNrt: Number(o.price_per_nrt || o.price || 0),
-          minLimit: Number(o.min_limit || 0),
-          maxLimit: Number(o.max_limit || 0),
-          country: o.country || 'Unknown',
-          createdAt: o.created_at,
-        })));
-      } catch (e) { console.error(e); }
-      finally { setLoading(false); }
-    })();
-  }, []);
-
-  const allCountries = React.useMemo(() => {
-    const uniqueCountries = new Set(p2pOffers.map(o => o.country || 'Unknown'));
-    return ['All', ...Array.from(uniqueCountries).sort()];
-  }, [p2pOffers]);
-
-  const filtered = React.useMemo(() => p2pOffers.filter(o => {
-    const matchQ = !search || o.userEmail.toLowerCase().includes(search.toLowerCase());
-    const matchCountry = countryFilter === 'Global' || (o.country || 'Unknown') === countryFilter;
-    return matchQ && matchCountry;
-  }), [p2pOffers, search, countryFilter]);
-
-  return (
-    <div className="space-y-4">
-      <div className="flex gap-3">
-        <div className="relative flex-1">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" />
-          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search offers by email..."
-            className="w-full bg-bg-secondary border border-glass-border rounded-xl pl-9 pr-4 py-2.5 text-sm focus:outline-none focus:border-accent-primary" />
-        </div>
-        <div className="min-w-[200px] flex-1 sm:flex-none"><LocationSearch value={countryFilter} onChange={setCountryFilter} /></div>
-      </div>
-      <div className="bg-bg-card border border-glass-border rounded-xl overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-glass-border bg-bg-secondary">
-                {['ID', 'User', 'Type', 'Amount (NRT)', 'Price (USD)', 'Limits', 'Country', 'Status', 'Date'].map(h => (
-                  <th key={h} className="text-left px-4 py-3 text-xs font-bold text-text-secondary uppercase tracking-wider">{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-glass-border">
-              {filtered.map(o => (
-                <tr key={o.id} className="hover:bg-bg-secondary/50 transition-colors">
-                  <td className="px-4 py-3 font-mono text-xs font-bold text-text-primary">{o.id}</td>
-                  <td className="px-4 py-3 text-text-secondary">{o.userEmail}</td>
-                  <td className="px-4 py-3">
-                    <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${o.type === 'buy' ? 'bg-green-500/10 text-green-500' : 'bg-red-500/10 text-red-500'}`}>{o.type}</span>
-                  </td>
-                  <td className="px-4 py-3 font-bold text-accent-primary">{o.nrtAmount.toLocaleString()}</td>
-                  <td className="px-4 py-3 font-bold text-text-primary">${o.pricePerNrt}</td>
-                  <td className="px-4 py-3 text-text-secondary">${o.minLimit} - ${o.maxLimit}</td>
-                  <td className="px-4 py-3 text-text-secondary">{o.country || '-'}</td>
-                  <td className="px-4 py-3">
-                    <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${o.status === 'active' ? 'bg-blue-500/10 text-blue-500' : 'bg-glass-border text-text-secondary'}`}>{o.status}</span>
-                  </td>
-                  <td className="px-4 py-3 text-text-secondary text-xs">{new Date(o.createdAt).toLocaleDateString()}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {filtered.length === 0 && <div className="text-center py-12 text-text-secondary">No offers found.</div>}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function TradesTab() {
-  const [p2pTrades, setP2pTrades] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
-  const [countryFilter, setCountryFilter] = useState('Global');
-
-  useEffect(() => {
-    (async () => {
-      try {
-        const { data } = await supabase.from('p2p_orders').select('*').order('created_at', { ascending: false });
-        setP2pTrades((data || []).map((t: any) => ({
-          ...t,
-          offerId: t.offer_id || '',
-          buyerEmail: t.buyer_email || t.buyer_id || 'Unknown',
-          sellerEmail: t.seller_email || t.seller_id || 'Unknown',
-          nrtAmount: Number(t.nrt_amount || t.amount || 0),
-          fiatAmount: Number(t.fiat_amount || 0),
-          country: t.country || 'Unknown',
-          createdAt: t.created_at,
-        })));
-      } catch (e) { console.error(e); }
-      finally { setLoading(false); }
-    })();
-  }, []);
-
-  const allCountries = React.useMemo(() => {
-    const uniqueCountries = new Set(p2pTrades.map(t => t.country || 'Unknown'));
-    return ['All', ...Array.from(uniqueCountries).sort()];
-  }, [p2pTrades]);
-
-  const filtered = React.useMemo(() => p2pTrades.filter(t => {
-    const matchQ = !search || t.id.toLowerCase().includes(search.toLowerCase()) || t.buyerEmail.toLowerCase().includes(search.toLowerCase()) || t.sellerEmail.toLowerCase().includes(search.toLowerCase());
-    const matchCountry = countryFilter === 'Global' || (t.country || 'Unknown') === countryFilter;
-    return matchQ && matchCountry;
-  }), [p2pTrades, search, countryFilter]);
-
-  return (
-    <div className="space-y-4">
-      <div className="flex gap-3">
-        <div className="relative flex-1">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" />
-          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search trades by ID or email..."
-            className="w-full bg-bg-secondary border border-glass-border rounded-xl pl-9 pr-4 py-2.5 text-sm focus:outline-none focus:border-accent-primary" />
-        </div>
-        <div className="min-w-[200px] flex-1 sm:flex-none"><LocationSearch value={countryFilter} onChange={setCountryFilter} /></div>
-      </div>
-      <div className="bg-bg-card border border-glass-border rounded-xl overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-glass-border bg-bg-secondary">
-                {['Trade ID', 'Offer ID', 'Buyer', 'Seller', 'NRT Amount', 'Fiat Amount', 'Country', 'Status', 'Date'].map(h => (
-                  <th key={h} className="text-left px-4 py-3 text-xs font-bold text-text-secondary uppercase tracking-wider">{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-glass-border">
-              {filtered.map(t => (
-                <tr key={t.id} className="hover:bg-bg-secondary/50 transition-colors">
-                  <td className="px-4 py-3 font-mono text-xs font-bold text-text-primary">{t.id}</td>
-                  <td className="px-4 py-3 font-mono text-xs text-text-secondary">{t.offerId}</td>
-                  <td className="px-4 py-3 text-text-secondary">{t.buyerEmail}</td>
-                  <td className="px-4 py-3 text-text-secondary">{t.sellerEmail}</td>
-                  <td className="px-4 py-3 font-bold text-accent-primary">{t.nrtAmount.toLocaleString()}</td>
-                  <td className="px-4 py-3 font-bold text-text-primary">${t.fiatAmount}</td>
-                  <td className="px-4 py-3 text-text-secondary">{t.country || '-'}</td>
-                  <td className="px-4 py-3">
-                    <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${
-                      t.status === 'completed' ? 'bg-green-500/10 text-green-500' : 
-                      t.status === 'disputed' ? 'bg-red-500/10 text-red-500' : 
-                      'bg-amber-500/10 text-amber-500'
-                    }`}>{t.status}</span>
-                  </td>
-                  <td className="px-4 py-3 text-text-secondary text-xs">{new Date(t.createdAt).toLocaleDateString()}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {filtered.length === 0 && <div className="text-center py-12 text-text-secondary">No trades found.</div>}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function PaymentMethodsTab() {
-  const [paymentMethods, setPaymentMethods] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
-  const [countryFilter, setCountryFilter] = useState('Global');
-
-  useEffect(() => {
-    (async () => {
-      try {
-        const { data } = await supabase.from('p2p_payment_methods').select('*').order('created_at', { ascending: false });
-        setPaymentMethods((data || []).map((p: any) => ({
-          ...p,
-          userEmail: p.user_email || p.user_id || 'Unknown',
-          bankName: p.bank_name || p.method_type || '',
-          accountName: p.account_name || '',
-          accountNumber: p.account_number || '',
-          country: p.country || 'Unknown',
-        })));
-      } catch (e) { console.error(e); }
-      finally { setLoading(false); }
-    })();
-  }, []);
-
-  const allCountries = React.useMemo(() => {
-    const uniqueCountries = new Set(paymentMethods.map(p => p.country || 'Unknown'));
-    return ['All', ...Array.from(uniqueCountries).sort()];
-  }, [paymentMethods]);
-
-  const filtered = React.useMemo(() => paymentMethods.filter(p => {
-    const matchQ = !search || (p.userEmail || '').toLowerCase().includes(search.toLowerCase()) || (p.bankName || '').toLowerCase().includes(search.toLowerCase());
-    const matchCountry = countryFilter === 'Global' || (p.country || 'Unknown') === countryFilter;
-    return matchQ && matchCountry;
-  }), [paymentMethods, search, countryFilter]);
-
-  return (
-    <div className="space-y-4">
-      <div className="flex gap-3">
-        <div className="relative flex-1">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" />
-          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search methods by email or bank..."
-            className="w-full bg-bg-secondary border border-glass-border rounded-xl pl-9 pr-4 py-2.5 text-sm focus:outline-none focus:border-accent-primary" />
-        </div>
-        <div className="min-w-[200px] flex-1 sm:flex-none"><LocationSearch value={countryFilter} onChange={setCountryFilter} /></div>
-      </div>
-      <div className="bg-bg-card border border-glass-border rounded-xl overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-glass-border bg-bg-secondary">
-                {['ID', 'User Email', 'Bank Name', 'Account Name', 'Account Number', 'Country', 'Status'].map(h => (
-                  <th key={h} className="text-left px-4 py-3 text-xs font-bold text-text-secondary uppercase tracking-wider">{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-glass-border">
-              {filtered.map(p => (
-                <tr key={p.id} className="hover:bg-bg-secondary/50 transition-colors">
-                  <td className="px-4 py-3 font-mono text-xs font-bold text-text-primary">{p.id}</td>
-                  <td className="px-4 py-3 text-text-secondary">{p.userEmail}</td>
-                  <td className="px-4 py-3 font-bold text-text-primary">{p.bankName}</td>
-                  <td className="px-4 py-3 text-text-secondary">{p.accountName}</td>
-                  <td className="px-4 py-3 font-mono text-text-secondary">{p.accountNumber}</td>
-                  <td className="px-4 py-3 text-text-secondary">{p.country || '-'}</td>
-                  <td className="px-4 py-3">
-                    <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${p.status === 'active' ? 'bg-green-500/10 text-green-500' : 'bg-red-500/10 text-red-500'}`}>{p.status}</span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {filtered.length === 0 && <div className="text-center py-12 text-text-secondary">No payment methods found.</div>}
-        </div>
-      </div>
-    </div>
-  );
-}
+const loadTrades = async (): Promise<Trade[]> => {
+  const rows = await loadAll<Trade>((a, b) => supabase.from('p2p_orders').select('*').order('created_at', { ascending: false }).order('id').range(a, b));
+  const by = await people(rows.flatMap(t => [t.buyer_id, t.seller_id]));
+  return rows.map(t => ({ ...t, buyer: by.get(t.buyer_id), seller: by.get(t.seller_id) }));
+};
+const loadDisputes = async (): Promise<Dispute[]> => {
+  const rows = await loadAll<any>((a, b) => supabase.from('p2p_disputes').select('*, dispute_messages(*), p2p_orders(*)').order('created_at', { ascending: false }).order('id').range(a, b));
+  const by = await people(rows.flatMap(d => [d.user_id, d.p2p_orders?.buyer_id, d.p2p_orders?.seller_id]));
+  return rows.map(d => ({
+    ...d, opener: by.get(d.user_id), trade: d.p2p_orders ? { ...d.p2p_orders, buyer: by.get(d.p2p_orders.buyer_id), seller: by.get(d.p2p_orders.seller_id) } : null,
+    messages: [...(d.dispute_messages ?? [])].sort((a: any, b: any) => a.created_at.localeCompare(b.created_at)).map((m: any) => ({
+      who: m.sender_type === 'admin' ? 'Admin' : `${called(by.get(m.sender_id))}${m.sender_id === d.p2p_orders?.buyer_id ? ' (buyer)' : m.sender_id === d.p2p_orders?.seller_id ? ' (seller)' : ''}`,
+      mine: m.sender_type === 'admin', text: m.message ?? '', at: when(m.created_at),
+    })),
+  }));
+};
+const loadOffers = async (): Promise<Offer[]> => {
+  const rows = await loadAll<Offer>((a, b) => supabase.from('p2p_offers').select('*').order('created_at', { ascending: false }).order('id').range(a, b));
+  const by = await people(rows.map(o => o.user_id));
+  return rows.map(o => ({ ...o, owner: by.get(o.user_id) }));
+};
+const loadAccounts = async (): Promise<Account[]> => {
+  const rows = await loadAll<Account>((a, b) => supabase.from('payment_accounts').select('*').order('created_at', { ascending: false }).order('id').range(a, b));
+  const by = await people(rows.map(o => o.user_id));
+  return rows.map(o => ({ ...o, owner: by.get(o.user_id) }));
+};
 
 export default function AdminP2P() {
   usePageTitle('Admin — P2P');
-  const [activeTab, setActiveTab] = useState<typeof TAB_OPTIONS[number]['id']>('disputes');
-
+  const [params, setParams] = useSearchParams();
+  const tab = (['disputes', 'trades', 'offers', 'accounts'].find(t => t === params.get('tab')) ?? 'disputes') as 'disputes' | 'trades' | 'offers' | 'accounts';
+  const disputes = useRows(loadDisputes, ['p2p_disputes', 'p2p_orders']), trades = useRows(loadTrades, ['p2p_orders']);
+  const go = (t: string, q = '') => setParams(q ? { tab: t, q } : { tab: t }, { replace: true });
+  const open = (disputes.rows ?? []).filter(d => !['resolved', 'dismissed'].includes(d.status)), all = trades.rows ?? [], locked = all.filter(t => LOCKED.includes(t.status));
+  const reload = () => { void disputes.reload(); void trades.reload(); };
   return (
-    <motion.div className="space-y-5" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-      <div>
-        <h1 className="text-2xl font-black">P2P Management</h1>
-        <p className="text-sm text-text-secondary">Manage P2P offers, trades, payment methods, and disputes</p>
-      </div>
-
-      <div className="flex bg-bg-secondary p-1 rounded-xl w-full max-w-2xl overflow-x-auto scrollbar-hide">
-        {TAB_OPTIONS.map(tab => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id)}
-            className={`flex-1 min-w-[120px] flex items-center justify-center gap-2 py-2 px-3 text-sm font-semibold rounded-lg transition-all ${
-              activeTab === tab.id ? 'bg-bg-primary shadow-sm text-text-primary' : 'text-text-secondary hover:text-text-primary'
-            }`}
-          >
-            <tab.icon size={16} /> <span className="whitespace-nowrap">{tab.label}</span>
-          </button>
-        ))}
-      </div>
-
-      <AnimatePresence mode="wait">
-        <motion.div key={activeTab} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.2 }}>
-          {activeTab === 'disputes' && <DisputeTab />}
-          {activeTab === 'offers' && <OffersTab />}
-          {activeTab === 'trades' && <TradesTab />}
-          {activeTab === 'payment_methods' && <PaymentMethodsTab />}
-        </motion.div>
-      </AnimatePresence>
-    </motion.div>
+    <div className="space-y-5">
+      <PageHead title="P2P Management" sub="People buy and sell NRT with each other. The NRT is locked during a trade, and you decide when they disagree." busy={disputes.busy || trades.busy} reload={reload} />
+      <Stats ready={!!disputes.rows && !!trades.rows} items={[
+        { label: 'Disputes to decide', value: String(open.length), warn: open.length > 0, note: open.length ? `Oldest: ${daysAgo(open.at(-1)!.created_at)}` : 'Nothing to do', pick: () => go('disputes') },
+        { label: 'Running trades', value: String(all.filter(t => RUNNING.includes(t.status)).length), pick: () => go('trades') },
+        { label: 'Locked in trades', value: nrt(sum(locked, t => t.nrt_amount)), note: count(locked.length, 'trade') },
+        { label: 'Traded in 30 days', value: nrt(sum(all.filter(t => t.status === 'completed' && Date.now() - +new Date(t.created_at) < 30 * 864e5), t => t.nrt_amount)), note: 'Finished trades' },
+      ]} />
+      <Tabs label="P2P" on={tab} pick={k => go(k)} items={[['disputes', 'Disputes', open.length], ['trades', 'Trades'], ['offers', 'Offers'], ['accounts', 'Payment accounts']]} />
+      {tab === 'disputes' && <Disputes data={disputes} reload={reload} />}
+      {tab === 'trades' && <Trades data={trades} reload={reload} start={params.get('q') ?? ''} key={params.get('q')} />}
+      {tab === 'offers' && <Offers />}
+      {tab === 'accounts' && <Accounts />}
+    </div>
   );
+}
+
+function Proof({ path }: { path: string }) {
+  const { showToast } = useToastStore();
+  return <button className={btn.soft} onClick={async () => {
+    const { data, error } = await supabase.storage.from('p2p-proofs').createSignedUrl(path, 600);
+    if (error || !data) return showToast('Could not open the proof of payment.', 'error');
+    window.open(data.signedUrl, '_blank', 'noopener');
+  }}><FileText size={16} aria-hidden="true" />Proof of payment</button>;
+}
+const tradeFacts = (t: Trade): [string, ReactNode, string?][] => [
+  ['Trade', readableId('TRD', t.id), t.id], ['State', <State key="s" map={TRADE} s={t.status} />], ['Buyer', called(t.buyer), t.buyer?.email], ['Seller', called(t.seller), t.seller?.email],
+  ['NRT', `${nrt(t.nrt_amount)}${LOCKED.includes(t.status) ? ', locked' : ''}`], ['Price of the trade', dollars(Number(t.fiat_amount))], ['Paid with', t.payment_method], ['Started', when(t.created_at)],
+];
+
+function Disputes({ data, reload }: { data: Rows<Dispute>; reload: () => void }) {
+  const { showToast } = useToastStore(), me = useAuthStore(s => s.user?.id);
+  const [openId, setOpenId] = useState<string | null>(null), [reply, setReply] = useState(''), [why, setWhy] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const d = data.rows?.find(x => x.id === openId) ?? null, done = !!d && ['resolved', 'dismissed'].includes(d.status);
+  const run = async (what: () => PromiseLike<{ error: { message: string } | null }>, ok: string) => {
+    setBusy(true); const { error: e } = await what(); setBusy(false);
+    if (e) { showToast(message(e), 'error'); return false; }
+    showToast(ok, 'success'); reload(); return true;
+  };
+  const send = async () => { if (d && reply.trim() && await run(() => supabase.from('dispute_messages').insert({ dispute_id: d.id, sender_type: 'admin', sender_id: me, message: reply.trim() }), 'Message sent to both people.')) setReply(''); };
+  const decide = async (outcome: 'release' | 'refund') => {
+    if (!d) return;
+    if (why.trim().length < 5) return setError('Explain your decision. Both people read it.');
+    setError('');
+    const amount = d.trade ? nrt(d.trade.nrt_amount) : 'The NRT', to = outcome === 'release' ? d.trade?.buyer : d.trade?.seller;
+    if (!(await confirmAction({ title: outcome === 'release' ? 'Give the NRT to the buyer?' : 'Return the NRT to the seller?', message: 'This decides the dispute and is final.', details: [['Amount', amount], ['Goes to', called(to)]], confirmLabel: outcome === 'release' ? 'Give to buyer' : 'Return to seller', danger: true }))) return;
+    if (await run(() => supabase.rpc('resolve_p2p_dispute', { p_dispute_id: d.id, p_outcome: outcome, p_summary: why.trim() }), 'Dispute decided.')) setOpenId(null);
+  };
+  return <>
+    <List data={data} name="Disputes" id={x => x.id} hint="Trade number or person" date={x => x.created_at}
+      find={x => [x.opener?.email, x.trade?.buyer?.email, x.trade?.seller?.email, called(x.trade?.buyer), called(x.trade?.seller), x.reason]} ids={x => [x.order_id, x.trade_id, x.id]}
+      filters={[{ key: 'status', label: 'Status', of: x => x.status, names: label(DISPUTE), order: Object.keys(DISPUTE) }, { key: 'country', label: 'Country', of: x => countryOf(x.opener?.country) }]}
+      total={x => count(x.length, 'dispute')}
+      columns={[
+        { head: 'Trade', cell: x => <Two top={readableId('TRD', x.order_id ?? x.trade_id)} under={words(x.reason)} /> },
+        { head: 'Status', phone: 'side', sort: x => x.status, cell: x => <State map={DISPUTE} s={x.status} /> },
+        { head: 'Buyer', cell: x => <Who p={x.trade?.buyer} /> }, { head: 'Seller', cell: x => <Who p={x.trade?.seller} /> },
+        { head: 'Amount', right: true, sort: x => Number(x.trade?.nrt_amount ?? 0), cell: x => <b>{x.trade ? nrt(x.trade.nrt_amount) : '–'}</b> },
+        { head: 'Opened', sort: x => x.created_at, cell: x => when(x.created_at) },
+      ]}
+      open={x => { setOpenId(x.id); setReply(''); setWhy(''); setError(''); }}
+      file={{ name: 'netreward-p2p-disputes', head: ['Trade', 'Status', 'Reason', 'Text', 'Buyer', 'Seller', 'NRT', 'Opened'], row: x => [readableId('TRD', x.order_id ?? x.trade_id), x.status, x.reason, x.description, x.trade?.buyer?.email, x.trade?.seller?.email, x.trade?.nrt_amount, x.created_at] }}
+      empty="No disputes. Trades are going well." />
+    <Window open={!!d} close={() => setOpenId(null)} title={`Dispute about ${readableId('TRD', d?.order_id ?? d?.trade_id)}`} busy={busy} wide>
+      {d && <>
+        <p className="flex flex-wrap items-center gap-3"><State map={DISPUTE} s={d.status} /><span className="text-sm text-text-secondary">Opened by {called(d.opener)}, {when(d.created_at)}</span></p>
+        <Note><b>{words(d.reason)}</b>{d.description ? `: ${d.description}` : ''}</Note>
+        {d.trade ? <Facts rows={tradeFacts(d.trade)} /> : <Note tone="bad">The trade is not linked to this dispute, so no NRT moves when you decide it.</Note>}
+        {d.trade?.proof_url && <Proof path={d.trade.proof_url} />}
+        <section><h3 className="font-bold mb-2">Messages</h3><Chat items={d.messages} /></section>
+        {!done && <>
+          <div><label className={ui.label} htmlFor="d-reply">Message to both people</label><div className="flex gap-2"><input id="d-reply" maxLength={2000} className={ui.input} value={reply} onChange={e => setReply(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') void send(); }} /><button className={btn.soft} disabled={busy || !reply.trim()} onClick={send}><Send size={16} aria-hidden="true" />Send</button></div></div>
+          {d.status === 'open' && <button className={btn.soft} disabled={busy} onClick={() => run(() => supabase.from('p2p_disputes').update({ status: 'investigating' }).eq('id', d.id), 'Marked as being checked.')}>Mark as being checked</button>}
+          <section className="border-t border-glass-border pt-4 space-y-3"><h3 className="font-bold">Your decision</h3>
+            <div><label className={ui.label} htmlFor="d-why">Reason, both people read it</label><textarea id="d-why" rows={3} maxLength={2000} className={`${ui.input} py-3`} value={why} onChange={e => { setWhy(e.target.value); setError(''); }} /></div>
+            {error && <p role="alert" className={`text-sm ${ui.bad}`}>{error}</p>}
+            <div className="flex flex-wrap gap-2 justify-end"><button className={btn.bad} disabled={busy} onClick={() => decide('refund')}>Return NRT to the seller</button><button className={btn.good} disabled={busy} onClick={() => decide('release')}>Give NRT to the buyer</button></div>
+          </section>
+        </>}
+      </>}
+    </Window>
+  </>;
+}
+
+// Only before payment. A trade that is paid or in dispute is decided under Disputes.
+const canCancel = (t: { status: string }) => t.status === 'pending' || t.status === 'accepted';
+function Trades({ data, reload, start }: { data: Rows<Trade>; reload: () => void; start: string }) {
+  const { showToast } = useToastStore();
+  const [openId, setOpenId] = useState<string | null>(null), [busy, setBusy] = useState(false);
+  const t = data.rows?.find(x => x.id === openId) ?? null;
+  const cancel = async (x: Trade) => {
+    if (!(await confirmAction({ title: `Cancel trade ${readableId('TRD', x.id)}?`, message: `${nrt(x.nrt_amount)} goes back to the seller, ${called(x.seller)}. Make sure ${called(x.buyer)} has not paid. This is final.`, confirmLabel: 'Cancel trade', cancelLabel: 'Keep trade', danger: true }))) return;
+    setBusy(true);
+    try {
+      // The buyer may have paid since this list was loaded, and the server lets an admin cancel a paid trade too.
+      const { data: now, error: readError } = await supabase.from('p2p_orders').select('status').eq('id', x.id).single();
+      if (readError) throw readError;
+      if (!canCancel(now)) throw new Error(`This trade is now "${label(TRADE)(now.status)}". It was not cancelled.`);
+      const { error } = await supabase.rpc('cancel_p2p_order', { p_order_id: x.id });
+      if (error) throw error;
+      showToast('Trade cancelled. The NRT is back with the seller.', 'success'); setOpenId(null);
+    } catch (e) { showToast(message(e), 'error'); }
+    finally { setBusy(false); reload(); }
+  };
+  return <>
+    <List data={data} name="Trades" id={x => x.id} hint="Trade or offer number, or person" start={start} date={x => x.created_at}
+      find={x => [x.buyer?.email, x.seller?.email, called(x.buyer), called(x.seller), x.payment_method]} ids={x => [x.id, x.offer_id]}
+      filters={[{ key: 'status', label: 'Status', of: x => x.status, names: label(TRADE), order: Object.keys(TRADE) }, { key: 'country', label: 'Country of the seller', of: x => countryOf(x.seller?.country) }]}
+      total={x => `${count(x.length, 'trade')}, ${nrt(sum(x, y => y.nrt_amount))}`}
+      columns={[
+        { head: 'Trade', cell: x => <Two top={readableId('TRD', x.id)} under={x.offer_id ? `Offer ${readableId('OFR', x.offer_id)}` : undefined} /> },
+        { head: 'Status', phone: 'side', sort: x => x.status, cell: x => <State map={TRADE} s={x.status} /> },
+        { head: 'Buyer', cell: x => <Who p={x.buyer} /> }, { head: 'Seller', cell: x => <Who p={x.seller} /> },
+        { head: 'Amount', right: true, sort: x => Number(x.nrt_amount), cell: x => <Two top={nrt(x.nrt_amount)} under={dollars(Number(x.fiat_amount))} /> },
+        { head: 'Started', sort: x => x.created_at, cell: x => when(x.created_at) },
+      ]}
+      open={x => setOpenId(x.id)}
+      file={{ name: 'netreward-p2p-trades', head: ['Trade', 'Offer', 'Buyer', 'Seller', 'NRT', 'US dollars', 'Paid with', 'Status', 'Started'], row: x => [readableId('TRD', x.id), readableId('OFR', x.offer_id), x.buyer?.email, x.seller?.email, x.nrt_amount, x.fiat_amount, x.payment_method, x.status, x.created_at] }}
+      empty="No trades yet." />
+    <Window open={!!t} close={() => setOpenId(null)} title={`Trade ${readableId('TRD', t?.id)}`} busy={busy}>
+      {t && <><Facts rows={tradeFacts(t)} /><div className="flex flex-wrap gap-2 justify-end">{t.proof_url && <Proof path={t.proof_url} />}{canCancel(t) && <button className={btn.bad} disabled={busy} onClick={() => cancel(t)}>{busy ? 'Cancelling' : 'Cancel trade'}</button>}</div>{t.status === 'paid' && <Note>The buyer says it is paid. Only the seller, or a dispute, can release the NRT.</Note>}</>}
+    </Window>
+  </>;
+}
+
+function Offers() {
+  const data = useRows(loadOffers, ['p2p_offers']);
+  return <List data={data} name="Offers" id={x => x.id} hint="Offer number or person" date={x => x.created_at}
+    find={x => [x.owner?.email, called(x.owner), ...(x.payment_methods ?? [])]} ids={x => [x.id]}
+    filters={[{ key: 'type', label: 'Kind', of: x => x.type, names: { buy: 'Buys NRT', sell: 'Sells NRT' } }, { key: 'status', label: 'Status', of: x => x.status, names: words }, { key: 'country', label: 'Country', of: x => countryOf(x.country ?? x.owner?.country) }]}
+    total={x => `${count(x.length, 'offer')}, ${nrt(sum(x, y => y.nrt_amount))}`}
+    columns={[
+      { head: 'Person', cell: x => <Two top={called(x.owner)} under={`${readableId('OFR', x.id)}${x.owner?.display_name ? `, ${x.owner.email}` : ''}`} /> },
+      { head: 'Status', phone: 'side', sort: x => x.status, cell: x => <Tag tone={x.status === 'active' ? 'good' : 'plain'}>{words(x.status)}</Tag> },
+      { head: 'Kind', cell: x => <Kind>{x.type === 'buy' ? 'Buys NRT' : 'Sells NRT'}</Kind> },
+      { head: 'Amount', right: true, sort: x => Number(x.nrt_amount), cell: x => <b>{nrt(x.nrt_amount)}</b> },
+      { head: 'Price for 1 NRT', right: true, sort: x => Number(x.price_per_nrt), cell: x => `$${Number(x.price_per_nrt).toLocaleString('en-US', { maximumFractionDigits: 6 })}` },
+      { head: 'Per trade', cell: x => (!Number(x.min_limit) && !Number(x.max_limit) ? 'Any amount' : `${nrt(x.min_limit ?? 0)} to ${Number(x.max_limit) ? nrt(x.max_limit!) : 'any amount'}`) },
+      { head: 'Paid with', cell: x => x.payment_methods?.join(', ') || '–' },
+      { head: 'Made', sort: x => x.created_at, cell: x => when(x.created_at) },
+    ]}
+    file={{ name: 'netreward-p2p-offers', head: ['Offer', 'Person', 'Kind', 'NRT', 'US dollars for 1 NRT', 'Least', 'Most', 'Paid with', 'Status', 'Made'], row: x => [readableId('OFR', x.id), x.owner?.email, x.type, x.nrt_amount, x.price_per_nrt, x.min_limit, x.max_limit, x.payment_methods?.join(', '), x.status, x.created_at] }}
+    empty="No offers yet." />;
+}
+
+function Accounts() {
+  const data = useRows(loadAccounts);
+  const [seen, setSeen] = useState('');
+  return <List data={data} name="Payment accounts" id={x => x.id} hint="Person, bank or name on the account" date={x => x.created_at}
+    find={x => [x.owner?.email, called(x.owner), x.provider, x.account_name, x.account_number]} ids={x => [x.id]}
+    filters={[{ key: 'bank', label: 'Bank', of: x => x.provider || 'Unknown' }, { key: 'country', label: 'Country', of: x => countryOf(x.owner?.country) }]}
+    total={x => count(x.length, 'account')}
+    columns={[
+      { head: 'Person', cell: x => <Who p={x.owner} /> },
+      { head: 'Checked', phone: 'side', cell: x => <Tag tone={x.is_verified ? 'good' : 'plain'}>{x.is_verified ? 'Checked' : 'Not checked'}</Tag> },
+      { head: 'Bank', sort: x => x.provider ?? '', cell: x => <b>{x.provider || '–'}</b> }, { head: 'Name on the account', cell: x => x.account_name || '–' },
+      { head: 'Number', cell: x => <span className="inline-flex items-center gap-1 tabular-nums">{seen === x.id ? x.account_number : `•••• ${x.account_number?.slice(-4) ?? ''}`}<button className="p-2.5 text-text-secondary hover:text-accent-primary" aria-label={seen === x.id ? 'Hide the number' : 'Show the number'} onClick={() => setSeen(s => (s === x.id ? '' : x.id))}>{seen === x.id ? <EyeOff size={16} /> : <Eye size={16} />}</button></span> },
+      { head: 'Added', sort: x => x.created_at, cell: x => when(x.created_at) },
+    ]}
+    empty="Nobody has added a payment account yet." />;
 }

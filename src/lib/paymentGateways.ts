@@ -24,6 +24,21 @@
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
+import OpayLogo from '@/assets/opay.webp';
+import FlutterwaveLogo from '@/assets/flutterwave.webp';
+import PaypalLogo from '@/assets/paypal.webp';
+import InteracLogo from '@/assets/interac.webp';
+import RazorpayLogo from '@/assets/Razorpay.webp';
+import XenditLogo from '@/assets/xendit.webp';
+import AlipayLogo from '@/assets/Alipay.webp';
+import TossPayLogo from '@/assets/toss pay.webp';
+import PaidyLogo from '@/assets/paidy.webp';
+import CheckoutLogo from '@/assets/checkout.webp';
+import MercadoLogo from '@/assets/mercado.webp';
+import MtnMomoLogo from '@/assets/mtn momo.webp';
+import PaystackLogo from '@/assets/paystack.webp';
+import StripeLogo from '@/assets/stripe.webp';
+
 export type GatewayId =
   | 'opay'
   | 'paystack'
@@ -36,9 +51,10 @@ export type GatewayId =
   | 'checkout_com'
   | 'alipay'
   | 'toss'
-  | 'paidy'
   | 'mercadopago'
-  | 'interac';
+  | 'interac'
+  | 'paidy'
+  | 'bvnk';
 
 export type CheckoutMethod = 'popup' | 'redirect' | 'async';
 
@@ -74,7 +90,7 @@ export const GATEWAY_REGISTRY: GatewayDefinition[] = [
     method: 'redirect',
     fees: '0% (platform absorbed)',
     docs: 'https://documentation.opayweb.com/',
-    logoUrl: 'https://logo.clearbit.com/opayweb.com',
+    logoUrl: OpayLogo,
   },
   {
     id: 'paystack',
@@ -86,11 +102,10 @@ export const GATEWAY_REGISTRY: GatewayDefinition[] = [
     region: 'Nigeria · Ghana · SA · Kenya',
     color: '#00c3f7',
     bgClass: 'bg-cyan-500/10',
-    method: 'popup',
+    method: 'redirect',
     fees: '1.5% + ₦100 cap',
     docs: 'https://paystack.com/docs/payments/accept-payments/',
-    sdkUrl: 'https://js.paystack.co/v2/inline.js',
-    logoUrl: 'https://logo.clearbit.com/paystack.com',
+    logoUrl: PaystackLogo,
   },
   {
     id: 'flutterwave',
@@ -105,7 +120,7 @@ export const GATEWAY_REGISTRY: GatewayDefinition[] = [
     method: 'redirect',
     fees: '1.4%',
     docs: 'https://developer.flutterwave.com/docs/collecting-payments/standard',
-    logoUrl: 'https://logo.clearbit.com/flutterwave.com',
+    logoUrl: FlutterwaveLogo,
   },
   {
     id: 'mtn_momo',
@@ -120,7 +135,7 @@ export const GATEWAY_REGISTRY: GatewayDefinition[] = [
     method: 'async',
     fees: '0.5%',
     docs: 'https://momodeveloper.mtn.com/',
-    logoUrl: 'https://logo.clearbit.com/mtn.com',
+    logoUrl: MtnMomoLogo,
   },
 
   // ── Global / USA / UK / Canada / EU ───────────────────────────────────────
@@ -137,7 +152,7 @@ export const GATEWAY_REGISTRY: GatewayDefinition[] = [
     method: 'redirect',
     fees: '2.9% + $0.30',
     docs: 'https://stripe.com/docs/payments/checkout',
-    logoUrl: 'https://logo.clearbit.com/stripe.com',
+    logoUrl: StripeLogo,
   },
   {
     id: 'paypal',
@@ -152,7 +167,7 @@ export const GATEWAY_REGISTRY: GatewayDefinition[] = [
     method: 'redirect',
     fees: '3.49% + fixed fee',
     docs: 'https://developer.paypal.com/docs/checkout/',
-    logoUrl: 'https://logo.clearbit.com/paypal.com',
+    logoUrl: PaypalLogo,
   },
   {
     id: 'interac',
@@ -167,7 +182,7 @@ export const GATEWAY_REGISTRY: GatewayDefinition[] = [
     method: 'redirect',
     fees: '$1.50 flat',
     docs: 'https://www.interac.ca/en/business/our-services/interac-e-transfer-for-business/',
-    logoUrl: 'https://logo.clearbit.com/interac.ca',
+    logoUrl: InteracLogo,
   },
 
   // ── India ─────────────────────────────────────────────────────────────────
@@ -185,7 +200,7 @@ export const GATEWAY_REGISTRY: GatewayDefinition[] = [
     fees: '2% (domestic cards)',
     docs: 'https://razorpay.com/docs/payments/payment-gateway/web-integration/standard/',
     sdkUrl: 'https://checkout.razorpay.com/v1/checkout.js',
-    logoUrl: 'https://logo.clearbit.com/razorpay.com',
+    logoUrl: RazorpayLogo,
   },
 
   // ── Southeast Asia ────────────────────────────────────────────────────────
@@ -202,7 +217,7 @@ export const GATEWAY_REGISTRY: GatewayDefinition[] = [
     method: 'redirect',
     fees: '2%',
     docs: 'https://docs.xendit.co/payments/payment-links',
-    logoUrl: 'https://logo.clearbit.com/xendit.co',
+    logoUrl: XenditLogo,
   },
 
   // ── China ─────────────────────────────────────────────────────────────────
@@ -219,7 +234,7 @@ export const GATEWAY_REGISTRY: GatewayDefinition[] = [
     method: 'redirect',
     fees: '0.55% cross-border',
     docs: 'https://global.alipay.com/docs/ac/global/overview',
-    logoUrl: 'https://logo.clearbit.com/alipay.com',
+    logoUrl: AlipayLogo,
   },
 
   // ── South Korea ───────────────────────────────────────────────────────────
@@ -236,7 +251,7 @@ export const GATEWAY_REGISTRY: GatewayDefinition[] = [
     method: 'redirect',
     fees: '3.3%',
     docs: 'https://docs.tosspayments.com/sdk/javascript',
-    logoUrl: 'https://logo.clearbit.com/toss.im',
+    logoUrl: TossPayLogo,
   },
 
   // ── Japan ─────────────────────────────────────────────────────────────────
@@ -254,7 +269,7 @@ export const GATEWAY_REGISTRY: GatewayDefinition[] = [
     fees: '3% merchant fee',
     docs: 'https://paidy.com/docs/api/',
     sdkUrl: 'https://widget.paidy.com/paidy.js',
-    logoUrl: 'https://logo.clearbit.com/paidy.com',
+    logoUrl: PaidyLogo,
   },
 
   // ── UAE / MENA ────────────────────────────────────────────────────────────
@@ -271,7 +286,7 @@ export const GATEWAY_REGISTRY: GatewayDefinition[] = [
     method: 'redirect',
     fees: '2.9%',
     docs: 'https://www.checkout.com/docs/payments/accept-payments',
-    logoUrl: 'https://logo.clearbit.com/checkout.com',
+    logoUrl: CheckoutLogo,
   },
 
   // ── LATAM ─────────────────────────────────────────────────────────────────
@@ -288,7 +303,23 @@ export const GATEWAY_REGISTRY: GatewayDefinition[] = [
     method: 'redirect',
     fees: '4.99% + fixed',
     docs: 'https://www.mercadopago.com.br/developers/en/docs/checkout-pro/landing',
-    logoUrl: 'https://logo.clearbit.com/mercadopago.com',
+    logoUrl: MercadoLogo,
+  },
+  
+  // ── Global Crypto (Default for all users) ─────────────────────────────────
+  {
+    id: 'bvnk',
+    name: 'BVNK Crypto',
+    kvKey: 'bvnk_config',
+    countries: ['Global'],
+    currencies: ['USDT', 'USDC', 'ETH', 'BTC', 'SOL', 'TON'],
+    flag: '🪙',
+    region: 'Global Crypto',
+    color: '#00D1FF',
+    bgClass: 'bg-cyan-500/10',
+    method: 'popup',
+    fees: '1% processing fee',
+    docs: 'https://docs.bvnk.com/bvnk/get-started/get-started-w-bvnk/',
   },
 ];
 
@@ -352,7 +383,9 @@ export const COUNTRY_GATEWAY_MAP: Record<string, GatewayId[]> = {
  * Falls back to Stripe + PayPal for unlisted countries.
  */
 export function getGatewaysForCountry(country: string): GatewayId[] {
-  return COUNTRY_GATEWAY_MAP[country] ?? ['stripe', 'paypal'];
+  const localGateways = COUNTRY_GATEWAY_MAP[country] ?? ['stripe', 'paypal'];
+  // BVNK is the default cryptocurrency payment gateway for all users.
+  return [...localGateways, 'bvnk'];
 }
 
 /** Config field definitions per gateway (drives admin form rendering) */
@@ -465,6 +498,13 @@ export const GATEWAY_FIELDS: Record<GatewayId, GatewayField[]> = {
     { key: 'merchantId',  label: 'Merchant ID',     type: 'text' },
     { key: 'apiKey',      label: 'API Key',         type: 'password' },
     { key: 'environment', label: 'Environment',     type: 'select',   options: [{ value: 'test', label: '🟡 Test' }, { value: 'production', label: '🟢 Production' }] },
+    { key: 'callbackUrl', label: 'Redirect URL',    type: 'url' },
+  ],
+  bvnk: [
+    { key: 'merchantId',  label: 'Merchant ID',     type: 'text',     placeholder: 'MCH-...' },
+    { key: 'apiKey',      label: 'API Key',         type: 'password', placeholder: 'API-...' },
+    { key: 'webhookSecret',label: 'Webhook Secret', type: 'password' },
+    { key: 'environment', label: 'Environment',     type: 'select',   options: [{ value: 'sandbox', label: '🟡 Sandbox' }, { value: 'production', label: '🟢 Production' }] },
     { key: 'callbackUrl', label: 'Redirect URL',    type: 'url' },
   ],
 };

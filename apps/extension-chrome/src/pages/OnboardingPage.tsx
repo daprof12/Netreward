@@ -7,19 +7,19 @@ const slides = [
   {
     title: 'Welcome to NetReward',
     description: 'Earn NRT automatically by sharing anonymized network data while you browse.',
-    icon: <div style={{ width: 64, height: 64, borderRadius: 20, background: 'rgba(99,102,241,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto' }}>
+    icon: <div style={{ width: 64, height: 64, borderRadius: 20, background: 'var(--bg-secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto' }}>
             <img src="/icons/icon-128.png" alt="NetReward Logo" style={{ width: 40, height: 40 }} />
           </div>
   },
   {
     title: 'Seamless Tracking',
-    description: 'Our extension securely measures bandwidth usage in the background without affecting performance.',
+    description: 'The extension counts how much data the campaigns you join use in this browser.',
     icon: <Zap size={48} color="var(--accent-primary)" style={{ margin: '0 auto' }} />
   },
   {
     title: 'Privacy First',
     description: 'We only track connection metrics. Your personal browsing history and data are never collected.',
-    icon: <Shield size={48} color="#10b981" style={{ margin: '0 auto' }} />
+    icon: <Shield size={48} color="var(--emerald)" style={{ margin: '0 auto' }} />
   }
 ];
 
@@ -43,7 +43,7 @@ export default function OnboardingPage() {
         {slides.map((_, i) => (
           <div key={i} style={{ 
             height: 4, flex: 1, borderRadius: 2, 
-            background: i <= step ? 'var(--accent-primary)' : 'rgba(255,255,255,0.1)',
+            background: i <= step ? 'var(--accent-primary)' : 'var(--glass-border)',
             transition: 'background 0.3s'
           }} />
         ))}

@@ -1,22 +1,29 @@
+import ToastHost from '@/components/ui/ToastHost';
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Modal, TextInput, Image } from 'react-native';
-import { useRouter } from 'expo-router';
-import { useThemeColors } from '@/theme';
-import { Plus, Settings, Play, Pause, Square, Trash2, X, Edit, Users, Loader2, ChevronRight, Search, Filter } from 'lucide-react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Badge, Empty } from '@/components/ui/Kit';
+import { useThemeColors, shadows } from '@/theme';
+import { Clock, Megaphone, Plus, Settings, Play, Pause, Square, Trash2, X, Edit, Users, Loader2, ChevronRight, Search, Filter } from 'lucide-react-native';
 import { useSpStore, type SpCampaign } from '@/stores/useSpStore';
+import { useStoreStore } from '@/stores/useStoreStore';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useToastStore } from '@/stores/useToastStore';
 import NrtAmount from '@/components/ui/NrtAmount';
 import CampaignAnalyticsModal from '@/components/CampaignAnalyticsModal';
 
-export default function SpCampaignsView() {
+/** The services and campaigns of a service provider, or of a store. */
+export default function SpCampaignsView({ store = false }: { store?: boolean }) {
   const colors = useThemeColors();
   const styles = createStyles(colors);
   const router = useRouter();
   const { showToast } = useToastStore();
   const { user } = useAuthStore();
 
-  const { services, campaigns, updateCampaign, stopCampaign, deleteCampaign, deleteService, initialize } = useSpStore();
+  const useData = (store ? useStoreStore : useSpStore) as typeof useSpStore;
+  const { services, campaigns, updateCampaign, stopCampaign, deleteCampaign, deleteService, initialize } = useData();
+  const approved = services.some(s => s.verified && s.status === 'active'), { tab } = useLocalSearchParams<{ tab?: string }>();
+  const newService = store ? '/campaigns/create-store-service' : '/campaigns/create-service';
 
   useEffect(() => {
     if (user?.id) {
@@ -25,6 +32,7 @@ export default function SpCampaignsView() {
   }, [user?.id, initialize]);
 
   const [activeTab, setActiveTab] = useState<'services' | 'campaigns'>('services');
+  useEffect(() => { if (tab === 'services' || tab === 'campaigns') setActiveTab(tab); }, [tab]);
   const [showCreateSheet, setShowCreateSheet] = useState(false);
 
   const [managingCampaign, setManagingCampaign] = useState<SpCampaign | null>(null);
@@ -73,7 +81,7 @@ export default function SpCampaignsView() {
       setConfirmDialog({
         isOpen: true,
         title: 'Stop Campaign',
-        message: 'Are you sure you want to stop this campaign? Unspent NRT will be refunded and earned rewards auto-claimed.',
+        message: 'Are you sure you want to stop this campaign? Unspent NRT will be refunded. Users keep what they earned and can still claim it.',
         confirmText: 'Stop Campaign',
         confirmVariant: 'danger',
         onConfirm: async () => {
@@ -132,7 +140,7 @@ export default function SpCampaignsView() {
       {/* Header */}
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Campaign Manager</Text>
-        <Pressable onPress={() => setShowCreateSheet(true)} style={styles.addBtn}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Add" onPress={() => setShowCreateSheet(true)} style={styles.addBtn}>
           <Plus size={20} color="#fff" />
         </Pressable>
       </View>
@@ -145,7 +153,7 @@ export default function SpCampaignsView() {
             onPress={() => setActiveTab(tab)}
             style={[styles.tabBtn, activeTab === tab && styles.tabBtnActive]}
           >
-            <Text style={[styles.tabText, activeTab === tab && styles.tabTextActive, { textTransform: 'capitalize' }]}>{tab}</Text>
+            <Text style={[styles.tabText, activeTab === tab && styles.tabTextActive, { textTransform: 'capitalize' }]}>{tab}{store && (tab === 'services' ? services : campaigns).length ? `  ${(tab === 'services' ? services : campaigns).length}` : ''}</Text>
           </Pressable>
         ))}
       </View>
@@ -153,11 +161,21 @@ export default function SpCampaignsView() {
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 100 }} showsVerticalScrollIndicator={false}>
         {activeTab === 'services' && (
           <View style={{ gap: 12 }}>
+            {services.length > 0 && !approved && (
+              <View style={{ flexDirection: 'row', gap: 12, padding: 16, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(245,158,11,0.2)', backgroundColor: 'rgba(245,158,11,0.05)' }}>
+                <Clock size={16} color={colors.amber} style={{ marginTop: 2 }} />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 14, fontWeight: 'bold', color: colors.textPrimary }}>Awaiting Approval</Text>
+                  <Text style={{ fontSize: 12, lineHeight: 18, marginTop: 2, color: colors.textSecondary }}>An admin is checking your service. Once it is approved you get your API key and can create campaigns.</Text>
+                </View>
+              </View>
+            )}
             {services.length === 0 ? (
-              <Text style={styles.emptyText}>No services found. Tap the + icon to create one.</Text>
+              <Empty icon={Settings} title={store ? 'No store services yet' : 'No services yet'} message="Create a service to get your API key and start campaigns." action={{ label: store ? 'Create Store Service' : 'Create Service', onPress: () => router.push(newService as any) }} />
             ) : (
               services.map(service => (
-                <View key={service.id} style={[styles.card, { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }]}>
+                <View key={service.id} style={styles.card}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, gap: 12 }}>
                     <View style={styles.cardIconWrapper}>
                       {service.logoUrl || (service as any).logo_url ? (
@@ -168,14 +186,23 @@ export default function SpCampaignsView() {
                     </View>
                     <View style={{ flex: 1 }}>
                       <Text style={styles.cardTitle}>{service.name}</Text>
-                      <Text style={styles.cardMeta}>{service.category}</Text>
+                      <Text style={styles.cardMeta}>{service.category === 'All' ? 'All Categories' : service.category}</Text>
                     </View>
                   </View>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginLeft: 12 }}>
-                    <View style={styles.verifiedBadge}><Text style={styles.verifiedText}>VERIFIED</Text></View>
-                    <Pressable onPress={() => router.push(`/campaigns/edit-service/${service.id}` as any)}><Edit size={18} color={colors.textSecondary} /></Pressable>
-                    <Pressable onPress={() => handleDeleteService(service.id)}><Trash2 size={18} color="#ef4444" /></Pressable>
+                    {service.status === 'suspended' ? <Badge tone="red">Suspended</Badge> : service.verified && service.status === 'active' ? <Badge tone="green">Approved</Badge> : <Badge tone="amber">Pending</Badge>}
+                    <Pressable accessibilityRole="button" accessibilityLabel="Edit" onPress={() => router.push(`/campaigns/edit-${store ? 'store-' : ''}service/${service.id}` as any)}><Edit size={18} color={colors.textSecondary} /></Pressable>
+                    {!store && <Pressable accessibilityRole="button" accessibilityLabel="Delete" onPress={() => handleDeleteService(service.id)}><Trash2 size={18} color="#ef4444" /></Pressable>}
                   </View>
+                  </View>
+                  {store && (
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 12 }}>
+                      {([['🌐 Web', service.webUrl], ['🤖 Android', service.androidUrl], ['🍎 iOS', service.iosUrl], ['🐧 Linux', (service as { linuxUrl?: string }).linuxUrl]] as const).filter(([, url]) => url).map(([label]) => (
+                        <Text key={label} style={{ fontSize: 10, fontWeight: '500', color: colors.textSecondary, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 12, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.bgSecondary, overflow: 'hidden' }}>{label}</Text>
+                      ))}
+                    </View>
+                  )}
+                  {store && !!service.description && <Text numberOfLines={2} style={{ fontSize: 12, lineHeight: 18, marginTop: 8, color: colors.textSecondary }}>{service.description}</Text>}
                 </View>
               ))
             )}
@@ -211,7 +238,9 @@ export default function SpCampaignsView() {
             )}
 
             {filteredCampaigns.length === 0 ? (
-              <Text style={styles.emptyText}>No campaigns match your filters.</Text>
+              campaigns.length ? <Text style={styles.emptyText}>No campaigns match your filters.</Text>
+                : !approved ? <Empty icon={Settings} title="Service Approval Required" message="You need one approved service before you can create campaigns." action={{ label: 'View Services', onPress: () => setActiveTab('services') }} />
+                : <Empty icon={Megaphone} title="No campaigns yet" message="Set a budget. Customers earn from it when they use you." action={{ label: 'Create Campaign', onPress: () => router.push((store ? '/campaigns/create-store' : '/campaigns/create-campaign') as any) }} />
             ) : (
               filteredCampaigns.map(campaign => {
                 const service = services.find(s => s.id === campaign.serviceId);
@@ -270,23 +299,23 @@ export default function SpCampaignsView() {
           <View style={[styles.modalContent, { paddingBottom: 40 }]}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Create New</Text>
-              <Pressable onPress={() => setShowCreateSheet(false)} style={{ padding: 4 }}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={() => setShowCreateSheet(false)} style={{ padding: 4 }}>
                 <X size={20} color={colors.textPrimary} />
               </Pressable>
             </View>
             <View style={{ padding: 20, flexDirection: 'row', gap: 16 }}>
               <Pressable 
-                onPress={() => { setShowCreateSheet(false); router.push('/campaigns/create-service'); }} 
+                onPress={() => { setShowCreateSheet(false); router.push(newService as any); }} 
                 style={styles.createOption}
               >
                 <View style={[styles.createIconBg, { backgroundColor: 'rgba(167, 139, 250, 0.1)' }]}>
                   <Settings size={28} color="#a78bfa" />
                 </View>
-                <Text style={styles.createOptionText}>Service API</Text>
+                <Text style={styles.createOptionText}>{store ? 'Store Service' : 'Service API'}</Text>
               </Pressable>
               
               <Pressable 
-                onPress={() => { setShowCreateSheet(false); router.push('/campaigns/create-campaign'); }} 
+                onPress={() => { setShowCreateSheet(false); router.push((store ? '/campaigns/create-store' : '/campaigns/create-campaign') as any); }} 
                 style={styles.createOption}
               >
                 <View style={[styles.createIconBg, { backgroundColor: 'rgba(16, 185, 129, 0.1)' }]}>
@@ -297,6 +326,7 @@ export default function SpCampaignsView() {
             </View>
           </View>
         </View>
+        <ToastHost />
       </Modal>
 
       {/* Manage Campaign Sheet */}
@@ -305,7 +335,7 @@ export default function SpCampaignsView() {
           <View style={styles.manageModal}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Manage {managingCampaign?.name}</Text>
-              <Pressable onPress={() => !isProcessingAction && setManagingCampaign(null)} style={{ padding: 4 }}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={() => !isProcessingAction && setManagingCampaign(null)} style={{ padding: 4 }}>
                 <X size={20} color={colors.textPrimary} />
               </Pressable>
             </View>
@@ -329,27 +359,28 @@ export default function SpCampaignsView() {
                   </View>
                   <View>
                     <Text style={styles.actionText}>Stop Campaign</Text>
-                    <Text style={{ fontSize: 10, color: colors.textSecondary }}>Triggers auto-claim for users</Text>
+                    <Text style={{ fontSize: 10, color: colors.textSecondary }}>Refunds unspent NRT. Users keep what they earned.</Text>
                   </View>
                 </Pressable>
               )}
 
-              <Pressable 
+              {!store && <Pressable 
                 onPress={() => { setManagingCampaign(null); router.push(`/campaigns/edit-campaign/${managingCampaign?.id}` as any); }} 
                 disabled={isProcessingAction} 
                 style={styles.actionBtn}
               >
                 <View style={[styles.actionIconBg, { backgroundColor: 'rgba(167, 139, 250, 0.1)' }]}><Edit size={16} color="#a78bfa" /></View>
                 <Text style={styles.actionText}>Edit Campaign Details</Text>
-              </Pressable>
+              </Pressable>}
 
               <Pressable onPress={() => handleDeleteCampaign(managingCampaign!.id)} disabled={isProcessingAction} style={[styles.actionBtn, { marginTop: 8, borderColor: 'rgba(239, 68, 68, 0.2)', borderWidth: 1 }]}>
                 <View style={[styles.actionIconBg, { backgroundColor: 'rgba(239, 68, 68, 0.1)' }]}><Trash2 size={16} color="#ef4444" /></View>
-                <Text style={[styles.actionText, { color: '#ef4444' }]}>Delete Campaign</Text>
+                <Text style={[styles.actionText, { color: colors.error }]}>Delete Campaign</Text>
               </Pressable>
             </View>
           </View>
         </View>
+        <ToastHost />
       </Modal>
 
       {/* Confirmation Dialog */}
@@ -369,6 +400,7 @@ export default function SpCampaignsView() {
             </View>
           </View>
         </View>
+        <ToastHost />
       </Modal>
 
       {/* Analytics Modal */}
@@ -383,56 +415,56 @@ export default function SpCampaignsView() {
 }
 
 const createStyles = (colors: any) => StyleSheet.create({
-  container: { flex: 1, padding: 20 },
+  container: { flex: 1, padding: 16 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
-  headerTitle: { fontSize: 24, fontWeight: 'bold', color: colors.textPrimary },
-  addBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.accentPrimary, alignItems: 'center', justifyContent: 'center' },
+  headerTitle: { fontSize: 24, letterSpacing: -0.6, fontWeight: 'bold', color: colors.textPrimary },
+  addBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.accentFill, alignItems: 'center', justifyContent: 'center' },
   
-  tabContainer: { flexDirection: 'row', backgroundColor: colors.bgSecondary, borderRadius: 8, padding: 4, marginBottom: 16 },
-  tabBtn: { flex: 1, paddingVertical: 8, alignItems: 'center', borderRadius: 6 },
+  tabContainer: { flexDirection: 'row', backgroundColor: colors.bgSecondary, borderRadius: 16, padding: 4, marginBottom: 16 },
+  tabBtn: { flex: 1, paddingVertical: 8, alignItems: 'center', borderRadius: 14 },
   tabBtnActive: { backgroundColor: colors.bgPrimary },
   tabText: { fontSize: 13, fontWeight: 'bold', color: colors.textSecondary },
   tabTextActive: { color: colors.textPrimary },
 
   emptyText: { textAlign: 'center', color: colors.textSecondary, marginTop: 40, fontSize: 14 },
 
-  card: { backgroundColor: colors.bgSecondary, borderRadius: 16, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: colors.glassBorder },
-  cardIconWrapper: { width: 48, height: 48, borderRadius: 12, backgroundColor: colors.bgPrimary, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.glassBorder, marginRight: 12 },
+  card: { backgroundColor: colors.glass, ...shadows.glass, borderRadius: 16, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: colors.glassBorder },
+  cardIconWrapper: { width: 48, height: 48, borderRadius: 20, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.glassBorder, marginRight: 12 },
   cardIconText: { fontSize: 20, fontWeight: 'bold', color: colors.textPrimary, textTransform: 'uppercase' },
   cardTitle: { fontSize: 16, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 2 },
   cardMeta: { fontSize: 12, color: colors.textSecondary, textTransform: 'capitalize' },
   
   verifiedBadge: { backgroundColor: 'rgba(16, 185, 129, 0.1)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
-  verifiedText: { fontSize: 10, fontWeight: 'bold', color: '#10b981' },
+  verifiedText: { fontSize: 10, fontWeight: 'bold', color: colors.success },
 
-  manageBtn: { backgroundColor: 'rgba(167, 139, 250, 0.1)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8, height: 28, justifyContent: 'center' },
-  manageBtnText: { fontSize: 12, fontWeight: 'bold', color: colors.accentPrimary },
+  manageBtn: { backgroundColor: 'rgba(167, 139, 250, 0.1)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, height: 28, justifyContent: 'center' },
+  manageBtnText: { fontSize: 12, fontWeight: 'bold', color: colors.accentText },
 
-  progressTrack: { height: 6, backgroundColor: colors.bgPrimary, borderRadius: 3, overflow: 'hidden', marginBottom: 6 },
-  progressFill: { height: '100%', backgroundColor: colors.accentPrimary, borderRadius: 3 },
+  progressTrack: { height: 6, backgroundColor: colors.bgSecondary, borderRadius: 3, overflow: 'hidden', marginBottom: 6 },
+  progressFill: { height: '100%', backgroundColor: colors.accentFill, borderRadius: 3 },
   analyticsBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.glassBorder },
   analyticsBtnText: { fontSize: 12, fontWeight: 'bold', color: colors.textPrimary, marginRight: 4 },
 
-  searchBar: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.bgSecondary, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 10, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 12 },
+  searchBar: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.glass, ...shadows.glass, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 10, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 12 },
   searchInput: { flex: 1, color: colors.textPrimary, fontSize: 14 },
-  filterChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8, backgroundColor: colors.bgSecondary, marginRight: 8, borderWidth: 1, borderColor: colors.glassBorder },
-  filterChipActive: { backgroundColor: colors.accentPrimary, borderColor: colors.accentPrimary },
+  filterChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, backgroundColor: colors.bgSecondary, marginRight: 8, borderWidth: 1, borderColor: colors.glassBorder },
+  filterChipActive: { backgroundColor: colors.accentFill, borderColor: colors.accentPrimary },
   filterChipText: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'capitalize' },
   filterChipTextActive: { color: '#fff' },
 
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
   modalOverlayCenter: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', alignItems: 'center', padding: 20 },
   modalContent: { backgroundColor: colors.bgPrimary, borderTopLeftRadius: 24, borderTopRightRadius: 24 },
-  manageModal: { backgroundColor: colors.bgSecondary, borderRadius: 24, width: '100%', maxWidth: 360, borderWidth: 1, borderColor: colors.glassBorder },
+  manageModal: { backgroundColor: colors.bgPrimary, borderRadius: 24, width: '100%', maxWidth: 360, borderWidth: 1, borderColor: colors.glassBorder },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: colors.glassBorder },
   modalTitle: { fontSize: 18, fontWeight: 'bold', color: colors.textPrimary },
   
-  createOption: { flex: 1, backgroundColor: colors.bgSecondary, padding: 20, borderRadius: 16, alignItems: 'center', borderWidth: 1, borderColor: colors.glassBorder },
+  createOption: { flex: 1, backgroundColor: colors.glass, ...shadows.glass, padding: 20, borderRadius: 16, alignItems: 'center', borderWidth: 1, borderColor: colors.glassBorder },
   createIconBg: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
   createOptionText: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary },
 
-  actionBtn: { flexDirection: 'row', alignItems: 'center', padding: 12, backgroundColor: colors.bgPrimary, borderRadius: 12 },
+  actionBtn: { flexDirection: 'row', alignItems: 'center', padding: 12, backgroundColor: colors.bgSecondary, borderRadius: 20 },
   actionIconBg: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
   actionText: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary },
-  confirmBtn: { flex: 1, paddingVertical: 14, borderRadius: 12, alignItems: 'center' },
+  confirmBtn: { flex: 1, paddingVertical: 14, borderRadius: 20, alignItems: 'center' },
 });

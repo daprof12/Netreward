@@ -1,6 +1,7 @@
+import { confirmAction } from '@/lib/confirm';
 import { useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ChevronLeft, Target, Calendar, DollarSign, RefreshCw, Calculator, ArrowRight, X, MapPin, ChevronDown } from 'lucide-react';
+import { ChevronLeft, Target, Calendar, DollarSign, RefreshCw, Calculator, ArrowRight, X, MapPin, ChevronDown, Star, Edit3 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useSpStore, type SpCampaign, type TargetLocation } from '@/stores/useSpStore';
@@ -37,7 +38,7 @@ export default function CreateCampaign() {
     }
 
     // Check the live profile status instead of stale metadata
-    if (profile && profile.kyc_status !== 'verified') {
+    if (profile && profile.kyc_sp_status !== 'verified') {
       showToast('You must complete KYC verification before creating a campaign.', 'danger');
       navigate('/settings/kyc', { replace: true, state: { targetRole: 'sp' } });
     }
@@ -55,6 +56,8 @@ export default function CreateCampaign() {
   const startDate = draft.startDate;
   const endDate = draft.endDate;
   const isRecurring = draft.isRecurring;
+  const isFeatured = draft.isFeatured;
+  const customTargetIncentiveUsd = draft.customTargetIncentiveUsd;
 
   const setServiceId = (val: string) => updateCampaignDraft({ serviceId: val });
   const setName = (val: string) => updateCampaignDraft({ name: val });
@@ -63,26 +66,40 @@ export default function CreateCampaign() {
   const setStartDate = (val: string) => updateCampaignDraft({ startDate: val });
   const setEndDate = (val: string) => updateCampaignDraft({ endDate: val });
   const setIsRecurring = (val: boolean) => updateCampaignDraft({ isRecurring: val });
+  const setIsFeatured = (val: boolean) => updateCampaignDraft({ isFeatured: val });
+  const setCustomTargetIncentiveUsd = (val: number | '') => updateCampaignDraft({ customTargetIncentiveUsd: val });
 
-  const selectedService = services.find(s => s.id === serviceId);
+  const approvedServices = services.filter(s => s.verified && s.status === 'active');
+  const selectedService = approvedServices.find(s => s.id === serviceId);
 
   // Budget Calculator Logic
-  // Assuming a target incentive of $0.10 USD per unique user reached (equivalent to ~500MB of browsing data value).
+  const effectiveIncentiveUsd = (typeof customTargetIncentiveUsd === 'number' && customTargetIncentiveUsd > 0) 
+    ? customTargetIncentiveUsd 
+    : settings.targetReachCostUsd;
+
   const estimatedReach = useMemo(() => {
     if (!budgetNrt || typeof budgetNrt !== 'number') return 0;
     // (Budget in NRT * Price of NRT) / Target Cost per User Reach
-    return Math.floor((budgetNrt * settings.nrtUsdValue) / settings.targetReachCostUsd);
-  }, [budgetNrt, settings.nrtUsdValue, settings.targetReachCostUsd]);
+    return Math.floor((budgetNrt * settings.nrtUsdValue) / effectiveIncentiveUsd);
+  }, [budgetNrt, settings.nrtUsdValue, effectiveIncentiveUsd]);
 
   const removeLocation = (id: string) => {
     setTargetLocations(targetLocations.filter(l => l.id !== id));
   };
 
-  const isBudgetValid = budgetNrt && typeof budgetNrt === 'number' && budgetNrt <= (balanceNRT || 0) && budgetNrt > 0;
+  const totalRequiredNrt = (budgetNrt || 0) + (isFeatured ? settings.featuredCampaignFeeNrt : 0);
+  const isBudgetValid = budgetNrt && typeof budgetNrt === 'number' && totalRequiredNrt <= (balanceNRT || 0) && budgetNrt > 0;
   const canCreate = selectedService && name.trim() && targetLocations.length > 0 && isBudgetValid && startDate && endDate;
 
   const handleCreate = async () => {
     if (!canCreate) return;
+    const fee = isFeatured ? Number(settings.featuredCampaignFeeNrt) || 0 : 0;
+    if (!(await confirmAction({
+      title: 'Launch this campaign?',
+      message: 'The budget leaves your wallet now and is kept for this campaign. When you stop it, what was not earned comes back to you.',
+      details: [['Budget', `${Number(budgetNrt).toLocaleString()} NRT`], ...(fee > 0 ? [['Featured, not returned', `${fee.toLocaleString()} NRT`] as [string, string]] : []), ['Runs', `${startDate} – ${isRecurring ? 'until you stop it' : endDate}`]],
+      confirmLabel: 'Launch',
+    }))) return;
     setIsSubmitting(true);
     
     try {
@@ -95,7 +112,10 @@ export default function CreateCampaign() {
         startDate,
         endDate,
         isRecurring,
-        country: targetLocations[0]?.name?.split(',').pop()?.trim()
+        country: targetLocations[0]?.name?.split(',').pop()?.trim(),
+        isFeatured,
+        featuredFeeNrt: isFeatured ? settings.featuredCampaignFeeNrt : 0,
+        customTargetIncentiveUsd: (typeof customTargetIncentiveUsd === 'number' && customTargetIncentiveUsd > 0) ? customTargetIncentiveUsd : null
       });
       showToast('Campaign successfully launched!', 'success');
       navigate(-1);
@@ -109,7 +129,7 @@ export default function CreateCampaign() {
     <div className="min-h-screen bg-bg-primary pb-24">
       {/* Header */}
       <div className="sticky top-0 z-50 bg-bg-primary/80 backdrop-blur-lg border-b border-glass-border px-4 py-4 flex items-center justify-between">
-        <button 
+        <button aria-label="Back" 
           onClick={() => navigate(-1)}
           className="w-10 h-10 flex items-center justify-center rounded-full bg-bg-secondary text-text-primary hover:bg-glass-bg transition-colors"
         >
@@ -128,9 +148,11 @@ export default function CreateCampaign() {
         <div className="space-y-4">
           <div>
             <label className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-2 block">Select Verified Service</label>
-            {services.length === 0 ? (
+            {approvedServices.length === 0 ? (
               <div className="p-4 rounded-xl border border-glass-border bg-bg-secondary text-text-secondary text-sm text-center">
-                You need to create a Service first before launching a campaign.
+                {services.length === 0
+                  ? 'You need to create a Service first before launching a campaign.'
+                  : 'Your service is waiting for approval. You can launch a campaign once an admin approves it.'}
               </div>
             ) : (
               <div className="relative">
@@ -150,7 +172,7 @@ export default function CreateCampaign() {
                       exit={{ opacity: 0, y: -10 }}
                       className="absolute z-10 w-full mt-2 bg-bg-primary border border-glass-border rounded-xl shadow-2xl max-h-60 overflow-y-auto"
                     >
-                      {services.map(s => (
+                      {approvedServices.map(s => (
                         <button
                           key={s.id}
                           type="button"
@@ -169,7 +191,7 @@ export default function CreateCampaign() {
 
           <div>
             <label className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-2 block">Campaign Name</label>
-            <input 
+            <input aria-label="Campaign Name" 
               type="text" 
               value={name}
               onChange={e => setName(e.target.value)}
@@ -199,7 +221,7 @@ export default function CreateCampaign() {
               {targetLocations.map((loc) => (
                 <div key={loc.id} className="flex items-center gap-1.5 bg-bg-secondary border border-glass-border px-3 py-1.5 rounded-full text-xs font-medium">
                   {loc.name.split(',')[0]} <span className="text-accent-primary">(+{loc.radiusKm}km)</span>
-                  <button onClick={() => removeLocation(loc.id!)} className="text-text-secondary hover:text-destructive transition-colors">
+                  <button aria-label="Remove" onClick={() => removeLocation(loc.id!)} className="text-text-secondary hover:text-destructive transition-colors">
                     <X size={14} />
                   </button>
                 </div>
@@ -275,12 +297,73 @@ export default function CreateCampaign() {
               <div>
                 <p className="text-xs font-bold text-accent-primary uppercase tracking-wider mb-1">Est. Users Reached</p>
                 <p className="text-2xl font-bold text-text-primary">{estimatedReach.toLocaleString()}</p>
+                {typeof customTargetIncentiveUsd === 'number' && customTargetIncentiveUsd > 0 && (
+                  <p className="text-[10px] text-accent-primary mt-1">Based on custom incentive: ${customTargetIncentiveUsd}</p>
+                )}
               </div>
               <div className="w-12 h-12 rounded-full bg-accent-primary/20 flex items-center justify-center text-accent-primary">
                 <Target size={24} />
               </div>
             </motion.div>
           )}
+
+          {/* Advanced Configurations */}
+          <div className="pt-2 border-t border-glass-border/50 mt-4 space-y-4">
+            <h4 className="text-xs font-bold text-text-secondary uppercase tracking-wider flex items-center gap-1.5">
+              <Edit3 size={14} /> Advanced Configuration (Optional)
+            </h4>
+
+            {/* Custom Target Incentive */}
+            <div>
+              <label className="text-xs font-semibold text-text-primary mb-1 block">Custom Target User Incentive (USD)</label>
+              <div className="flex items-center gap-3">
+                <span className="text-sm font-bold text-text-secondary">$</span>
+                <input aria-label="Custom Target User Incentive (USD)" 
+                  type="number"
+                  step="0.01"
+                  value={customTargetIncentiveUsd}
+                  onChange={e => {
+                    const val = e.target.value;
+                    if (val === '') { setCustomTargetIncentiveUsd(''); return; }
+                    const num = parseFloat(val);
+                    if (!isNaN(num)) setCustomTargetIncentiveUsd(num);
+                  }}
+                  placeholder={`Default: ${settings.targetReachCostUsd}`}
+                  className="flex-1 bg-bg-secondary border border-glass-border rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-accent-primary"
+                />
+              </div>
+              <p className="text-[10px] text-text-secondary mt-1">
+                Increase the incentive value to attract users faster. By default, it costs ~${settings.targetReachCostUsd} to acquire 1 user engagement.
+              </p>
+            </div>
+
+            {/* Featured Toggle */}
+            <div className="flex items-start gap-3 bg-bg-secondary border border-glass-border rounded-xl p-3">
+              <div className="mt-0.5">
+                <button role="switch" aria-checked={isFeatured} aria-label="Featured campaign"
+                  type="button"
+                  onClick={() => setIsFeatured(!isFeatured)}
+                  className={`w-10 h-5 rounded-full relative transition-colors ${isFeatured ? 'bg-accent-primary' : 'bg-glass-border'}`}
+                >
+                  <span className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white transition-transform ${isFeatured ? 'translate-x-5' : 'translate-x-0'}`} />
+                </button>
+              </div>
+              <div className="flex-1">
+                <p className="text-sm font-bold text-text-primary flex items-center gap-1.5">
+                  <Star size={14} className={isFeatured ? 'text-amber-400 fill-amber-400' : 'text-text-secondary'} />
+                  Feature this Campaign
+                </p>
+                <p className="text-xs text-text-secondary leading-relaxed mt-0.5">
+                  Pin your campaign to the top of the Available tab for {settings.featuredDurationDays} days to maximize visibility.
+                </p>
+                {isFeatured && (
+                  <p className="text-[10px] font-bold text-amber-500 mt-1 flex items-center gap-1">
+                    <DollarSign size={10} /> Extra Fee: {settings.featuredCampaignFeeNrt} NRT
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
         </div>
 
         {/* Schedule */}
@@ -304,7 +387,7 @@ export default function CreateCampaign() {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-1 block">Start Date</label>
-              <input 
+              <input aria-label="Start Date" 
                 type="date" 
                 value={startDate}
                 onChange={e => setStartDate(e.target.value)}
@@ -313,7 +396,7 @@ export default function CreateCampaign() {
             </div>
             <div>
               <label className="text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-1 block">End Date</label>
-              <input 
+              <input aria-label="End Date" 
                 type="date" 
                 value={endDate}
                 onChange={e => setEndDate(e.target.value)}

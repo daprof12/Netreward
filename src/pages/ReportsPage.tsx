@@ -6,6 +6,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { useToastStore } from '@/stores/useToastStore';
 import { usePageTitle } from '@/hooks/usePageTitle';
+import { buildReportCsv, EARNING_TYPES } from '@/lib/reportCsv';
 
 interface Report {
   id: string;
@@ -47,9 +48,19 @@ export default function ReportsPage() {
       .from('country_tax_rates')
       .select('*')
       .eq('country_code', profile.country.toUpperCase())
-      .single();
+      .maybeSingle();
     setTaxRate(data);
   }
+
+  const downloadReport = async (type: string, from: string, to: string) => {
+    const csv = await buildReportCsv(type, profile!.id, from, to);
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `netreward_${type}_${from.slice(0, 7)}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
 
   const handleGenerateReport = async (type: string) => {
     setIsGenerating(true);
@@ -57,17 +68,17 @@ export default function ReportsPage() {
       // Fetch real earnings/spending totals from transactions table
       const now = new Date();
       const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
-      const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString();
+      const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1).toISOString();
 
       const { data: txData } = await supabase
         .from('transactions')
         .select('tx_type, amount')
         .eq('user_id', profile?.id)
         .gte('created_at', startOfMonth)
-        .lte('created_at', endOfMonth);
+        .lt('created_at', endOfMonth);
 
       const totalEarnings = (txData || [])
-        .filter(t => Number(t.amount) > 0)
+        .filter(t => EARNING_TYPES.includes(t.tx_type))
         .reduce((sum, t) => sum + Number(t.amount), 0);
 
       const totalWithdrawals = (txData || [])
@@ -78,7 +89,9 @@ export default function ReportsPage() {
       const taxPct = taxRate?.tax_percentage || 0;
 
       const reportMetadata = {
-        date_range: `${new Date(startOfMonth).toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })} - ${new Date(endOfMonth).toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })}`,
+        from: startOfMonth,
+        to: endOfMonth,
+        date_range: `${new Date(startOfMonth).toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })} - ${new Date(+new Date(endOfMonth) - 1).toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })}`,
         tax_applied: taxPct,
         tax_label: taxRate?.tax_label || 'VAT',
         total_earnings: Number(reportTotal.toFixed(4)),
@@ -92,10 +105,11 @@ export default function ReportsPage() {
         format: 'csv',
         status: 'completed',
         metadata: reportMetadata,
-        download_url: '#' // Actual CSV generation can be done via Edge Function
+        download_url: null // the file is built from the records each time it is downloaded
       });
 
       if (error) throw error;
+      await downloadReport(type, startOfMonth, endOfMonth);
       showToast(`${type.replace('_', ' ')} report generated successfully`, 'success');
       fetchReports();
     } catch (err: any) {
@@ -114,7 +128,7 @@ export default function ReportsPage() {
   return (
     <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="space-y-6 p-4 pt-8 pb-24">
       <div className="flex items-center gap-3 mb-2">
-        <button onClick={() => navigate(-1)} className="p-2 bg-bg-secondary rounded-full">
+        <button aria-label="Back" onClick={() => navigate(-1)} className="p-2 bg-bg-secondary rounded-full">
           <ChevronLeft size={20} />
         </button>
         <div>
@@ -187,9 +201,12 @@ export default function ReportsPage() {
                      <p className="text-[10px] font-bold text-text-secondary uppercase">Tax Rate</p>
                      <p className="text-xs font-black">{report.metadata?.tax_applied}% {report.metadata?.tax_label}</p>
                   </div>
-                  <a href={report.download_url || '#'} className="p-2 bg-bg-secondary hover:bg-accent-primary hover:text-white rounded-lg transition-all">
+                  <button aria-label="Download"
+                    disabled={!report.metadata?.from}
+                    onClick={() => downloadReport(report.report_type, report.metadata.from, report.metadata.to).catch(err => showToast(err.message, 'danger'))}
+                    className="disabled:opacity-40 p-2 bg-bg-secondary hover:bg-accent-primary hover:text-white rounded-lg transition-all">
                     <Download size={16} />
-                  </a>
+                  </button>
                 </div>
               </div>
             );

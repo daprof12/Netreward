@@ -28,13 +28,13 @@
   --bg-secondary: #F6F8FA;
   --bg-card: #FFFFFF;
   --text-primary: #1A1A2E;
-  --text-secondary: #6B7280;
-  --accent-primary: #10B981;
-  --accent-primary-rgb: 16, 185, 129;
+  --text-secondary: #5B6472;
+  --accent-primary: #047857; /* white text on it, and it as text on white, both reach 4.5:1 */
+  --accent-primary-rgb: 4, 120, 87;
   --green-500: #10B981;
   --emerald-500: #10B981;
   --glass-bg: rgba(255,255,255,0.7);
-  --glass-border: rgba(255,255,255,0.2);
+  --glass-border: rgba(15,23,42,0.1);
 }
 
 .dark {
@@ -124,6 +124,7 @@
   .glass {
     @apply bg-glass-bg backdrop-blur-xl border border-glass-border shadow-[0_4px_30px_rgba(0,0,0,0.1)];
   }
+  .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
   .text-gradient {
     background: linear-gradient(135deg, var(--accent-primary), #6EE7B7);
     -webkit-background-clip: text;
@@ -140,6 +141,97 @@
   .scrollbar-none {
     -ms-overflow-style: none;
     scrollbar-width: none;
+  }
+}
+
+/* Coloured text. The bright shades were picked for the dark theme and cannot be read on white, so each theme gets its own.
+   Boxes that are dark in both themes (code, maps) keep the bright ones. An element with its own colour uses .ink with --c. */
+@layer utilities {
+  /* White text needs a deeper green than the dark theme's accent. */
+  :where(.dark) :is(.bg-accent-primary, .bg-primary, .btn-primary):not(:hover) { background-color: #047f5b; }
+  :where(.dark) :is(.bg-accent-primary, .bg-primary):hover:not([class*="hover:bg-"]) { background-color: #047f5b; }
+  /* Grey badges (ended, rejected, draft) */
+  :where(:root:not(.dark)) :is(.text-gray-400, .text-gray-500, .text-zinc-400):is([class*="bg-gray-400/"], [class*="bg-gray-500/"], [class*="bg-zinc-500/"]) { color: #4b5563; }
+  :where(.dark) :is(.text-gray-400, .text-gray-500, .text-zinc-400):is([class*="bg-gray-400/"], [class*="bg-gray-500/"], [class*="bg-zinc-500/"]) { color: #cbd5e1; }
+  :where(:root:not(.dark)) .text-destructive { color: #b91c1c; }
+  :where(.dark) .text-destructive { color: #f87171; }
+  :where(:root:not(.dark)) :is(.text-amber-300, .text-amber-400, .text-amber-500, .text-amber-600):not(:where([class*="bg-[#0"] *)) { color: #92400e; }
+  :where(:root:not(.dark)) :is(.text-yellow-300, .text-yellow-400, .text-yellow-500, .text-yellow-600):not(:where([class*="bg-[#0"] *)) { color: #854d0e; }
+  :where(:root:not(.dark)) :is(.text-orange-300, .text-orange-400, .text-orange-500, .text-orange-600):not(:where([class*="bg-[#0"] *)) { color: #9a3412; }
+  :where(:root:not(.dark)) :is(.text-green-300, .text-green-400, .text-green-500, .text-green-600):not(:where([class*="bg-[#0"] *)) { color: #166534; }
+  :where(:root:not(.dark)) :is(.text-emerald-300, .text-emerald-400, .text-emerald-500, .text-emerald-600):not(:where([class*="bg-[#0"] *)) { color: #065f46; }
+  :where(:root:not(.dark)) :is(.text-teal-300, .text-teal-400, .text-teal-500, .text-teal-600):not(:where([class*="bg-[#0"] *)) { color: #115e59; }
+  :where(:root:not(.dark)) :is(.text-cyan-300, .text-cyan-400, .text-cyan-500, .text-cyan-600):not(:where([class*="bg-[#0"] *)) { color: #155e75; }
+  :where(:root:not(.dark)) :is(.text-sky-300, .text-sky-400, .text-sky-500, .text-sky-600):not(:where([class*="bg-[#0"] *)) { color: #075985; }
+  :where(:root:not(.dark)) :is(.text-blue-300, .text-blue-400, .text-blue-500, .text-blue-600):not(:where([class*="bg-[#0"] *)) { color: #1d4ed8; }
+  :where(:root:not(.dark)) :is(.text-indigo-300, .text-indigo-400, .text-indigo-500, .text-indigo-600):not(:where([class*="bg-[#0"] *)) { color: #4338ca; }
+  :where(:root:not(.dark)) :is(.text-violet-300, .text-violet-400, .text-violet-500, .text-violet-600):not(:where([class*="bg-[#0"] *)) { color: #6d28d9; }
+  :where(:root:not(.dark)) :is(.text-purple-300, .text-purple-400, .text-purple-500, .text-purple-600):not(:where([class*="bg-[#0"] *)) { color: #7e22ce; }
+  :where(:root:not(.dark)) :is(.text-pink-300, .text-pink-400, .text-pink-500, .text-pink-600):not(:where([class*="bg-[#0"] *)) { color: #9d174d; }
+  :where(:root:not(.dark)) :is(.text-rose-300, .text-rose-400, .text-rose-500, .text-rose-600):not(:where([class*="bg-[#0"] *)) { color: #be123c; }
+  :where(:root:not(.dark)) :is(.text-red-300, .text-red-400, .text-red-500, .text-red-600):not(:where([class*="bg-[#0"] *)) { color: #b91c1c; }
+  :where(:root:not(.dark)) :is(.text-lime-300, .text-lime-400, .text-lime-500, .text-lime-600):not(:where([class*="bg-[#0"] *)) { color: #3f6212; }
+  :where(.dark) :is(.text-amber-500, .text-amber-600) { color: #fbbf24; }
+  :where(.dark) :is(.text-yellow-500, .text-yellow-600) { color: #facc15; }
+  :where(.dark) :is(.text-orange-500, .text-orange-600) { color: #fb923c; }
+  :where(.dark) :is(.text-green-500, .text-green-600) { color: #4ade80; }
+  :where(.dark) :is(.text-emerald-500, .text-emerald-600) { color: #34d399; }
+  :where(.dark) :is(.text-teal-500, .text-teal-600) { color: #2dd4bf; }
+  :where(.dark) :is(.text-cyan-500, .text-cyan-600) { color: #22d3ee; }
+  :where(.dark) :is(.text-sky-500, .text-sky-600) { color: #38bdf8; }
+  :where(.dark) :is(.text-blue-500, .text-blue-600) { color: #60a5fa; }
+  :where(.dark) :is(.text-indigo-500, .text-indigo-600) { color: #a5b4fc; }
+  :where(.dark) :is(.text-violet-500, .text-violet-600) { color: #a78bfa; }
+  :where(.dark) :is(.text-purple-500, .text-purple-600) { color: #c084fc; }
+  :where(.dark) :is(.text-pink-500, .text-pink-600) { color: #f472b6; }
+  :where(.dark) :is(.text-rose-500, .text-rose-600) { color: #fb7185; }
+  :where(.dark) :is(.text-red-500, .text-red-600) { color: #f87171; }
+  :where(.dark) :is(.text-lime-500, .text-lime-600) { color: #a3e635; }
+  :where(:root:not(.dark)) .text-accent-primary { color: #03664A; }
+  :where(.dark) .text-accent-primary { color: #34D399; }
+  .ink { color: color-mix(in oklab, var(--c) 62%, #000); }
+  .dark .ink { color: color-mix(in oklab, var(--c) 68%, #fff); }
+  /* White words need a deeper button than a plain dot or bar does. */
+  .text-white:is(.bg-green-500, .bg-emerald-500) { background-color: #047857; }
+  .text-white.bg-amber-500 { background-color: #B45309; }
+  .text-white.bg-orange-500 { background-color: #C2410C; }
+  .text-white.bg-blue-500 { background-color: #2563EB; }
+  .text-white.bg-red-500 { background-color: #DC2626; }
+}
+
+/* The buttons of the app. Always at least 44px high, so they are easy to hit with a thumb. */
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 min-h-11 px-5 py-2.5 rounded-xl text-sm font-bold transition active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none;
+  }
+  /* Stat cards: two beside each other on a phone. An odd last card takes the whole row. */
+  .stat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+  .stat-grid > * { min-width: 0; overflow-wrap: anywhere; }
+  @media (width < 48rem) { .stat-grid > :last-child:nth-child(odd) { grid-column: 1 / -1; } }
+  .btn-primary { @apply bg-accent-primary text-white hover:brightness-110; }
+  .btn-secondary { @apply bg-bg-secondary text-text-primary border border-glass-border hover:bg-glass-border; }
+  .btn-danger { background: #DC2626; @apply text-white hover:brightness-110; }
+}
+
+/* A clear ring for people who use the keyboard. */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+@keyframes appear { from { opacity: 0 } to { opacity: 1 } }
+/* A short fade between pages. No movement: that would break bars that stick to the screen. */
+/* Pages slide in from the side; without this the page could be scrolled sideways while they do. */
+.page-in { overflow-x: clip; animation: appear 0.16s ease-out; }
+.appear-late { animation: appear 0.2s ease-out 0.15s both; }
+
+/* For people who asked their device for less motion. Framer Motion follows the same setting in App. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 

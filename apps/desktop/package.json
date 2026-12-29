@@ -1,12 +1,13 @@
 {
   "name": "netreward-desktop",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "NetReward Desktop — Earn NRT rewards from your network data",
+  "author": "NetReward",
   "main": "main/main.js",
   "scripts": {
     "dev": "concurrently \"npm run dev:renderer\" \"wait-on http://localhost:5173 && electron . --dev\"",
     "dev:renderer": "cd ../../ && npm run dev",
-    "prebuild": "cd ../../ && npm run build && cd apps/desktop && rm -rf dist && cp -R ../../dist ./dist",
+    "prebuild": "npm --prefix ../.. run build:desktop && node -e \"const f=require('fs');f.rmSync('dist',{recursive:true,force:true});f.cpSync('../../dist','dist',{recursive:true})\"",
     "build": "tsc -p tsconfig.json && electron-builder",
     "build:win": "npm run prebuild && tsc -p tsconfig.json && electron-builder --win",
     "build:mac": "npm run prebuild && tsc -p tsconfig.json && electron-builder --mac",
@@ -25,7 +26,9 @@
       "main/**/*.js",
       "preload/**/*.js",
       "assets/**/*",
-      "dist/**/*"
+      "dist/**/*",
+      "!dist/wrangler.json",
+      "!dist/test-gaming.html"
     ],
     "win": {
       "target": [

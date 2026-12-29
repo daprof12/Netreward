@@ -39,7 +39,7 @@ export default function NotificationBell() {
 
   return (
     <div className="relative" ref={dropdownRef}>
-      <button 
+      <button aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} new` : 'Notifications'} aria-expanded={isOpen}
         onClick={() => setIsOpen(!isOpen)}
         className="relative p-2 bg-bg-secondary rounded-full hover:bg-glass-bg transition-colors"
       >

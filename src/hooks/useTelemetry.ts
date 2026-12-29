@@ -3,6 +3,7 @@ import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useSpStore } from '@/stores/useSpStore';
 import { useIspStore } from '@/stores/useIspStore';
+import { useStoreStore } from '@/stores/useStoreStore';
 
 // Heatmap Data Type
 export interface HeatmapData {
@@ -27,9 +28,6 @@ export interface SpTelemetry {
 export interface IspTelemetry {
   date: string;
   node_name: string;
-  avg_latency_ms: number;
-  packet_loss_pct: number;
-  uptime_pct: number;
   active_users: number;
 }
 
@@ -37,6 +35,7 @@ export function useTelemetry() {
   const { user, profile, active_role } = useAuthStore();
   const spProfileId = useSpStore(state => state.profileId);
   const ispProfileId = useIspStore(state => state.profileId);
+  const storeProfileId = useStoreStore(state => state.profileId);
 
   // 1. User Earnings Heatmap
   const { data: userHeatmap, isLoading: isUserHeatmapLoading } = useQuery({
@@ -121,6 +120,39 @@ export function useTelemetry() {
     enabled: !!profile?.id && !!ispProfileId && active_role === 'isp',
   });
 
+  // 6. Store Platform Activity Heatmap (reuses SP heatmap RPC with store profile ID)
+  const { data: storeHeatmap, isLoading: isStoreHeatmapLoading } = useQuery({
+    queryKey: ['storeHeatmap', storeProfileId, active_role],
+    queryFn: async () => {
+      if (!storeProfileId || active_role !== 'store') return [];
+      const { data, error } = await supabase
+        .rpc('get_sp_platform_activity_heatmap', { p_sp_id: storeProfileId });
+      if (error) throw error;
+      return data?.map((d: any) => ({
+        activity_date: d.activity_date,
+        intensity: d.intensity,
+        value: d.nrt_distributed
+      })) as HeatmapData[];
+    },
+    enabled: !!profile?.id && !!storeProfileId && active_role === 'store',
+  });
+
+  // 7. Store Telemetry (reuses SP telemetry RPC with store profile ID)
+  const { data: storeTelemetry, isLoading: isStoreTelemetryLoading } = useQuery({
+    queryKey: ['storeTelemetry', storeProfileId, active_role],
+    queryFn: async () => {
+      if (!storeProfileId || active_role !== 'store') return [];
+      const { data, error } = await supabase
+        .rpc('get_sp_telemetry_insights', {
+          p_sp_id: storeProfileId,
+          p_days: 30
+        });
+      if (error) throw error;
+      return data as SpTelemetry[];
+    },
+    enabled: !!profile?.id && !!storeProfileId && active_role === 'store',
+  });
+
   return {
     userHeatmap,
     isUserHeatmapLoading,
@@ -131,6 +163,10 @@ export function useTelemetry() {
     spTelemetry,
     isSpTelemetryLoading,
     ispTelemetry,
-    isIspTelemetryLoading
+    isIspTelemetryLoading,
+    storeHeatmap,
+    isStoreHeatmapLoading,
+    storeTelemetry,
+    isStoreTelemetryLoading
   };
 }

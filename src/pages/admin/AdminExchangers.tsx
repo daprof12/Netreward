@@ -1,351 +1,100 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Edit2, Trash2, X, Users, Coins, Activity, Plus, Upload, ImageIcon, Search, Loader2, RefreshCw } from 'lucide-react';
-import LocationSearch from '@/components/LocationSearch';
+import { useState, type FormEvent } from 'react';
+import { ExternalLink, ImagePlus, Pencil, Plus, Trash2 } from 'lucide-react';
+import { btn, Facts, List, PageHead, Stats, Tag, Two, Window, type Tone } from '@/components/admin/list';
+import { count, useRows, words } from '@/lib/adminList';
 import { exchangerApi, type DbExchanger } from '@/lib/adminApi';
-import { useToastStore } from '@/stores/useToastStore';
+import { confirmAction } from '@/lib/confirm';
+import { COUNTRIES } from '@/lib/countries';
+import { webLink } from '@/lib/links';
 import { supabase } from '@/lib/supabase';
+import { message, nrt, readNumber, ui, when } from '@/lib/treasury';
+import { useToastStore } from '@/stores/useToastStore';
 import { usePageTitle } from '@/hooks/usePageTitle';
 
-const STATUS_COLORS: Record<string, string> = { verified: '#10B981', pending: '#F59E0B', suspended: '#EF4444' };
-
-const EMPTY_FORM = {
-  name: '', email: '', country: '', volume_24h: 0, rating: 5, trading_limit: 10000,
-  status: 'pending' as const, logo_url: '', website_url: '', description: '', badge: '', badge_color: ''
-};
+const STATUS: Record<string, [string, Tone]> = { verified: ['Shown to people', 'good'], pending: ['Not checked yet', 'warn'], suspended: ['Suspended', 'bad'] };
+const COLOURS: [string, string][] = [['', 'No colour'], ['bg-blue-500/10 text-blue-500', 'Blue'], ['bg-emerald-500/10 text-emerald-500', 'Green'], ['bg-amber-500/10 text-amber-500', 'Amber'], ['bg-red-500/10 text-red-500', 'Red'], ['bg-purple-500/10 text-purple-500', 'Purple']];
+const Status = ({ s }: { s: string }) => { const [l, t] = STATUS[s] ?? [words(s), 'plain' as Tone]; return <Tag tone={t}>{l}</Tag>; };
+const Logo = ({ x }: { x: { logo_url?: string | null; name?: string } }) => <span className="w-10 h-10 rounded-xl bg-bg-secondary border border-glass-border flex items-center justify-center overflow-hidden shrink-0 font-bold" aria-hidden="true">{x.logo_url ? <img src={x.logo_url} alt="" className="w-full h-full object-cover" /> : x.name?.[0]?.toUpperCase() ?? '?'}</span>;
 
 export default function AdminExchangers() {
   usePageTitle('Admin — Exchangers');
   const { showToast } = useToastStore();
-  const [exchangers, setExchangers] = useState<DbExchanger[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [editEx, setEditEx] = useState<DbExchanger | null>(null);
-  const [isCreating, setIsCreating] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [search, setSearch] = useState('');
-  const [countryFilter, setCountryFilter] = useState('Global');
-  const [form, setForm] = useState(EMPTY_FORM);
-
-  const fetchData = useCallback(async () => {
-    setLoading(true);
-    try {
-      const data = await exchangerApi.fetchAll();
-      setExchangers(data);
-    } catch (e: any) { console.error('Fetch exchangers:', e); }
-    finally { setLoading(false); }
-  }, []);
-
-  useEffect(() => { fetchData(); }, [fetchData]);
-
-  const allCountries = useMemo(() => {
-    const c = new Set(exchangers.map(ex => ex.country));
-    return ['All', ...Array.from(c).sort()];
-  }, [exchangers]);
-
-  const filtered = useMemo(() => exchangers.filter(ex => {
-    const q = search.toLowerCase();
-    const matchQ = !q || ex.name.toLowerCase().includes(q) || (ex.email || '').toLowerCase().includes(q);
-    const matchCountry = countryFilter === 'Global' || ex.country === countryFilter;
-    return matchQ && matchCountry;
-  }), [exchangers, search, countryFilter]);
-
-  const handleSave = async () => {
-    setSaving(true);
-    try {
-      if (isCreating) {
-        const { name, email, country, volume_24h, rating, trading_limit, status, logo_url, website_url, description, badge, badge_color } = form;
-        const created = await exchangerApi.create({ name, email, country, volume_24h, rating, trading_limit, status, logo_url, website_url, description, badge, badge_color, updated_at: new Date().toISOString() });
-        setExchangers(prev => [created, ...prev]);
-        showToast('Exchanger added successfully.', 'success');
-        setIsCreating(false);
-        setForm(EMPTY_FORM);
-      } else if (editEx) {
-        await exchangerApi.update(editEx.id, editEx);
-        setExchangers(prev => prev.map(e => e.id === editEx.id ? editEx : e));
-        showToast('Exchanger updated.', 'success');
-        setEditEx(null);
-      }
-    } catch (e: any) {
-      showToast(e.message || 'Operation failed', 'error');
-    } finally { setSaving(false); }
+  const data = useRows(exchangerApi.fetchAll), rows = data.rows ?? [], [picked, setPicked] = useState<Record<string, string>>({});
+  const [openId, setOpenId] = useState<string | null>(null), [edit, setEdit] = useState<Partial<DbExchanger> | null>(null);
+  const x = rows.find(r => r.id === openId) ?? null, n = (s: string) => rows.filter(r => r.status === s).length;
+  const run = async (what: () => Promise<unknown>, done: string) => { try { await what(); showToast(done, 'success'); await data.reload(); return true; } catch (e) { showToast(message(e), 'error'); return false; } };
+  const status = async (r: DbExchanger, to: DbExchanger['status']) => {
+    if (!(await confirmAction({ title: to === 'verified' ? `Show ${r.name} to people?` : `Suspend ${r.name}?`, message: to === 'verified' ? 'The app says that NetReward checked it. Do this only after you did.' : 'People no longer see it in the app.', confirmLabel: to === 'verified' ? 'Yes, I checked it' : 'Suspend', danger: to !== 'verified' }))) return;
+    await run(() => exchangerApi.update(r.id, { status: to }), to === 'verified' ? 'Shown to people.' : 'Suspended.');
   };
-
-  const handleDelete = async (ex: DbExchanger) => {
-    if (!confirm(`Remove exchanger "${ex.name}"?`)) return;
-    try {
-      await exchangerApi.delete(ex.id);
-      setExchangers(prev => prev.filter(e => e.id !== ex.id));
-      showToast('Exchanger removed.', 'success');
-    } catch (e: any) { showToast(e.message || 'Delete failed', 'error'); }
-  };
-
-  const handleStatusChange = async (ex: DbExchanger, newStatus: string) => {
-    try {
-      await exchangerApi.update(ex.id, { status: newStatus as any });
-      setExchangers(prev => prev.map(e => e.id === ex.id ? { ...e, status: newStatus as any } : e));
-      showToast(`Exchanger ${newStatus}.`, 'success');
-    } catch (e: any) { showToast(e.message || 'Update failed', 'error'); }
-  };
-
-  const handleLogoUpload = async (file: File) => {
-    try {
-      const ext = file.name.split('.').pop();
-      const path = `exchanger-logos/${Date.now()}.${ext}`;
-      const { error } = await supabase.storage.from('kyc-documents').upload(path, file, { upsert: true });
-      if (error) throw error;
-      const { data: urlData } = supabase.storage.from('kyc-documents').getPublicUrl(path);
-      return urlData.publicUrl;
-    } catch (e: any) { showToast('Logo upload failed', 'error'); return null; }
-  };
-
+  const remove = async (r: DbExchanger) => { if (await confirmAction({ title: `Delete ${r.name}?`, message: 'It is removed for good. Suspend it to only hide it.', confirmLabel: 'Delete', danger: true }) && await run(() => exchangerApi.delete(r.id), 'Exchanger deleted.')) setOpenId(null); };
   return (
-    <motion.div className="space-y-5" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-black">Exchangers</h1>
-          <p className="text-sm text-text-secondary">Manage verified exchanger accounts</p>
-        </div>
-        <div className="flex gap-2">
-          <button onClick={fetchData} className="p-2 bg-bg-secondary border border-glass-border rounded-xl hover:bg-glass-bg transition-colors" title="Refresh">
-            <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
-          </button>
-          <button
-            onClick={() => { setIsCreating(true); setForm(EMPTY_FORM); }}
-            className="flex items-center gap-2 px-4 py-2 bg-accent-primary text-white rounded-xl text-sm font-bold shadow-lg shadow-accent-primary/20 hover:opacity-90 transition-opacity"
-          >
-            <Plus size={18} /> Add Exchanger
-          </button>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
-        {[
-          { icon: Users, label: 'Total Exchangers', value: exchangers.length.toString(), color: '#3B82F6', bg: 'bg-blue-500/10' },
-          { icon: Activity, label: 'Verified', value: exchangers.filter(e => e.status === 'verified').length.toString(), color: '#10B981', bg: 'bg-emerald-500/10' },
-          { icon: Coins, label: '24H Volume', value: `${(exchangers.reduce((s, e) => s + Number(e.volume_24h || 0), 0) / 1000).toFixed(0)}K`, color: '#8b5cf6', bg: 'bg-purple-500/10' },
-        ].map(({ icon: Icon, label, value, color, bg }) => (
-          <div key={label} className="glass p-4 rounded-2xl border border-glass-border">
-            <div className={`w-9 h-9 rounded-full ${bg} flex items-center justify-center mb-2`}>
-              <Icon size={18} style={{ color }} />
-            </div>
-            <p className="text-xs text-text-secondary font-medium">{label}</p>
-            <h3 className="text-xl font-bold text-text-primary mt-0.5">{value}</h3>
+    <div className="space-y-5">
+      <PageHead title="Exchangers" sub="Companies outside NetReward where people can exchange NRT. Only checked ones are shown in the app." busy={data.busy} reload={data.reload}><button className={btn.strong} onClick={() => setEdit({ status: 'pending', country: '' })}><Plus size={16} aria-hidden="true" />Add</button></PageHead>
+      <Stats ready={!!data.rows} items={[
+        { label: 'Shown to people', value: String(n('verified')), pick: () => setPicked({ status: 'verified' }) }, { label: 'Not checked yet', value: String(n('pending')), warn: n('pending') > 0, pick: () => setPicked({ status: 'pending' }) },
+        { label: 'Suspended', value: String(n('suspended')), pick: () => setPicked({ status: 'suspended' }) }, { label: 'Countries', value: String(new Set(rows.map(r => r.country)).size) },
+      ]} />
+      <List data={data} name="Exchangers" id={r => r.id} hint="Name, email or country" picked={picked} setPicked={setPicked} find={r => [r.name, r.email, r.country, r.website_url]}
+        filters={[{ key: 'status', label: 'Status', of: r => r.status, names: s => STATUS[s]?.[0] ?? words(s) }, { key: 'country', label: 'Country', of: r => r.country || 'Unknown' }]}
+        total={r => count(r.length, 'exchanger')}
+        columns={[
+          { head: 'Exchanger', sort: r => r.name.toLowerCase(), cell: r => <span className="flex items-center gap-3"><Logo x={r} /><Two top={r.name} under={r.email} /></span> }, { head: 'Status', phone: 'side', sort: r => r.status, cell: r => <Status s={r.status} /> },
+          { head: 'Country', sort: r => r.country, cell: r => r.country || '–' }, { head: 'Limit per trade', right: true, sort: r => Number(r.trading_limit), cell: r => (Number(r.trading_limit) ? nrt(r.trading_limit) : 'None') }, { head: 'Added', phone: 'hide', sort: r => r.created_at, cell: r => when(r.created_at) },
+        ]}
+        open={r => setOpenId(r.id)}
+        file={{ name: 'netreward-exchangers', head: ['Name', 'Email', 'Country', 'Website', 'Limit NRT', 'Status', 'Added'], row: r => [r.name, r.email, r.country, r.website_url, Number(r.trading_limit), r.status, r.created_at] }}
+        empty="No exchangers yet. Add the first one." />
+      <Window open={!!x} close={() => setOpenId(null)} title={x?.name ?? 'Exchanger'}>
+        {x && <>
+          <div className="flex items-center gap-3"><Logo x={x} /><Status s={x.status} /></div>
+          {x.description && <p className="text-sm [overflow-wrap:anywhere]">{x.description}</p>}
+          <Facts rows={[['Email', x.email], ['Country', x.country], ['Website', webLink(x.website_url) ? <a className="text-accent-primary inline-flex items-center gap-1" href={webLink(x.website_url)} target="_blank" rel="noopener noreferrer nofollow">{x.website_url}<ExternalLink size={13} aria-hidden="true" /></a> : x.website_url], ['Limit per trade', Number(x.trading_limit) ? nrt(x.trading_limit) : 'None'], ['Label in the app', x.badge], ['Added', when(x.created_at)]]} />
+          <div className="flex flex-wrap gap-2">
+            {x.status !== 'verified' && <button className={btn.good} onClick={() => status(x, 'verified')}>Show to people</button>}{x.status !== 'suspended' && <button className={btn.bad} onClick={() => status(x, 'suspended')}>Suspend</button>}
+            <button className={btn.soft} onClick={() => { setEdit(x); setOpenId(null); }}><Pencil size={16} aria-hidden="true" />Edit</button><button className={`${btn.bad} sm:ml-auto`} onClick={() => remove(x)}><Trash2 size={16} aria-hidden="true" />Delete</button>
           </div>
-        ))}
-      </div>
-
-      <div className="flex gap-3">
-        <div className="relative flex-1">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" />
-          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by name or email..."
-            className="w-full bg-bg-secondary border border-glass-border rounded-xl pl-9 pr-4 py-2.5 text-sm focus:outline-none focus:border-accent-primary" />
-        </div>
-        <div className="min-w-[200px] flex-1 sm:flex-none"><LocationSearch value={countryFilter} onChange={setCountryFilter} /></div>
-      </div>
-
-      {loading ? (
-        <div className="flex items-center justify-center py-20"><Loader2 className="animate-spin text-accent-primary" size={32} /></div>
-      ) : (
-        <div className="bg-bg-card border border-glass-border rounded-xl overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-glass-border bg-bg-secondary">
-                  {['Exchanger', 'Country', 'Volume (24H)', 'Trade Limit', 'Status', 'Actions'].map(h => (
-                    <th key={h} className="text-left px-4 py-3 text-xs font-bold text-text-secondary uppercase tracking-wider">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-glass-border">
-                {filtered.map(ex => (
-                  <tr key={ex.id} className="hover:bg-bg-secondary/50 transition-colors">
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-full bg-bg-secondary flex items-center justify-center text-lg shadow-sm border border-glass-border overflow-hidden">
-                          {ex.logo_url ? <img src={ex.logo_url} className="w-full h-full object-cover" alt="" /> : '🏛️'}
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <p className="font-semibold text-text-primary">{ex.name}</p>
-                            {ex.badge && <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider ${ex.badge_color}`}>{ex.badge}</span>}
-                          </div>
-                          <p className="text-xs text-text-secondary">{ex.email}</p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-text-secondary">{ex.country}</td>
-                    <td className="px-4 py-3 font-bold text-accent-primary">{Number(ex.volume_24h).toLocaleString()} NRT</td>
-                    <td className="px-4 py-3 text-text-secondary">{Number(ex.trading_limit).toLocaleString()} NRT</td>
-                    <td className="px-4 py-3">
-                      <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase capitalize" style={{ backgroundColor: `${STATUS_COLORS[ex.status]}20`, color: STATUS_COLORS[ex.status] }}>{ex.status}</span>
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex gap-2">
-                        {ex.status === 'pending' && (
-                          <button onClick={() => handleStatusChange(ex, 'verified')}
-                            className="px-2 py-1 text-[10px] font-bold bg-green-500/10 text-green-500 rounded-md hover:bg-green-500/20 transition-colors">Verify</button>
-                        )}
-                        {ex.status !== 'suspended' && (
-                          <button onClick={() => handleStatusChange(ex, 'suspended')}
-                            className="px-2 py-1 text-[10px] font-bold bg-red-500/10 text-red-500 rounded-md hover:bg-red-500/20 transition-colors">Suspend</button>
-                        )}
-                        <button onClick={() => setEditEx({ ...ex })} className="p-1.5 text-text-secondary hover:text-accent-primary rounded-lg transition-colors"><Edit2 size={14} /></button>
-                        <button onClick={() => handleDelete(ex)} className="p-1.5 text-text-secondary hover:text-destructive rounded-lg transition-colors"><Trash2 size={14} /></button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {filtered.length === 0 && <div className="text-center py-12 text-text-secondary">{loading ? 'Loading...' : 'No exchangers found.'}</div>}
-          </div>
-        </div>
-      )}
-
-      <AnimatePresence>
-        {(editEx || isCreating) && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto"
-            onClick={() => { setEditEx(null); setIsCreating(false); }}>
-            <motion.div initial={{ scale: 0.9 }} animate={{ scale: 1 }} exit={{ scale: 0.9 }}
-              className="bg-bg-card border border-glass-border rounded-2xl w-full max-w-md my-8" onClick={e => e.stopPropagation()}>
-              <div className="p-4 border-b border-glass-border flex justify-between items-center">
-                <h3 className="font-bold">{isCreating ? 'Add New Exchanger' : 'Edit Exchanger'}</h3>
-                <button onClick={() => { setEditEx(null); setIsCreating(false); }} className="p-1 rounded-full bg-bg-secondary"><X size={16} /></button>
-              </div>
-              <div className="p-4 space-y-4 max-h-[70vh] overflow-y-auto custom-scrollbar">
-                {/* Logo Upload */}
-                <div>
-                  <label className="text-xs font-bold text-text-secondary mb-2 block uppercase tracking-wider">Exchange Logo</label>
-                  <div
-                    className="group relative w-24 h-24 rounded-2xl bg-bg-secondary border-2 border-dashed border-glass-border flex flex-col items-center justify-center gap-2 cursor-pointer hover:border-accent-primary transition-colors overflow-hidden"
-                    onClick={() => document.getElementById('logo-upload')?.click()}
-                  >
-                    {(isCreating ? form.logo_url : editEx?.logo_url) ? (
-                      <div className="w-full h-full flex items-center justify-center">
-                        <img src={(isCreating ? form.logo_url : editEx?.logo_url) || ''} className="w-full h-full object-cover" alt="" />
-                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
-                          <Upload size={20} className="text-white" />
-                        </div>
-                      </div>
-                    ) : (
-                      <>
-                        <ImageIcon size={24} className="text-text-secondary" />
-                        <span className="text-[10px] text-text-secondary font-bold">Upload</span>
-                      </>
-                    )}
-                    <input
-                      id="logo-upload" type="file" accept="image/*" className="hidden"
-                      onChange={async (e) => {
-                        const file = e.target.files?.[0];
-                        if (!file) return;
-                        const url = await handleLogoUpload(file);
-                        if (url) {
-                          if (isCreating) setForm({ ...form, logo_url: url });
-                          else if (editEx) setEditEx({ ...editEx, logo_url: url });
-                        }
-                      }}
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 gap-3">
-                  {[
-                    { label: 'Exchange Name', key: 'name' },
-                    { label: 'Contact Email', key: 'email' },
-                    { label: 'Country / Region', key: 'country' },
-                  ].map(({ label, key }) => (
-                    <div key={key}>
-                      <label className="text-xs font-bold text-text-secondary mb-1 block uppercase tracking-wider">{label}</label>
-                      <input
-                        value={isCreating ? (form as any)[key] : (editEx as any)?.[key] || ''}
-                        onChange={e => isCreating ? setForm({ ...form, [key]: e.target.value }) : setEditEx({ ...editEx!, [key]: e.target.value })}
-                        className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-accent-primary"
-                      />
-                    </div>
-                  ))}
-                </div>
-
-                <div>
-                  <label className="text-xs font-bold text-text-secondary mb-1 block uppercase tracking-wider">Website URL</label>
-                  <input
-                    value={isCreating ? form.website_url : editEx?.website_url || ''}
-                    onChange={e => isCreating ? setForm({ ...form, website_url: e.target.value }) : setEditEx({ ...editEx!, website_url: e.target.value })}
-                    placeholder="https://..."
-                    className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-accent-primary"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-xs font-bold text-text-secondary mb-1 block uppercase tracking-wider">Description</label>
-                  <textarea
-                    value={isCreating ? form.description : editEx?.description || ''}
-                    onChange={e => isCreating ? setForm({ ...form, description: e.target.value }) : setEditEx({ ...editEx!, description: e.target.value })}
-                    rows={2}
-                    className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-accent-primary resize-none"
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-xs font-bold text-text-secondary mb-1 block uppercase tracking-wider">Badge Text</label>
-                    <input
-                      value={isCreating ? form.badge : editEx?.badge || ''}
-                      onChange={e => isCreating ? setForm({ ...form, badge: e.target.value }) : setEditEx({ ...editEx!, badge: e.target.value })}
-                      placeholder="e.g. Verified"
-                      className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-accent-primary"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs font-bold text-text-secondary mb-1 block uppercase tracking-wider">Badge Style</label>
-                    <select
-                      value={isCreating ? form.badge_color : editEx?.badge_color || ''}
-                      onChange={e => isCreating ? setForm({ ...form, badge_color: e.target.value }) : setEditEx({ ...editEx!, badge_color: e.target.value })}
-                      className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-accent-primary outline-none appearance-none cursor-pointer"
-                    >
-                      <option value="">None (Default)</option>
-                      <option value="bg-blue-500/10 text-blue-500">Blue (Verified)</option>
-                      <option value="bg-emerald-500/10 text-emerald-500">Green (Safe)</option>
-                      <option value="bg-amber-500/10 text-amber-500">Amber (Warning)</option>
-                      <option value="bg-red-500/10 text-red-500">Red (Danger)</option>
-                      <option value="bg-purple-500/10 text-purple-500">Purple (Premium)</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-xs font-bold text-text-secondary mb-1 block uppercase tracking-wider">Trade Limit (NRT)</label>
-                    <input
-                      type="number"
-                      value={isCreating ? form.trading_limit : editEx?.trading_limit}
-                      onChange={e => isCreating ? setForm({ ...form, trading_limit: Number(e.target.value) }) : setEditEx({ ...editEx!, trading_limit: Number(e.target.value) })}
-                      className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-accent-primary"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs font-bold text-text-secondary mb-1 block uppercase tracking-wider">Status</label>
-                    <select
-                      value={isCreating ? form.status : editEx?.status}
-                      onChange={e => isCreating ? setForm({ ...form, status: e.target.value as any }) : setEditEx({ ...editEx!, status: e.target.value as any })}
-                      className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-2.5 text-sm outline-none"
-                    >
-                      {['verified', 'pending', 'suspended'].map(s => <option key={s} value={s}>{s}</option>)}
-                    </select>
-                  </div>
-                </div>
-              </div>
-              <div className="p-4 border-t border-glass-border flex gap-3">
-                <button onClick={() => { setEditEx(null); setIsCreating(false); }} className="flex-1 py-2.5 rounded-xl bg-bg-secondary font-bold text-sm border border-glass-border transition-colors hover:bg-bg-secondary/80">Cancel</button>
-                <button onClick={handleSave} disabled={saving} className="flex-1 py-2.5 rounded-xl bg-accent-primary text-white font-bold text-sm shadow-lg shadow-accent-primary/20 transition-all active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2">
-                  {saving && <Loader2 size={14} className="animate-spin" />}
-                  {isCreating ? 'Create Exchanger' : 'Update Details'}
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </motion.div>
+        </>}
+      </Window>
+      <Window open={!!edit} close={() => setEdit(null)} title={edit?.id ? `Edit ${edit.name}` : 'Add an exchanger'}>{edit && <Form key={edit.id ?? 'new'} x={edit} close={() => setEdit(null)} save={v => run(() => (edit.id ? exchangerApi.update(edit.id, v) : exchangerApi.create({ volume_24h: 0, rating: 0, status: 'pending', ...v } as Omit<DbExchanger, 'id' | 'created_at'>)), edit.id ? 'Changes saved.' : 'Added. Check it, then show it to people.')} />}</Window>
+    </div>
   );
+}
+
+function Form({ x, close, save }: { x: Partial<DbExchanger>; close: () => void; save: (v: Partial<DbExchanger>) => Promise<boolean> }) {
+  const [f, setF] = useState({ name: x.name ?? '', email: x.email ?? '', country: x.country ?? '', website_url: x.website_url ?? '', description: x.description ?? '', badge: x.badge ?? '', badge_color: x.badge_color ?? '', logo_url: x.logo_url ?? '', limit: x.trading_limit ? String(x.trading_limit) : '' });
+  const [error, setError] = useState(''), [busy, setBusy] = useState(''), set = (k: keyof typeof f) => (e: { target: { value: string } }) => { setError(''); setF(o => ({ ...o, [k]: e.target.value })); };
+  const upload = async (file?: File) => {
+    if (!file) return;
+    const ext = ({ 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' } as Record<string, string>)[file.type];
+    if (!ext || file.size > 2e6) return setError('Choose a PNG, JPG or WebP picture of at most 2 MB.');
+    setBusy('logo');
+    const path = `exchanger-logos/${crypto.randomUUID()}.${ext}`, { error: e } = await supabase.storage.from('assets').upload(path, file, { contentType: file.type });
+    setBusy('');
+    if (e) return setError(message(e));
+    setF(o => ({ ...o, logo_url: supabase.storage.from('assets').getPublicUrl(path).data.publicUrl }));
+  };
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const limit = f.limit.trim() ? readNumber(f.limit) : 0, link = f.website_url.trim();
+    if (f.name.trim().length < 2) return setError('Write the name.');
+    if (!f.country) return setError('Choose a country.');
+    if (f.email.trim() && !/^\S+@\S+\.\S+$/.test(f.email.trim())) return setError('The email address is not complete.');
+    if (!webLink(link)) return setError('Write the whole website address, starting with https://. People open it from the app.');
+    if (limit == null) return setError('Write the limit in digits, or leave it empty.');
+    setBusy('save');
+    const ok = await save({ name: f.name.trim(), email: f.email.trim() || null, country: f.country, website_url: link, description: f.description.trim() || null, badge: f.badge.trim() || null, badge_color: f.badge_color || null, logo_url: f.logo_url || null, trading_limit: limit });
+    setBusy(''); if (ok) close();
+  };
+  const text = (k: keyof typeof f, label: string, more: object = {}) => <div><label className={ui.label} htmlFor={`x-${k}`}>{label}</label><input id={`x-${k}`} className={ui.input} maxLength={200} value={f[k]} onChange={set(k)} {...more} /></div>;
+  return <form className="space-y-4" noValidate onSubmit={submit}>
+    <div className="flex items-center gap-3"><Logo x={f} /><label className={`${ui.soft} cursor-pointer focus-within:ring-2`}><ImagePlus size={16} aria-hidden="true" />{busy === 'logo' ? 'Uploading' : f.logo_url ? 'Change logo' : 'Add a logo'}<input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={e => { void upload(e.target.files?.[0]); e.target.value = ''; }} /></label></div>
+    {text('name', 'Name', { 'data-autofocus': true })}
+    <div className="grid sm:grid-cols-2 gap-3">{text('email', 'Email', { type: 'email' })}<div><label className={ui.label} htmlFor="x-country">Country</label><select id="x-country" className={ui.input} value={f.country} onChange={set('country')}><option value="">Choose</option>{f.country && !COUNTRIES.some(c => c.name === f.country) && <option>{f.country}</option>}{COUNTRIES.map(c => <option key={c.code}>{c.name}</option>)}</select></div></div>
+    {text('website_url', 'Website', { type: 'url', placeholder: 'https://' })}
+    <div><label className={ui.label} htmlFor="x-d">What people read about it</label><textarea id="x-d" rows={3} maxLength={400} className={`${ui.input} py-3`} value={f.description} onChange={set('description')} /></div>
+    <div className="grid sm:grid-cols-3 gap-3">{text('limit', 'Limit per trade, NRT', { inputMode: 'decimal' })}{text('badge', 'Label in the app', { maxLength: 20 })}<div><label className={ui.label} htmlFor="x-col">Colour of the label</label><select id="x-col" className={ui.input} value={f.badge_color} onChange={set('badge_color')}>{COLOURS.map(([v, l]) => <option key={l} value={v}>{l}</option>)}</select></div></div>
+    {error && <p role="alert" className={`text-sm ${ui.bad}`}>{error}</p>}
+    <div className="flex gap-2 justify-end"><button type="button" className={btn.soft} onClick={close}>Cancel</button><button className={btn.strong} disabled={!!busy}>{busy === 'save' ? 'Saving' : 'Save'}</button></div>
+  </form>;
 }

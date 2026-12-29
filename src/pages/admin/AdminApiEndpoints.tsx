@@ -1,182 +1,80 @@
-import { useState, useEffect, useCallback } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Search, Plus, Edit2, X, Power, PowerOff, Loader2 } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { btn, Facts, List, Note, PageHead, Stats, Tag, Two, Window, type Tone } from '@/components/admin/list';
 import { useToastStore } from '@/stores/useToastStore';
-import { supabase } from '@/lib/supabase';
+import { usePageTitle } from '@/hooks/usePageTitle';
 
-import { Server, Activity, Clock } from 'lucide-react';
+type Who = 'Partners' | 'The app' | 'Admins' | 'Payment companies' | 'The database';
+/** `web`: a browser may ask this address, so this page can test it. */
+interface Address { path: string; name: string; what: string; how: string; who: Who; key: string; web: boolean; limit?: string; example?: string }
+/** The server functions of the platform (supabase/functions). This list is the code's own, so change it together with them. */
+const ALL: Address[] = [
+  { path: 'tracking', name: 'Usage reports', how: 'POST', who: 'Partners', key: 'API key and signature, or a signed-in user', web: true, limit: '600 calls a minute for a partner, 60 for a person, 100 reports in one call', what: 'Partners and the browser add-on send how much people used. Counts the data and pays the NRT.', example: '{ "events": [{ "member_id": "…", "session_id": "…", "activity": "session", "bytes_down": 52428800, "bytes_up": 1048576, "duration_seconds": 600 }] }' },
+  { path: 'tracking/link', name: 'Link a member', how: 'POST', who: 'Partners', key: 'API key and signature', web: true, limit: '600 calls a minute', what: 'Turns the code a person typed in the partner’s app into a member number.', example: '{ "code": "AB12C-D34EF" }' },
+  { path: 'checkout-sessions', name: 'Pay with NRT', how: 'POST, GET', who: 'Partners', key: 'API key', web: true, what: 'A shop asks for a payment and later checks if it was paid.' },
+  { path: 'create-payment-intent', name: 'Start a card payment', how: 'POST', who: 'The app', key: 'Signed-in user', web: true, what: 'Starts buying NRT with Paystack or Flutterwave.' },
+  { path: 'opay-create-payment', name: 'Start an OPay payment', how: 'POST', who: 'The app', key: 'Signed-in user', web: true, what: 'Starts buying NRT with OPay.' },
+  { path: 'get-location', name: 'Country of a person', how: 'POST', who: 'The app', key: 'Signed-in user', web: true, what: 'Finds country and internet provider, so the app shows campaigns nearby.' },
+  { path: 'auto-generate-wallet', name: 'Make a Solana address', how: 'POST', who: 'The app', key: 'Signed-in user', web: true, what: 'Gives an account its own Solana address. The secret key is stored encrypted.' },
+  { path: 'dispense-nrt', name: 'Pay out NRT on Solana', how: 'POST', who: 'Admins', key: 'Admin for withdrawals', web: true, what: 'Sends an approved withdrawal from the treasury wallet.' },
+  { path: 'opay-query-status', name: 'Check an OPay payment', how: 'POST', who: 'Admins', key: 'Admin for payments', web: true, what: 'Asks OPay about a payment and credits it if a notice was missed.' },
+  { path: 'crm-worker', name: 'CRM engine', how: 'POST', who: 'Admins', key: 'Timer key, or an admin for the CRM', web: true, what: 'Sends waiting messages, publishes posts and moves automations on.' },
+  { path: 'crm-send-message', name: 'Send a CRM message', how: 'POST', who: 'Admins', key: 'Admin for the CRM', web: true, what: 'Sends one email or SMS to a contact.' },
+  { path: 'crm-ai', name: 'CRM writing help', how: 'POST', who: 'Admins', key: 'Admin for the CRM', web: true, what: 'Writes drafts for posts and messages.' },
+  { path: 'crm-connect', name: 'Connect social accounts', how: 'GET, POST', who: 'Admins', key: 'Admin for the CRM', web: true, what: 'Connects Facebook, LinkedIn, X and others.' },
+  { path: 'crm-scrape-leads', name: 'Find contacts', how: 'POST', who: 'Admins', key: 'Admin for the CRM', web: true, what: 'Looks for business contacts on public pages.' },
+  { path: 'paystack-webhook', name: 'Paystack notices', how: 'POST', who: 'Payment companies', key: 'Paystack signature', web: false, what: 'Paystack tells us that a payment succeeded.' },
+  { path: 'flutterwave-webhook', name: 'Flutterwave notices', how: 'POST', who: 'Payment companies', key: 'Flutterwave secret', web: false, what: 'Flutterwave tells us that a payment succeeded.' },
+  { path: 'opay-callback', name: 'OPay notices', how: 'POST', who: 'Payment companies', key: 'Checked again with OPay', web: false, what: 'OPay tells us to look at a payment.' },
+  { path: 'dispatch-merchant-webhook', name: 'Tell partners about payments', how: 'POST', who: 'The database', key: 'Decides nothing by itself', web: false, what: 'Sends waiting payment notices to the addresses of partners.' },
+];
+const BASE = `${import.meta.env.VITE_SUPABASE_URL ?? ''}/functions/v1/`;
+type Answer = { ok: boolean; ms: number } | undefined;
+const say = (a: Address, r: Answer, busy: boolean): [string, Tone] => (!a.web ? ['Servers only', 'plain'] : !r ? [busy ? 'Checking' : 'Not checked', 'plain'] : r.ok ? [`Answers, ${r.ms.toLocaleString('en-US')} ms`, r.ms > 3000 ? 'warn' : 'good'] : ['No answer', 'bad']);
 
 export default function AdminApiEndpoints() {
+  usePageTitle('Admin — API & Endpoints');
   const { showToast } = useToastStore();
-  const [apiEndpoints, setApiEndpoints] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('All');
-  const [methodFilter, setMethodFilter] = useState('All');
-  const [editEndpoint, setEditEndpoint] = useState<any | null>(null);
-
-  useEffect(() => {
-    (async () => {
-      try {
-        const { data } = await supabase.from('api_endpoints').select('*').order('name');
-        setApiEndpoints((data || []).map((e: any) => ({
-          ...e,
-          rateLimit: e.rate_limit || e.rateLimit || 100,
-        })));
-      } catch (e) { console.error(e); }
-      finally { setLoading(false); }
-    })();
+  const [got, setGot] = useState<Record<string, Answer>>({}), [busy, setBusy] = useState(false), [at, setAt] = useState<Date | null>(null), [openPath, setOpenPath] = useState<string | null>(null);
+  // "OPTIONS" only asks if an address is there. Nothing is paid, sent or changed by it.
+  const check = useCallback(async () => {
+    setBusy(true);
+    const list = ALL.filter(a => a.web && !a.path.includes('/'));
+    const one = async (a: Address) => {
+      const t = performance.now(); let ok = false;
+      try { ok = (await fetch(BASE + a.path, { method: 'OPTIONS', signal: AbortSignal.timeout(12000) })).ok; } catch { /* no answer */ }
+      setGot(g => ({ ...g, [a.path]: { ok, ms: Math.round(performance.now() - t) } }));
+    };
+    for (let i = 0; i < list.length; i += 4) await Promise.all(list.slice(i, i + 4).map(one));
+    setAt(new Date()); setBusy(false);
   }, []);
-
-  const filtered = apiEndpoints.filter(e => {
-    const q = search.toLowerCase();
-    const matchQ = !q || (e.name || '').toLowerCase().includes(q) || (e.path || '').toLowerCase().includes(q);
-    const matchStatus = statusFilter === 'All' || e.status === statusFilter;
-    const matchMethod = methodFilter === 'All' || e.method === methodFilter;
-    return matchQ && matchStatus && matchMethod;
-  });
-
-  const updateApiEndpoint = async (id: string, updates: any) => {
-    try {
-      const dbUpdates: any = { ...updates };
-      if (updates.rateLimit !== undefined) { dbUpdates.rate_limit = updates.rateLimit; delete dbUpdates.rateLimit; }
-      await supabase.from('api_endpoints').update(dbUpdates).eq('id', id);
-      setApiEndpoints(prev => prev.map(e => e.id === id ? { ...e, ...updates } : e));
-    } catch (e: any) { showToast(e.message || 'Update failed', 'error'); }
-  };
-
-  const handleSave = async () => {
-    if (!editEndpoint) return;
-    await updateApiEndpoint(editEndpoint.id, { rateLimit: editEndpoint.rateLimit, rate_limit: editEndpoint.rateLimit });
-    showToast('Endpoint configuration updated.', 'success');
-    setEditEndpoint(null);
-  };
-
-  const METHOD_COLORS: Record<string, string> = { GET: '#10B981', POST: '#3B82F6', PUT: '#F59E0B', DELETE: '#EF4444' };
-
-  const avgRateLimit = apiEndpoints.length > 0 
-    ? Math.round(apiEndpoints.reduce((sum, e) => sum + e.rateLimit, 0) / apiEndpoints.length) 
-    : 0;
+  useEffect(() => { void check(); }, [check]);
+  const of = (a: Address) => got[a.path.split('/')[0]], a = ALL.find(x => x.path === openPath) ?? null, web = ALL.filter(x => x.web), up = web.filter(x => of(x)?.ok).length, down = web.filter(x => of(x)?.ok === false), slow = Math.max(0, ...Object.values(got).map(r => (r?.ok ? r.ms : 0)));
+  const data = { rows: ALL, error: '', busy, reload: check, setRows: () => {} };
+  const curl = a ? `curl -X ${a.how.split(',')[0]} "${BASE}${a.path}" -H "Content-Type: application/json" -H "x-sp-api-key: YOUR_API_KEY"${a.example ? ` -d '${a.example}'` : ''}` : '';
 
   return (
-    <motion.div className="space-y-6" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-black">API & Endpoints</h1>
-          <p className="text-sm text-text-secondary">Manage system endpoints and global rate limits</p>
-        </div>
-        <button onClick={() => showToast('Registering new endpoints requires codebase update.', 'warning')} className="flex items-center gap-2 px-4 py-2 bg-accent-primary text-white rounded-xl text-sm font-bold shadow-lg shadow-accent-primary/20">
-          <Plus size={16} /> Register Endpoint
-        </button>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {[
-          { label: 'Total Endpoints', value: apiEndpoints.length.toString(), color: '#3B82F6', bg: 'bg-blue-500/10', icon: Server },
-          { label: 'Active Endpoints', value: apiEndpoints.filter(e => e.status === 'active').length.toString(), color: '#10B981', bg: 'bg-emerald-500/10', icon: Activity },
-          { label: 'Avg Rate Limit', value: `${avgRateLimit}/min`, color: '#8b5cf6', bg: 'bg-purple-500/10', icon: Clock },
-        ].map(({ label, value, color, bg, icon: Icon }) => (
-          <div key={label} className="glass p-5 rounded-2xl border border-glass-border">
-            <div className={`w-10 h-10 rounded-full ${bg} flex items-center justify-center mb-3`}>
-              <Icon size={20} style={{ color }} />
-            </div>
-            <p className="text-[10px] text-text-secondary font-bold uppercase tracking-wider">{label}</p>
-            <h3 className="text-2xl font-black text-text-primary mt-1">{value}</h3>
-          </div>
-        ))}
-      </div>
-
-      <div className="flex flex-wrap gap-3">
-        <div className="relative flex-1 min-w-[200px]">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" />
-          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by name or path..."
-            className="w-full bg-bg-secondary border border-glass-border rounded-xl pl-9 pr-4 py-2.5 text-sm focus:outline-none focus:border-accent-primary" />
-        </div>
-        <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="bg-bg-secondary border border-glass-border rounded-xl px-3 py-2.5 text-sm text-text-primary outline-none">
-          <option value="All">All Statuses</option>
-          <option value="active">Active</option>
-          <option value="inactive">Inactive</option>
-          <option value="maintenance">Maintenance</option>
-        </select>
-        <select value={methodFilter} onChange={e => setMethodFilter(e.target.value)} className="bg-bg-secondary border border-glass-border rounded-xl px-3 py-2.5 text-sm text-text-primary outline-none">
-          <option value="All">All Methods</option>
-          <option value="GET">GET</option>
-          <option value="POST">POST</option>
-          <option value="PUT">PUT</option>
-          <option value="DELETE">DELETE</option>
-        </select>
-      </div>
-
-      <div className="bg-bg-card border border-glass-border rounded-xl overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-glass-border bg-bg-secondary">
-                {['Name', 'Method', 'Path', 'Rate Limit (req/min)', 'Status', 'Actions'].map(h => (
-                  <th key={h} className="text-left px-4 py-3 text-xs font-bold text-text-secondary uppercase tracking-wider">{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-glass-border">
-              {filtered.map(e => (
-                <tr key={e.id} className="hover:bg-bg-secondary/50 transition-colors">
-                  <td className="px-4 py-3 font-semibold text-text-primary">{e.name}</td>
-                  <td className="px-4 py-3">
-                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wider" style={{ backgroundColor: `${METHOD_COLORS[e.method]}20`, color: METHOD_COLORS[e.method] }}>{e.method}</span>
-                  </td>
-                  <td className="px-4 py-3 font-mono text-xs text-text-secondary">{e.path}</td>
-                  <td className="px-4 py-3 font-bold">{e.rateLimit}</td>
-                  <td className="px-4 py-3">
-                    <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${e.status === 'active' ? 'bg-green-500/10 text-green-500' : 'bg-red-500/10 text-red-500'}`}>{e.status}</span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex gap-2">
-                      {e.status === 'active' ? (
-                        <button onClick={() => { updateApiEndpoint(e.id, { status: 'disabled' }); showToast('Endpoint disabled.', 'warning'); }} className="p-1.5 text-red-500 hover:bg-red-500/10 rounded-lg" title="Disable"><PowerOff size={16} /></button>
-                      ) : (
-                        <button onClick={() => { updateApiEndpoint(e.id, { status: 'active' }); showToast('Endpoint enabled.', 'success'); }} className="p-1.5 text-green-500 hover:bg-green-500/10 rounded-lg" title="Enable"><Power size={16} /></button>
-                      )}
-                      <button onClick={() => setEditEndpoint({ ...e })} className="p-1.5 text-text-secondary hover:text-accent-primary hover:bg-bg-secondary rounded-lg"><Edit2 size={16} /></button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {filtered.length === 0 && <div className="text-center py-12 text-text-secondary">No endpoints found.</div>}
-        </div>
-      </div>
-
-      <AnimatePresence>
-        {editEndpoint && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onClick={() => setEditEndpoint(null)}>
-            <motion.div initial={{ scale: 0.9 }} animate={{ scale: 1 }} exit={{ scale: 0.9 }}
-              className="bg-bg-card border border-glass-border rounded-2xl w-full max-w-sm overflow-hidden" onClick={e => e.stopPropagation()}>
-              <div className="p-4 border-b border-glass-border flex justify-between items-center">
-                <h3 className="font-bold">Edit Endpoint</h3>
-                <button onClick={() => setEditEndpoint(null)} className="p-1 rounded-full bg-bg-secondary"><X size={16} /></button>
-              </div>
-              <div className="p-4 space-y-4">
-                <div>
-                  <label className="text-xs font-bold text-text-secondary mb-1 block uppercase tracking-wider">Endpoint</label>
-                  <p className="text-sm font-semibold text-text-primary">{editEndpoint.name}</p>
-                  <p className="text-xs font-mono text-text-secondary mt-1"><span style={{ color: METHOD_COLORS[editEndpoint.method] }}>{editEndpoint.method}</span> {editEndpoint.path}</p>
-                </div>
-                <div>
-                  <label className="text-xs font-bold text-text-secondary mb-1 block uppercase tracking-wider">Rate Limit (req/min)</label>
-                  <input type="number" value={editEndpoint.rateLimit} onChange={e => setEditEndpoint({ ...editEndpoint, rateLimit: Number(e.target.value) })}
-                    className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-accent-primary" />
-                </div>
-              </div>
-              <div className="p-4 border-t border-glass-border flex gap-3">
-                <button onClick={() => setEditEndpoint(null)} className="flex-1 py-2.5 rounded-xl bg-bg-secondary font-bold text-sm border border-glass-border">Cancel</button>
-                <button onClick={handleSave} className="flex-1 py-2.5 rounded-xl bg-accent-primary text-white font-bold text-sm">Save</button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </motion.div>
+    <div className="space-y-5">
+      <PageHead title="API & Endpoints" sub="The server addresses of NetReward, who may call them, and if they answer now." busy={busy} reload={check} />
+      <Stats ready={!!at || Object.keys(got).length > 0} items={[
+        { label: 'Addresses', value: String(ALL.length), note: `${ALL.filter(x => x.who === 'Partners').length} for partners` }, { label: 'Answer now', value: `${up} of ${web.length}`, warn: down.length > 0, note: at ? `Checked at ${at.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}` : 'Checking' },
+        { label: 'No answer', value: String(down.length), warn: down.length > 0, note: down.length ? down.map(x => x.name).slice(0, 2).join(', ') : 'Nothing is down' }, { label: 'Slowest answer', value: slow ? `${slow.toLocaleString('en-US')} ms` : '–', note: 'From this computer' },
+      ]} />
+      <section className="bg-bg-card border border-glass-border rounded-2xl p-4 flex flex-wrap items-center gap-3"><div className="flex-1 min-w-56"><h2 className="font-bold">Guides for partners</h2><p className="text-sm text-text-secondary mt-1">These pages explain keys, signatures and examples. Send them to a new partner.</p></div><Link className={btn.soft} to="/documentation/sdk">Usage reports</Link><Link className={btn.soft} to="/documentation/payment">Payments</Link></section>
+      <List data={data} name="Addresses" id={x => x.path} hint="Name or address" find={x => [x.name, x.path, x.what]} filters={[{ key: 'who', label: 'Used by', of: x => x.who }, { key: 'state', label: 'State', of: x => (!x.web ? 'Servers only' : of(x)?.ok === false ? 'No answer' : of(x)?.ok ? 'Answers' : 'Not checked') }]}
+        columns={[
+          { head: 'Address', sort: x => x.name, cell: x => <Two top={x.name} under={<span className="font-mono">/{x.path}</span>} /> }, { head: 'State', phone: 'side', cell: x => { const [l, t] = say(x, of(x), busy); return <Tag tone={t}>{l}</Tag>; } },
+          { head: 'Used by', sort: x => x.who, cell: x => x.who }, { head: 'Needs', cell: x => <span className="text-text-secondary">{x.key}</span> },
+        ]}
+        open={x => setOpenPath(x.path)} empty="No addresses." />
+      <Window open={!!a} close={() => setOpenPath(null)} title={a?.name ?? ''} wide>
+        {a && <>
+          <Tag tone={say(a, of(a), busy)[1]}>{say(a, of(a), busy)[0]}</Tag><p className="text-sm">{a.what}</p>
+          <Facts rows={[['Full address', <span className="font-mono text-xs break-all">{BASE}{a.path}</span>, BASE + a.path], ['Method', a.how], ['Used by', a.who], ['Needs', a.key], ['Limit', a.limit ?? 'No own limit']]} />
+          {a.who === 'Partners' && <section><h3 className="font-bold mb-2">Example</h3><pre className="rounded-xl bg-bg-secondary border border-glass-border p-3.5 text-xs whitespace-pre-wrap break-all">{curl}</pre><button className={`${btn.soft} mt-3`} onClick={() => navigator.clipboard.writeText(curl).then(() => showToast('Copied', 'success'), () => showToast('Could not copy', 'danger'))}>Copy the example</button>{a.path.startsWith('tracking') && <p className="text-xs text-text-secondary mt-3">A partner also signs each call. The guide for usage reports shows how.</p>}</section>}
+          {!a.web && <Note tone="plain">A browser cannot test this address. It works when payments of that company arrive.</Note>}
+        </>}
+      </Window>
+    </div>
   );
 }

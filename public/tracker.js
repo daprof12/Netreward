@@ -2,45 +2,35 @@
   const currentScript = document.currentScript;
   if (!currentScript) return;
 
-  const spApiKey = currentScript.getAttribute('data-api-key');
-  const ispApiKey = currentScript.getAttribute('data-isp-api-key');
+  // Reports are sent with a pass: a short-lived permission for one linked member, which YOUR SERVER
+  // asks NetReward for. Point data-pass-url at the address on your site that returns { "pass": "..." },
+  // or call NetRewardTracker.setPass(pass). No key or secret belongs in a web page.
+  const passUrl = currentScript.getAttribute('data-pass-url');
   const endpoint = currentScript.getAttribute('data-endpoint') || 'https://pmpeyfkbqipfnhokfksl.supabase.co/functions/v1/tracking';
-  // Supabase Edge Functions require an Authorization header at the gateway.
-  // The anon key is safe to embed client-side (it's already public in every Supabase app).
-  const supabaseAnonKey = currentScript.getAttribute('data-supabase-key') || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBtcGV5ZmticWlwZm5ob2tma3NsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzcyMDc4MDIsImV4cCI6MjA5Mjc4MzgwMn0.H_adIr_LDFTa497OCMWJjYTwKLwDkKMvU6hlwdjp3lY';
   // Optional: gaming platform identifier (e.g. 'steam', 'playstation', 'xbox')
   // Set this on the script tag if embedding on a gaming platform:
   //   <script data-gaming-platform="steam" ...></script>
-  const explicitCategory = currentScript.getAttribute('data-category') || null;
+  const category = currentScript.getAttribute('data-category') || 'other';
   let gamingPlatform = currentScript.getAttribute('data-gaming-platform') || null;
 
-  if (!spApiKey && !ispApiKey) {
-    console.warn('[NetReward Tracker] Missing data-api-key or data-isp-api-key. Tracker disabled.');
-    return;
-  }
-
-  // ── Device Identity ───────────────────────────────────────────────────────
-  // Use nrt_device_fingerprint as the stable device identifier.
-  // This MUST match the fingerprint stored in the DB devices table.
-  // The edge function will resolve fingerprint → devices.id server-side.
-  // NEVER use a locally-generated UUID that doesn't exist in the DB.
-  let deviceFingerprint = localStorage.getItem('nrt_device_id') || localStorage.getItem('nrt_device_fingerprint');
-  if (!deviceFingerprint) {
-    deviceFingerprint = (crypto.randomUUID ? crypto.randomUUID() : 'fp_' + Math.random().toString(36).substring(2, 18));
-    localStorage.setItem('nrt_device_fingerprint', deviceFingerprint);
-  }
+  const pageFetch = window.fetch.bind(window); // our own requests are not counted as usage
+  const newId = () => crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
+  const MAX_WAITING = 100;
 
   class Tracker {
     constructor() {
-      this.queue = [];
-      this.currentSessionId = crypto.randomUUID ? crypto.randomUUID() : 'sess_' + Math.random().toString(36).substring(2);
+      this.waiting = []; // reports not accepted yet; resent with the same session_id, so never paid twice
+      this.sending = false;
+      this.stopped = false;
+      this.pass = null;
+      this.currentSessionId = newId();
       this.sessionStart = Date.now();
       this.bytesUp = 0;
       this.bytesDown = 0;
+      this.moved = { download: [0, 0], upload: [0, 0] }; // files, kept apart from real use: they don't earn
 
-      // Flush every 15s for better responsiveness during testing
-      setInterval(() => this.flush(), 15000); 
-      window.addEventListener('beforeunload', () => this.flush(true));
+      setInterval(() => this.flush(), 60000);
+      window.addEventListener('pagehide', () => this.flush(true));
     }
 
     report(up, down) {
@@ -48,130 +38,101 @@
       this.bytesDown += down;
     }
 
-    identify(id, metadata = {}) {
-      const idChanged = id && id !== deviceFingerprint;
-      const newPlatform = metadata.gamingPlatform ? (Array.isArray(metadata.gamingPlatform) ? metadata.gamingPlatform.join(',') : String(metadata.gamingPlatform)) : null;
-      const platformChanged = newPlatform && newPlatform !== gamingPlatform;
-
-      if (idChanged || platformChanged) {
-        console.log(`[NetReward Tracker] Identity or platform changing. Flushing old session.`);
-        this.flush();
-        this.currentSessionId = crypto.randomUUID ? crypto.randomUUID() : 'sess_' + Math.random().toString(36).substring(2);
-        this.sessionStart = Date.now();
-      }
-
-      if (id) {
-        deviceFingerprint = id;
-        localStorage.setItem('nrt_device_fingerprint', id);
-        console.log(`[NetReward Tracker] Device identified: ${id}`);
-      }
-      // Allow overriding the gaming platform dynamically at runtime
-      if (newPlatform) {
-        gamingPlatform = newPlatform;
-        console.log(`[NetReward Tracker] Gaming platform set to: ${gamingPlatform}`);
-      }
+    /** A file the visitor downloads or uploads (an installer, an update, a backup). Call it yourself for transfers this script can't see. */
+    reportTransfer(activity, up, down) {
+      const m = this.moved[activity === 'upload' ? 'upload' : 'download'];
+      m[0] += up;
+      m[1] += down;
     }
 
-    async flush(isUnload = false) {
-      if (this.bytesUp === 0 && this.bytesDown === 0) return;
+    /** Use this instead of data-pass-url when your page already has a pass. */
+    setPass(pass) {
+      this.pass = pass || null;
+      this.stopped = false;
+    }
 
-      const event = {
-        // Send the fingerprint as device_id — the Edge Function resolves it
-        // to the correct devices.id UUID via the fingerprint column.
-        device_id: deviceFingerprint,
-        session_id: this.currentSessionId,
-        bytes_up: Math.floor(this.bytesUp),
-        bytes_down: Math.floor(this.bytesDown),
-        duration_seconds: Math.max(1, Math.floor((Date.now() - this.sessionStart) / 1000)),
-        session_start: new Date(this.sessionStart).toISOString(),
-        session_end: new Date().toISOString(),
-        // Include gaming platform if this is a gaming integration
-        ...(gamingPlatform ? { gaming_platform: gamingPlatform } : {})
-      };
+    /** For a game that runs on more than one platform: steam, playstation, xbox, ... */
+    setGamingPlatform(platform) {
+      if (platform === gamingPlatform) return;
+      this.closeSession();
+      gamingPlatform = platform || null;
+    }
 
-      // Reset for next batch
+    async getPass() {
+      if (this.pass || !passUrl) return this.pass;
+      const res = await pageFetch(passUrl, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+      if (res.ok) this.pass = (await res.json()).pass || null;
+      return this.pass;
+    }
+
+    closeSession() {
+      const parts = [['session', this.bytesUp, this.bytesDown], ...Object.entries(this.moved).map(([k, [u, d]]) => [k, u, d])];
+      for (const [activity, u, d] of parts) {
+        const up = Math.floor(u), down = Math.floor(d);
+        if (up + down <= 0) continue;
+        this.waiting.push({
+          session_id: activity === 'session' ? this.currentSessionId : this.currentSessionId + '-' + activity,
+          activity,
+          bytes_up: up,
+          bytes_down: down,
+          duration_seconds: Math.max(1, Math.floor((Date.now() - this.sessionStart) / 1000)),
+          session_start: new Date(this.sessionStart).toISOString(),
+          session_end: new Date().toISOString(),
+          ...(gamingPlatform ? { gaming_platform: gamingPlatform } : {}),
+        });
+        if (this.waiting.length > MAX_WAITING) this.waiting.shift();
+      }
       this.bytesUp = 0;
       this.bytesDown = 0;
-      this.currentSessionId = crypto.randomUUID ? crypto.randomUUID() : 'sess_' + Math.random().toString(36).substring(2);
+      this.moved = { download: [0, 0], upload: [0, 0] };
+      this.currentSessionId = newId();
       this.sessionStart = Date.now();
+    }
 
-      const payload = JSON.stringify({ events: [event] });
-
-      if (isUnload && navigator.sendBeacon) {
-        // sendBeacon cannot send custom headers, so pass auth + SP key as query params
-        const beaconUrl = new URL(endpoint);
-        if (spApiKey) beaconUrl.searchParams.set('sp_key', spApiKey);
-        if (ispApiKey) beaconUrl.searchParams.set('isp_key', ispApiKey);
-        beaconUrl.searchParams.set('apikey', supabaseAnonKey);
-        const blob = new Blob([payload], { type: 'application/json' });
-        navigator.sendBeacon(beaconUrl.toString(), blob);
-      } else {
-        try {
-          const headers = {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${supabaseAnonKey}`,
-            'apikey': supabaseAnonKey
-          };
-          if (spApiKey) headers['x-sp-api-key'] = spApiKey;
-          if (ispApiKey) headers['x-isp-api-key'] = ispApiKey;
-
-          const res = await fetch(endpoint, {
+    async flush(leaving = false) {
+      this.closeSession();
+      if (this.stopped || !this.waiting.length || (this.sending && !leaving)) return;
+      this.sending = true;
+      const events = this.waiting.slice();
+      try {
+        for (let attempt = 0; attempt < 2; attempt++) {
+          const pass = leaving ? this.pass : await this.getPass();
+          if (!pass) return; // not signed in, or not linked: nothing is sent
+          const res = await pageFetch(endpoint, {
             method: 'POST',
-            headers: headers,
-            body: payload,
-            keepalive: isUnload
+            headers: { 'Content-Type': 'application/json', 'x-nrt-pass': pass },
+            body: JSON.stringify({ events }),
+            keepalive: leaving,
           });
-
-          if (res.ok) {
-            const data = await res.json();
-            if (data.errors > 0) {
-              console.warn('[NetReward Tracker] Telemetry rejected by server:', data.results);
-            } else {
-              console.log(`[NetReward Tracker] Telemetry flushed successfully! Sent ${event.bytes_up} bytes up, ${event.bytes_down} bytes down.`);
-            }
-          } else {
-            console.warn(`[NetReward Tracker] Failed to send telemetry. Status: ${res.status}`);
-          }
-        } catch (e) {
-          console.warn('[NetReward Tracker] Flush failed network error', e);
+          if (res.status === 401) { this.pass = null; continue; } // expired: ask for a new one
+          if (res.status === 403) { this.stopped = true; console.warn('[NetReward] Reporting is turned off for this service.'); return; }
+          if (!res.ok) return; // busy or down: try again next time
+          this.waiting = this.waiting.filter(w => !events.includes(w));
+          const refused = ((await res.json()).results || []).filter(r => r.status === 'error');
+          if (refused.length) console.warn('[NetReward] Not counted:', refused.map(r => r.message).join('; '));
+          return;
         }
+      } catch {
+        // offline: the reports stay in line
+      } finally {
+        this.sending = false;
       }
     }
+  }
+
+  const isFile = (type, disposition) => /attachment/i.test(disposition || '') ||
+    /octet-stream|zip|x-msdownload|x-msi|x-apple-diskimage|android\.package|x-iso9660|x-7z|x-rar|x-tar|gzip/i.test(type || '');
+  const BIG_UPLOAD = 5 * 1024 * 1024;
+  function count(up, down, type, disposition) {
+    if (up > BIG_UPLOAD) { tracker.reportTransfer('upload', up, 0); up = 0; }
+    if (isFile(type, disposition)) { tracker.reportTransfer('download', 0, down); down = 0; }
+    tracker.report(up, down);
   }
 
   const tracker = new Tracker();
   window.NetRewardTracker = tracker;
 
-  // --- Fetch Configuration & Auto-Detection Logic ---
-
-  async function initSDK() {
-    let category = explicitCategory || 'other';
-    
-    if (!explicitCategory) {
-      try {
-        // Use query params for the GET init request (avoids CORS preflight issues with custom headers)
-        const initUrl = new URL(endpoint);
-        if (spApiKey) initUrl.searchParams.set('sp_key', spApiKey);
-        if (ispApiKey) initUrl.searchParams.set('isp_key', ispApiKey);
-
-        const res = await fetch(initUrl.toString(), {
-          method: 'GET',
-          headers: {
-            'Authorization': `Bearer ${supabaseAnonKey}`,
-            'apikey': supabaseAnonKey
-          }
-        });
-        if (res.ok) {
-          const config = await res.json();
-          if (config.category && config.category !== 'other') {
-            category = config.category;
-          }
-        }
-      } catch (e) {
-        console.warn('[NetReward Tracker] Failed to fetch config, defaulting to "other".', e);
-      }
-    }
-
+  function startMeasuring() {
     // Always apply fetch and XHR monkey-patching as a baseline for all categories
     // This ensures we catch Web Audio API buffer fetches and API calls even in streaming apps.
     const originalFetch = window.fetch;
@@ -181,11 +142,11 @@
         const res = await originalFetch.apply(this, args);
         const clone = res.clone();
         clone.blob().then(blob => {
-          tracker.report(reqSize, blob.size);
+          count(reqSize, blob.size, res.headers.get('content-type'), res.headers.get('content-disposition'));
         }).catch(() => {});
         return res;
       } catch (e) {
-        tracker.report(reqSize, 0);
+        count(reqSize, 0);
         throw e;
       }
     };
@@ -195,7 +156,7 @@
       const reqSize = body ? new Blob([body]).size : 0;
       this.addEventListener('load', function() {
         const resSize = this.responseText ? new Blob([this.responseText]).size : 0;
-        tracker.report(reqSize, resSize);
+        count(reqSize, resSize, this.getResponseHeader('content-type'), this.getResponseHeader('content-disposition'));
       });
       return originalXHR.apply(this, arguments);
     };
@@ -307,8 +268,7 @@
       }, 5000);
     }
 
-    console.log(`[NetReward Tracker] Initialized for category: ${category}`);
   }
 
-  initSDK();
+  startMeasuring();
 })();

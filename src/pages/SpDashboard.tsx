@@ -1,6 +1,8 @@
+import { pressOnKey } from '@/lib/pressOnKey';
+import GettingStarted from '@/components/GettingStarted';
 import { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
-import { LogOut, Activity, Users, Zap, DollarSign, BarChart3, TrendingUp as TrendingUpIcon, Key, CheckCircle2, Code, MapPin, PieChart as PieIcon, Info, Loader2, ShieldCheck, ShieldAlert, ShieldX, Clock } from 'lucide-react';
+import { LogOut, Activity, Users, Zap, DollarSign, BarChart3, TrendingUp as TrendingUpIcon, Key, CheckCircle2, Code, MapPin, PieChart as PieIcon, Loader2, ShieldCheck, ShieldAlert, ShieldX, Clock } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useSpStore } from '@/stores/useSpStore';
@@ -25,8 +27,8 @@ type TimeFilter = '24H' | '7D' | '3M' | 'All';
 
 export default function SpDashboard() {
   usePageTitle('SP Dashboard');
-  const { user, profile, refreshProfile, signOut, setHasOnboarded } = useAuthStore();
-  const { campaigns, services, profileLogo, profileId: spProfileId } = useSpStore();
+  const { user, role, active_role, profile, refreshProfile, signOut, setHasOnboarded } = useAuthStore();
+  const { campaigns, services, profileLogo, profileId: spProfileId, storeApiKey } = useSpStore();
   const { convertNrt, getCurrencyDetails } = useCurrencyStore();
   const { campaignStats, fetchCampaignStats, isLoading: isStatsLoading } = useAnalyticsStore();
   const { spTelemetry, spHeatmap, isSpHeatmapLoading, isSpTelemetryLoading } = useTelemetry();
@@ -35,11 +37,11 @@ export default function SpDashboard() {
   const [chartType, setChartType] = useState<'area' | 'bar'>('area');
   const [timeFilter, setTimeFilter] = useState<TimeFilter>('24H');
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
-  const [isTestingSdk, setIsTestingSdk] = useState(false);
   const [activeServiceIndex, setActiveServiceIndex] = useState(0);
   const [viewingCampaignDetails, setViewingCampaignDetails] = useState<any | null>(null);
 
-  const derivedSdkStatus = services.length > 0 ? 'verified' : 'not_integrated';
+  // Usage has been paid out from a campaign, so reports are arriving.
+  const derivedSdkStatus = campaigns.some(c => Number(c.spentNrt) > 0) ? 'receiving_data' : services.length > 0 ? 'no_data_yet' : 'not_integrated';
 
   const carouselRef = useRef<HTMLDivElement>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -133,7 +135,7 @@ export default function SpDashboard() {
   // Get time-based greeting
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
-  const displayName = user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'User';
+  const displayName = profile?.display_name || user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'User';
 
 
   return (
@@ -148,17 +150,17 @@ export default function SpDashboard() {
           <p className="text-sm text-text-secondary">{greeting} 👋</p>
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-bold tracking-tight text-text-primary capitalize">{profile?.display_name || user?.email?.split('@')[0] || 'Partner'}</h1>
-            {getRoleKycStatus(profile, 'sp') === 'verified' ? (
+            {getRoleKycStatus(profile, active_role === 'store' ? 'store' : 'sp') === 'verified' ? (
               <span className="flex items-center gap-1 px-2 py-0.5 bg-green-500/10 text-green-500 text-[10px] font-black rounded-md border border-green-500/20 tracking-tighter">
                 <ShieldCheck size={12} />
-                SP
+                {active_role === 'store' ? 'STORE' : 'SP'}
               </span>
-            ) : getRoleKycStatus(profile, 'sp') === 'pending' ? (
+            ) : getRoleKycStatus(profile, active_role === 'store' ? 'store' : 'sp') === 'pending' ? (
               <span className="flex items-center gap-1 px-2 py-0.5 bg-amber-500/10 text-amber-500 text-[10px] font-black rounded-md border border-amber-500/20 tracking-tighter">
                 <Clock size={12} />
                 PENDING REVIEW
               </span>
-            ) : getRoleKycStatus(profile, 'sp') === 'rejected' ? (
+            ) : getRoleKycStatus(profile, active_role === 'store' ? 'store' : 'sp') === 'rejected' ? (
               <span className="flex items-center gap-1 px-2 py-0.5 bg-red-500/10 text-red-500 text-[10px] font-black rounded-md border border-red-500/20 tracking-tighter">
                 <ShieldAlert size={12} />
                 REJECTED
@@ -166,7 +168,7 @@ export default function SpDashboard() {
             ) : (
               <span className="flex items-center gap-1 px-2 py-0.5 bg-text-secondary/10 text-text-secondary text-[10px] font-black rounded-md border border-glass-border tracking-tighter">
                 <ShieldAlert size={12} />
-                UNVERIFIED SP
+                UNVERIFIED {active_role === 'store' ? 'STORE' : 'SP'}
               </span>
             )}
           </div>
@@ -177,7 +179,7 @@ export default function SpDashboard() {
             {profileLogo ? (
               <img src={profileLogo} alt="" className="w-full h-full object-cover" />
             ) : (
-              user?.email?.[0]
+              (profile?.display_name || displayName)[0]
             )}
           </Link>
         </div>
@@ -192,19 +194,19 @@ export default function SpDashboard() {
           </h3>
         </div>
         <Link to="/campaigns?tab=campaigns" className="glass p-4 rounded-2xl border border-glass-border active:scale-95 transition-transform block">
-          <Zap size={20} className="text-[#F59E0B] mb-2" />
+          <Zap size={20} className="text-amber-500 mb-2" />
           <p className="text-xs text-text-secondary font-medium">Active Campaigns</p>
           <h3 className="text-xl font-bold text-text-primary">{runningCampaigns.length}</h3>
         </Link>
         <div className="glass p-4 rounded-2xl border border-glass-border">
-          <Users size={20} className="text-[#3B82F6] mb-2" />
+          <Users size={20} className="text-blue-500 mb-2" />
           <p className="text-xs text-text-secondary font-medium">Users Reached</p>
           <h3 className="text-xl font-bold text-text-primary">
             {isStatsLoading ? <Loader2 size={16} className="animate-spin text-text-secondary" /> : totalUsersReached.toLocaleString()}
           </h3>
         </div>
         <div className="glass p-4 rounded-2xl border border-glass-border">
-          <DollarSign size={20} className="text-[#10B981] mb-2" />
+          <DollarSign size={20} className="text-emerald-500 mb-2" />
           <p className="text-xs text-text-secondary font-medium">Revenue (10%)</p>
           <h3 className="text-xl font-bold text-text-primary">
             {isStatsLoading ? (
@@ -216,35 +218,37 @@ export default function SpDashboard() {
         </div>
       </div>
 
+      <GettingStarted seller={{ role: 'sp', items: services, campaigns }} />
+
       {/* SDK Integration Status Card */}
       <div className="bg-bg-card border border-glass-border rounded-[20px] p-5 mt-6 relative overflow-hidden group">
         <div className="absolute top-0 right-0 w-32 h-32 bg-accent-primary/5 rounded-full blur-2xl -mr-10 -mt-10 pointer-events-none" />
 
-        {getRoleKycStatus(profile, 'sp') !== 'verified' ? (
+        {getRoleKycStatus(profile, active_role === 'store' ? 'store' : 'sp') !== 'verified' ? (
           <div className="flex flex-col text-center items-center py-4">
             <div className="w-16 h-16 bg-bg-secondary rounded-full flex items-center justify-center mb-4">
-              {getRoleKycStatus(profile, 'sp') === 'pending' ? (
+              {getRoleKycStatus(profile, active_role === 'store' ? 'store' : 'sp') === 'pending' ? (
                 <ShieldAlert size={32} className="text-amber-500" />
-              ) : getRoleKycStatus(profile, 'sp') === 'rejected' ? (
+              ) : getRoleKycStatus(profile, active_role === 'store' ? 'store' : 'sp') === 'rejected' ? (
                 <ShieldX size={32} className="text-red-500" />
               ) : (
                 <Code size={32} className="text-text-secondary opacity-50" />
               )}
             </div>
             <h3 className="font-bold text-lg mb-2">
-              {getRoleKycStatus(profile, 'sp') === 'pending' ? 'SP Verification Under Review' :
-               getRoleKycStatus(profile, 'sp') === 'rejected' ? 'SP Verification Rejected' :
-               'SP Verification Required'}
+              {getRoleKycStatus(profile, active_role === 'store' ? 'store' : 'sp') === 'pending' ? `${active_role === 'store' ? 'Store' : 'SP'} Verification Under Review` :
+               getRoleKycStatus(profile, active_role === 'store' ? 'store' : 'sp') === 'rejected' ? `${active_role === 'store' ? 'Store' : 'SP'} Verification Rejected` :
+               `${active_role === 'store' ? 'Store' : 'SP'} Verification Required`}
             </h3>
             <p className="text-sm text-text-secondary max-w-md mx-auto mb-6 leading-relaxed">
-              {getRoleKycStatus(profile, 'sp') === 'pending'
-                ? 'Your Service Provider KYC application is being reviewed by our team. You will be notified once approved.'
-                : getRoleKycStatus(profile, 'sp') === 'rejected'
-                ? 'Your SP verification was rejected. Please review the feedback and resubmit your application.'
-                : 'Complete your Service Provider verification to access the full dashboard and manage campaigns.'}
+              {getRoleKycStatus(profile, active_role === 'store' ? 'store' : 'sp') === 'pending'
+                ? `Your ${active_role === 'store' ? 'Store' : 'Service Provider'} KYC application is being reviewed by our team. You will be notified once approved.`
+                : getRoleKycStatus(profile, active_role === 'store' ? 'store' : 'sp') === 'rejected'
+                ? `Your ${active_role === 'store' ? 'Store' : 'SP'} verification was rejected. Please review the feedback and resubmit your application.`
+                : `Complete your ${active_role === 'store' ? 'Store' : 'Service Provider'} verification to access the full dashboard and manage campaigns.`}
             </p>
-            <Link to="/settings/kyc" state={{ targetRole: 'sp' }} className="w-full sm:w-auto px-8 py-3.5 bg-accent-primary text-primary-foreground font-bold rounded-xl shadow-lg active:scale-95 transition-all inline-block text-center">
-              {getRoleKycStatus(profile, 'sp') === 'rejected' ? 'Resubmit SP Verification' : getRoleKycStatus(profile, 'sp') === 'pending' ? 'View Verification Status' : 'Start SP Verification'}
+            <Link to="/settings/kyc" state={{ targetRole: active_role === 'store' ? 'store' : 'sp' }} className="w-full sm:w-auto px-8 py-3.5 bg-accent-primary text-primary-foreground font-bold rounded-xl shadow-lg active:scale-95 transition-all inline-block text-center">
+              {getRoleKycStatus(profile, active_role === 'store' ? 'store' : 'sp') === 'rejected' ? `Resubmit ${active_role === 'store' ? 'Store' : 'SP'} Verification` : getRoleKycStatus(profile, active_role === 'store' ? 'store' : 'sp') === 'pending' ? 'View Verification Status' : `Start ${active_role === 'store' ? 'Store' : 'SP'} Verification`}
             </Link>
           </div>
         ) : (
@@ -254,21 +258,21 @@ export default function SpDashboard() {
               <div>
                 <h3 className="font-bold flex items-center gap-2">
                   <Code size={18} className="text-accent-primary" />
-                  SDK Integration
+                  Usage Reporting
                 </h3>
                 <p className="text-xs text-text-secondary mt-1 max-w-[250px]">
-                  NetReward Tracker SDK must be active for your campaigns to correctly report data usage. Earn {useSystemStore.getState().settings.spCashbackPercentage}% NRT back.
+                  Your server must report your users' data usage, or they earn nothing from your campaigns. Earn {useSystemStore.getState().settings.spCashbackPercentage}% NRT back.
                 </p>
               </div>
 
               <div className="flex items-center gap-2">
-                <span className={`text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-md ${derivedSdkStatus === 'verified' ? 'bg-green-500/10 text-green-500' :
-                  derivedSdkStatus === 'test_pending' ? 'bg-amber-500/10 text-amber-500' :
+                <span className={`text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-md ${derivedSdkStatus === 'receiving_data' ? 'bg-green-500/10 text-green-500' :
+                  derivedSdkStatus === 'no_data_yet' ? 'bg-amber-500/10 text-amber-500' :
                     'bg-text-secondary/10 text-text-secondary'
                   }`}>
-                  {derivedSdkStatus.replace('_', ' ')}
+                  {derivedSdkStatus.replace(/_/g, ' ')}
                 </span>
-                {derivedSdkStatus === 'verified' && (
+                {derivedSdkStatus === 'receiving_data' && (
                   <span className="relative flex h-2.5 w-2.5">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
                     <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-green-500"></span>
@@ -279,7 +283,40 @@ export default function SpDashboard() {
 
             {/* Service API Key Carousel */}
             <div className="flex flex-col gap-3">
-              {services.length > 0 ? (
+              {active_role === 'store' ? (
+                 <div className="flex items-center justify-between bg-bg-secondary/50 rounded-xl p-3 border border-glass-border">
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <div className="w-8 h-8 rounded-full bg-accent-primary/10 flex items-center justify-center shrink-0">
+                        <Key size={14} className="text-accent-primary" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-0.5 truncate">
+                          Data Distributor API Key
+                        </p>
+                        <div role="button" tabIndex={0} onKeyDown={pressOnKey} 
+                          className="group/key flex items-center gap-2 cursor-pointer active:scale-95 transition-transform"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            if (storeApiKey) {
+                              navigator.clipboard.writeText(storeApiKey);
+                              const el = e.currentTarget;
+                              const orig = el.innerHTML;
+                              el.innerHTML = '<span class="text-xs text-green-500 font-bold">Copied!</span>';
+                              setTimeout(() => { el.innerHTML = orig; }, 1000);
+                            }
+                          }}
+                          title="Click to copy full API Key"
+                        >
+                          <code className="text-xs font-mono text-text-primary bg-bg-primary/50 px-2 py-1 rounded-md border border-glass-border">
+                            {storeApiKey
+                              ? `${storeApiKey.slice(0, 12)}••••${storeApiKey.slice(-4)}`
+                              : 'Generating key...'}
+                          </code>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+              ) : services.length > 0 ? (
                 <>
                   <div className="w-full overflow-hidden">
                     <div
@@ -306,7 +343,7 @@ export default function SpDashboard() {
                                 <p className="text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-0.5 truncate">
                                   {item?.name || 'Service'}
                                 </p>
-                                <div 
+                                <div role="button" tabIndex={0} onKeyDown={pressOnKey} 
                                   className="group/key flex items-center gap-2 cursor-pointer active:scale-95 transition-transform"
                                   onClick={(e) => {
                                     e.preventDefault();
@@ -339,7 +376,7 @@ export default function SpDashboard() {
                   {services.length > 1 && (
                     <div className="flex items-center justify-center gap-1.5">
                       {services.map((_, i) => (
-                        <button
+                        <button aria-label={`Show ${i + 1}`}
                           key={i}
                           onClick={() => handleDotClick(i)}
                           className={`transition-all duration-200 rounded-full ${i === activeServiceIndex
@@ -368,7 +405,7 @@ export default function SpDashboard() {
               <div className="flex justify-between items-center text-xs">
                 <div className="flex items-center gap-1.5 text-text-secondary">
                   <Activity size={14} />
-                  <span>Last Ping: <strong className="text-text-primary">{derivedSdkStatus === 'verified' ? 'Just now' : 'Never'}</strong></span>
+                  <span>Usage reports: <strong className="text-text-primary">{derivedSdkStatus === 'receiving_data' ? 'Received' : 'None yet'}</strong></span>
                 </div>
                 <Link to="/documentation/sdk" className="text-accent-primary font-bold hover:underline">View Documentation</Link>
               </div>
@@ -386,7 +423,6 @@ export default function SpDashboard() {
               <TrendingUpIcon size={20} className="text-accent-primary" />
               Campaign ROI
             </h3>
-            <button className="p-2 hover:bg-bg-secondary rounded-full transition-colors text-text-secondary"><Info size={16} /></button>
           </div>
 
           {isSpTelemetryLoading ? (
@@ -395,25 +431,25 @@ export default function SpDashboard() {
             <EmptyState
               icon={<TrendingUpIcon size={24} />}
               title="Insufficient Data"
-              message="Ensure your SDK is integrated correctly to start tracking campaign ROI."
+              message="This fills in once people use your service through a campaign."
               className="border-none bg-transparent"
             />
           ) : (
             <>
               <div className="grid grid-cols-2 gap-4">
                 <div className="bg-bg-secondary/30 p-4 rounded-2xl border border-glass-border">
-                  <p className="text-[10px] text-text-secondary font-black uppercase mb-1">Avg. Conversion</p>
+                  <p className="text-[10px] text-text-secondary font-black uppercase mb-1">Sessions Rewarded</p>
                   <h4 className="text-xl font-black text-text-primary">
-                    {(spTelemetry.reduce((sum, t) => sum + (t.views > 0 ? (t.conversions / t.views) * 100 : 0), 0) / spTelemetry.length).toFixed(1)}%
+                    {(100 * spTelemetry.reduce((n, t) => n + t.conversions, 0) / Math.max(1, spTelemetry.reduce((n, t) => n + t.views, 0))).toFixed(1)}%
                   </h4>
-                  <p className="text-[10px] text-green-500 font-bold mt-1">Live tracking active</p>
+                  <p className="text-[10px] text-green-500 font-bold mt-1">Last 30 days</p>
                 </div>
                 <div className="bg-bg-secondary/30 p-4 rounded-2xl border border-glass-border">
-                  <p className="text-[10px] text-text-secondary font-black uppercase mb-1">Cost per Reward</p>
+                  <p className="text-[10px] text-text-secondary font-black uppercase mb-1">NRT per Rewarded Session</p>
                   <h4 className="text-xl font-black text-text-primary">
-                    {(spTelemetry.reduce((sum, t) => sum + (t.conversions > 0 ? t.total_cost_nrt / t.conversions : 0), 0) / spTelemetry.length).toFixed(3)} NRT
+                    {(spTelemetry.reduce((n, t) => n + Number(t.total_cost_nrt), 0) / Math.max(1, spTelemetry.reduce((n, t) => n + t.conversions, 0))).toFixed(3)} NRT
                   </h4>
-                  <p className="text-[10px] text-blue-500 font-bold mt-1">Efficient Range</p>
+                  <p className="text-[10px] text-blue-500 font-bold mt-1">Last 30 days</p>
                 </div>
               </div>
 
@@ -431,7 +467,7 @@ export default function SpDashboard() {
                       <span className="text-sm font-semibold">{country}</span>
                     </div>
                     <div className="flex items-center gap-4">
-                      <span className="text-xs text-text-secondary">{views} views</span>
+                      <span className="text-xs text-text-secondary">{views} sessions</span>
                     </div>
                   </div>
                 ))}
@@ -455,16 +491,14 @@ export default function SpDashboard() {
             <EmptyState
               icon={<Users size={24} />}
               title="Insufficient Data"
-              message="Demographic breakdowns will appear here once campaigns begin receiving tracking payloads."
+              message="This fills in once people use your service through a campaign."
               className="border-none bg-transparent"
             />
           ) : (() => {
             const totalViews = spTelemetry.reduce((s, t) => s + t.views, 0);
-            if (totalViews === 0) return <EmptyState icon={<Users size={24} />} title="No views yet" message="Your campaigns have not generated tracking events." className="border-none bg-transparent" />;
+            if (totalViews === 0) return <EmptyState icon={<Users size={24} />} title="No sessions yet" message="Nobody has used your service through a campaign yet." className="border-none bg-transparent" />;
 
-            const mobile = spTelemetry.filter(t => t.device_type === 'Mobile App').reduce((s, t) => s + t.views, 0);
-            const ext = spTelemetry.filter(t => t.device_type === 'Chrome Extension').reduce((s, t) => s + t.views, 0);
-            const desktop = spTelemetry.filter(t => t.device_type === 'Desktop App').reduce((s, t) => s + t.views, 0);
+            const share = (type: string) => ((100 * spTelemetry.filter(t => t.device_type === type).reduce((s, t) => s + t.views, 0)) / totalViews).toFixed(1);
 
             const categories = Array.from(new Set(spTelemetry.map(t => t.interest_category).filter(Boolean)));
 
@@ -477,9 +511,11 @@ export default function SpDashboard() {
                   </div>
                   <div className="space-y-2">
                     {[
-                      { label: 'Mobile App', value: ((mobile / totalViews) * 100).toFixed(1), color: 'bg-accent-primary' },
-                      { label: 'Chrome Extension', value: ((ext / totalViews) * 100).toFixed(1), color: 'bg-[#3B82F6]' },
-                      { label: 'Desktop App', value: ((desktop / totalViews) * 100).toFixed(1), color: 'bg-[#8B5CF6]' },
+                      { label: 'Mobile App', value: share('Mobile App'), color: 'bg-accent-primary' },
+                      { label: 'Chrome Extension', value: share('Chrome Extension'), color: 'bg-[#3B82F6]' },
+                      { label: 'Desktop App', value: share('Desktop App'), color: 'bg-[#8B5CF6]' },
+                      { label: 'Partner Report', value: share('Partner Report'), color: 'bg-[#F59E0B]' },
+                      { label: 'Other', value: share('Other'), color: 'bg-text-secondary' },
                     ].map(item => (
                       <div key={item.label} className="space-y-1">
                         <div className="flex justify-between text-xs">
@@ -497,7 +533,7 @@ export default function SpDashboard() {
                 <div className="pt-4 border-t border-glass-border">
                   <div className="flex items-center gap-2 text-xs text-text-secondary mb-3">
                     <MapPin size={14} />
-                    <span className="font-bold uppercase">Top Interest Categories</span>
+                    <span className="font-bold uppercase">Campaigns</span>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {categories.map(tag => (
@@ -587,13 +623,13 @@ export default function SpDashboard() {
           <div className="flex justify-between items-center">
             <h3 className="font-semibold text-lg">Analytics</h3>
             <div className="flex gap-1 bg-bg-secondary p-1 rounded-lg">
-              <button
+              <button aria-label="Area chart"
                 onClick={() => setChartType('area')}
                 className={`p-1.5 rounded-md transition-colors ${chartType === 'area' ? 'bg-accent-primary text-white' : 'text-text-secondary'}`}
               >
                 <TrendingUpIcon size={14} />
               </button>
-              <button
+              <button aria-label="Bar chart"
                 onClick={() => setChartType('bar')}
                 className={`p-1.5 rounded-md transition-colors ${chartType === 'bar' ? 'bg-accent-primary text-white' : 'text-text-secondary'}`}
               >
@@ -605,7 +641,7 @@ export default function SpDashboard() {
           <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
             <button
               onClick={() => setChartView('campaigns')}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-full whitespace-nowrap transition-colors ${chartView === 'campaigns' ? 'bg-[#3B82F6] text-white' : 'bg-bg-secondary text-text-secondary'}`}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-full whitespace-nowrap transition-colors ${chartView === 'campaigns' ? 'bg-[#2563EB] text-white' : 'bg-bg-secondary text-text-secondary'}`}
             >
               Campaign
             </button>

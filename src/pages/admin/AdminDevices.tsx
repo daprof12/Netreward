@@ -1,526 +1,98 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Search, Smartphone, X, Activity, Clock, Zap, Coins, Wifi, RefreshCw, Gamepad2 } from 'lucide-react';
-import LocationSearch from '@/components/LocationSearch';
+import { useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Gamepad2, Laptop, Monitor, Smartphone, Tablet, Trash2, type LucideIcon } from 'lucide-react';
+import { btn, Facts, List, Note, PageHead, Stats, Tabs, Tag, Two, Window, type Tone } from '@/components/admin/list';
+import { count, countryOf, gigabytes, loadAll, sourceName, sum, useRows, words } from '@/lib/adminList';
+import { confirmAction } from '@/lib/confirm';
 import { supabase } from '@/lib/supabase';
+import { message, nrt, ui, when } from '@/lib/treasury';
+import { useToastStore } from '@/stores/useToastStore';
 import { usePageTitle } from '@/hooks/usePageTitle';
-import NrtAmount from '@/components/ui/NrtAmount';
 
-interface AdminDevice {
-  id: string;
-  device_name: string;
-  user_id: string;
-  status: string;
-  created_at: string;
-  users?: { email: string; country: string | null };
-  // Mapped
-  deviceName: string;
-  userEmail: string;
-  country: string;
-  isp: string;
-  totalCampaignsJoined: number;
-  activeCampaignsCount: number;
-  lastCampaign: string;
-  dataUsedGb: number;
-  nrtEarned: number;
-  claimedNrt: number;
-  unclaimedNrt: number;
-  duration: string;
-  createdAt: string;
-  activeEarnings: any[];
-  activeEarnings: any[];
-  pastEarnings: any[];
-}
+interface Used { user_email: string | null; user_country: string | null; campaigns: number; active_campaigns: number; last_campaign: string | null; duration_seconds: number; data_gb: number; nrt_earned: number }
+interface Device extends Used { id: string; device_name: string | null; device_type: string | null; os: string | null; status: string; isp_name: string | null; created_at: string; updated_at: string | null }
+interface Game extends Used { id: string; platform: string; platform_username: string; verified: boolean; linked_at: string }
+interface Part { campaign: string; source: string; active: boolean; data_gb: number; nrt_earned: number; last_used: string }
 
-interface AdminGamingAccount {
-  id: string;
-  userEmail: string;
-  country: string;
-  platform: string;
-  platformUsername: string;
-  verified: boolean;
-  linkedAt: string;
-  totalCampaignsJoined: number;
-  activeCampaignsCount: number;
-  lastCampaign: string;
-  duration: string;
-  dataUsedGb: number;
-  nrtEarned: number;
-  claimedNrt: number;
-  unclaimedNrt: number;
-}
-
-const getDynamicStatus = (updatedAt?: string, dbStatus?: string, createdAt?: string): 'active' | 'idle' | 'offline' => {
-  if (dbStatus === 'offline' || dbStatus === 'disconnected') {
-    return 'offline';
-  }
-  const timeStr = updatedAt || createdAt;
-  if (!timeStr) return 'offline';
-  const diffMs = Date.now() - new Date(timeStr).getTime();
-  const diffMin = diffMs / 60000;
-  if (diffMin < 5) return 'active';
-  if (diffMin < 15) return 'idle';
-  return 'offline';
+const ICON: Record<string, LucideIcon> = { phone: Smartphone, tablet: Tablet, laptop: Laptop, console: Gamepad2 };
+const TYPE: Record<string, string> = { phone: 'Phone', laptop: 'Laptop', tablet: 'Tablet', desktop: 'Computer', console: 'Game console', other: 'Other' };
+const state = (d: Device): 'on' | 'idle' | 'off' => {
+  const m = d.status === 'active' ? (Date.now() - +new Date(d.updated_at ?? d.created_at)) / 6e4 : 1e9;
+  return m < 5 ? 'on' : m < 15 ? 'idle' : 'off';
 };
+const STATE: Record<string, [string, Tone]> = { on: ['Online', 'good'], idle: ['Quiet', 'warn'], off: ['Offline', 'plain'] };
+const time = (s: number) => { const m = Math.round(Number(s || 0) / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60).toLocaleString('en-US')} h ${m % 60} min`; };
+const game = (p: string) => ({ playstation: 'PlayStation', xbox: 'Xbox', steam: 'Steam', oculus_vr: 'Oculus VR', nintendo_switch: 'Nintendo Switch', ios: 'iOS', web: 'Web game' } as Record<string, string>)[p] ?? words(p);
+const Earned = ({ r }: { r: Used }) => <Two top={nrt(r.nrt_earned)} under={`${gigabytes(r.data_gb)} in ${time(r.duration_seconds)}`} />;
+const Icon = ({ t }: { t: string | null }) => { const I = ICON[t ?? ''] ?? Monitor; return <span className="grid place-items-center w-10 h-10 rounded-xl bg-bg-secondary border border-glass-border text-text-secondary shrink-0"><I size={18} aria-hidden="true" /></span>; };
 
 export default function AdminDevices() {
   usePageTitle('Admin — Devices');
-  const [devices, setDevices] = useState<AdminDevice[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
-  const [countryFilter, setCountryFilter] = useState('Global');
-  const [statusFilter, setStatusFilter] = useState('All');
-  const [selectedDevice, setSelectedDevice] = useState<AdminDevice | null>(null);
-  
-  const [activeTab, setActiveTab] = useState<'devices' | 'gaming'>('devices');
-  const [gamingAccounts, setGamingAccounts] = useState<AdminGamingAccount[]>([]);
+  const { showToast } = useToastStore(), navigate = useNavigate(), [params, setParams] = useSearchParams(), tab = params.get('tab') === 'games' ? 'games' : 'devices';
+  const data = useRows(() => loadAll<Device>((a, b) => supabase.rpc('admin_devices', { p_limit: 5000 }).range(a, b)), ['devices']), games = useRows(() => loadAll<Game>((a, b) => supabase.rpc('admin_gaming_accounts', { p_limit: 5000 }).range(a, b)));
+  const rows = data.rows ?? [], gr = games.rows ?? [], [picked, setPicked] = useState<Record<string, string>>({}), [openId, setOpenId] = useState<string | null>(null), [parts, setParts] = useState<Part[] | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const d = rows.find(r => r.id === openId) ?? null, g = gr.find(r => r.id === openId) ?? null, x = d ?? g, online = rows.filter(r => state(r) === 'on').length, used = rows.filter(r => Number(r.data_gb) > 0).length;
 
-  const fetchData = useCallback(async () => {
-    setLoading(true);
-    try {
-      const { data, error } = await supabase
-        .from('devices')
-        .select('*')
-        .order('created_at', { ascending: false });
-      
-      if (error) {
-        console.error('Fetch devices error:', error);
-        const { data: fallbackData } = await supabase
-          .from('devices')
-          .select('*')
-          .order('created_at', { ascending: false });
-        if (fallbackData) processDevices(fallbackData);
-      } else {
-        processDevices(data);
-      }
-
-      // Fetch gaming accounts
-      const { data: gamingData } = await supabase
-        .from('gaming_accounts')
-        .select('*')
-        .order('linked_at', { ascending: false });
-        
-      if (gamingData) {
-        setGamingAccounts(gamingData.map((g: any) => {
-          const totalDurationHrs = (Number(g.total_duration_seconds || 0) / 3600).toFixed(1);
-          const dataGb = Number(g.total_data_bytes || 0) / (1024 * 1024 * 1024);
-          const earned = Number(g.nrt_earned || 0);
-          const claimed = Number(g.nrt_claimed || 0);
-
-          return {
-            id: g.id,
-            userEmail: g.users?.email || 'Unknown',
-            country: g.users?.country || 'Global',
-            platform: g.platform,
-            platformUsername: g.platform_username,
-            verified: g.verified,
-            linkedAt: g.linked_at,
-            totalCampaignsJoined: g.total_campaigns_joined || 0,
-            activeCampaignsCount: g.active_campaigns_count || 0,
-            lastCampaign: g.last_campaign?.title || 'None',
-            duration: `${totalDurationHrs}h`,
-            dataUsedGb: dataGb,
-            nrtEarned: earned,
-            claimedNrt: claimed,
-            unclaimedNrt: earned - claimed,
-          };
-        }));
-      }
-    } catch (e: any) { console.error('Fetch devices/gaming:', e); }
-    finally { setLoading(false); }
-  }, []);
-
-  const processDevices = (data: any[]) => {
-    setDevices(data.map((d: any) => {
-      const totalDurationHrs = (Number(d.total_duration_seconds || 0) / 3600).toFixed(1);
-      const dataGb = Number(d.total_data_bytes || 0) / (1024 * 1024 * 1024);
-      const earned = Number(d.nrt_earned || d.total_nrt || 0);
-      const claimed = Number(d.nrt_claimed || 0);
-      const dynamicStatus = getDynamicStatus(d.updated_at, d.status, d.created_at);
-
-      return {
-        ...d,
-        deviceName: d.device_name || d.name || 'Unknown Device',
-        userEmail: d.user_email || d.users?.email || d.user_email || 'Unknown',
-        country: d.user_country || d.users?.country || d.country || 'Global',
-        isp: d.isp_name || d.isp || '',
-        totalCampaignsJoined: d.total_campaigns_joined || 0,
-        activeCampaignsCount: d.active_campaigns_count || 0,
-        lastCampaign: d.last_campaign_title || d.last_campaign?.title || 'None',
-        dataUsedGb: dataGb,
-        nrtEarned: earned,
-        claimedNrt: claimed,
-        unclaimedNrt: earned - claimed,
-        duration: `${totalDurationHrs}h`,
-        createdAt: d.created_at,
-        activeEarnings: d.active_earnings || [],
-        pastEarnings: d.past_earnings || [],
-        status: dynamicStatus,
-      };
-    }));
+  const open = async (r: Device) => {
+    setOpenId(r.id); setParts(null); setError('');
+    const { data, error } = await supabase.rpc('admin_device_campaigns', { p_device_id: r.id });
+    if (error) setError(error.message); else setParts(data ?? []);
   };
-
-  useEffect(() => { fetchData(); }, [fetchData]);
-
-  const allCountries = useMemo(() => {
-    const uniqueCountries = new Set(devices.map(d => d.country));
-    return ['Global', ...Array.from(uniqueCountries).sort()];
-  }, [devices]);
-
-  const filtered = devices.filter(d => {
-    const q = search.toLowerCase();
-    const matchQ = !q || d.deviceName.toLowerCase().includes(q) || d.userEmail.toLowerCase().includes(q) || (d.isp || '').toLowerCase().includes(q);
-    const matchCountry = countryFilter === 'Global' || d.country === countryFilter;
-    const matchStatus = statusFilter === 'All' || d.status === statusFilter;
-    return matchQ && matchCountry && matchStatus;
-  });
-
-  const filteredGaming = gamingAccounts.filter(g => {
-    const q = search.toLowerCase();
-    const matchQ = !q || g.platformUsername.toLowerCase().includes(q) || g.userEmail.toLowerCase().includes(q);
-    const matchCountry = countryFilter === 'Global' || g.country === countryFilter;
-    const matchStatus = statusFilter === 'All' || (statusFilter === 'active' && g.verified) || (statusFilter === 'offline' && !g.verified);
-    return matchQ && matchCountry && matchStatus;
-  });
+  const remove = async (r: Device) => {
+    if (!(await confirmAction({ title: 'Remove this device?', message: 'It never reported any use, so nothing else is lost. The person can add it again.', details: [['Device', r.device_name ?? 'Unnamed'], ['Owner', r.user_email ?? 'Unknown']], confirmLabel: 'Remove device', danger: true }))) return;
+    setBusy(true); setError('');
+    try {
+      const { data: gone, error } = await supabase.from('devices').delete().eq('id', r.id).select('id');
+      if (error) throw error;
+      if (!gone?.length) throw new Error('Nothing was changed. Refresh the page and try again.');
+      setOpenId(null); showToast('Device removed.', 'success');
+    } catch (e) { setError(message(e)); } finally { setBusy(false); void data.reload(); }
+  };
+  const usage = (r: Used): [string, string | false][] => [['Data used', gigabytes(r.data_gb)], ['Time used', time(r.duration_seconds)], ['Earned', nrt(r.nrt_earned)], ['Campaigns', `${r.campaigns} (${r.active_campaigns} running)`], ['Last campaign', r.last_campaign ?? false]];
 
   return (
-    <motion.div className="space-y-5" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-black">Devices</h1>
-          <p className="text-sm text-text-secondary">View and monitor all connected devices and their earnings</p>
-        </div>
-        <button onClick={fetchData} className="p-2.5 bg-bg-secondary border border-glass-border rounded-xl text-text-secondary hover:text-accent-primary transition-colors">
-          <RefreshCw size={18} className={loading ? 'animate-spin' : ''} />
-        </button>
-      </div>
-
-      <div className="flex bg-bg-secondary p-1 rounded-lg w-full max-w-sm">
-        {(['devices', 'gaming'] as const).map(tab => (
-          <button
-            key={tab}
-            onClick={() => setActiveTab(tab)}
-            className={`flex-1 py-1.5 text-sm font-bold rounded-md transition-all capitalize ${activeTab === tab ? 'bg-bg-primary text-text-primary shadow-sm' : 'text-text-secondary'}`}
-          >
-            {tab === 'gaming' ? 'Gaming Accounts' : 'Devices'}
-          </button>
-        ))}
-      </div>
-
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {activeTab === 'devices' ? [
-          { icon: Smartphone, label: 'Total Devices', value: devices.length.toString(), color: '#3B82F6', bg: 'bg-blue-500/10' },
-          { icon: Activity, label: 'Active Devices', value: devices.filter(d => d.status === 'active').length.toString(), color: '#10B981', bg: 'bg-emerald-500/10' },
-          { icon: Coins, label: 'Total NRT Earned', value: devices.reduce((s, d) => s + d.nrtEarned, 0).toLocaleString(undefined, { maximumFractionDigits: 7 }), color: '#8b5cf6', bg: 'bg-purple-500/10' },
-          { icon: Zap, label: 'Unclaimed NRT', value: devices.reduce((s, d) => s + d.unclaimedNrt, 0).toLocaleString(undefined, { maximumFractionDigits: 7 }), color: '#F59E0B', bg: 'bg-amber-500/10' },
-        ].map(({ icon: Icon, label, value, color, bg }) => (
-          <div key={label} className="glass p-4 rounded-2xl border border-glass-border">
-            <div className={`w-9 h-9 rounded-full ${bg} flex items-center justify-center mb-2`}>
-              <Icon size={18} style={{ color }} />
-            </div>
-            <p className="text-xs text-text-secondary font-medium">{label}</p>
-            <h3 className="text-xl font-bold text-text-primary mt-0.5">{value}</h3>
+    <div className="space-y-5">
+      <PageHead title="Devices" sub="Phones, computers and game accounts that report use, and what they earned." busy={data.busy || games.busy} reload={() => { void data.reload(); void games.reload(); }} />
+      <Stats ready={!!data.rows && !!games.rows} items={[
+        { label: 'Devices', value: rows.length.toLocaleString('en-US'), note: `${used} have reported use` }, { label: 'Online now', value: String(online), note: 'Heard from in the last 5 minutes', pick: () => { setParams({}); setPicked({ state: 'on' }); } },
+        { label: 'Data used', value: gigabytes(sum(rows, r => r.data_gb)), note: `${nrt(sum(rows, r => r.nrt_earned))} earned on devices` }, { label: 'Game accounts', value: String(gr.length), note: `${gr.filter(r => r.verified).length} confirmed`, pick: () => setParams({ tab: 'games' }) },
+      ]} />
+      <Tabs label="Devices" on={tab} pick={t => setParams(t === 'games' ? { tab: 'games' } : {})} items={[['devices', 'Devices'], ['games', 'Game accounts']]} />
+      {tab === 'devices' ? <List key="d" data={data} name="Devices" id={r => r.id} hint="Device, owner or provider" start={params.get('q') ?? ''} picked={picked} setPicked={setPicked} date={r => r.created_at} find={r => [r.device_name, r.user_email, r.isp_name, r.os]}
+        filters={[{ key: 'state', label: 'State', of: state, names: s => STATE[s]?.[0] ?? s, order: Object.keys(STATE) }, { key: 'type', label: 'Type', of: r => r.device_type ?? 'other', names: t => TYPE[t] ?? words(t) }, { key: 'country', label: 'Country', of: r => countryOf(r.user_country) }]}
+        total={r => `${count(r.length, 'device')}, ${gigabytes(sum(r, v => v.data_gb))} used, ${nrt(sum(r, v => v.nrt_earned))} earned`}
+        columns={[
+          { head: 'Device', sort: r => (r.device_name ?? '').toLowerCase(), cell: r => <span className="flex items-center gap-3"><Icon t={r.device_type} /><Two top={r.device_name || 'Unnamed device'} under={[TYPE[r.device_type ?? ''], r.isp_name].filter(Boolean).join(', ')} /></span> },
+          { head: 'State', phone: 'side', sort: state, cell: r => <Tag tone={STATE[state(r)][1]}>{STATE[state(r)][0]}</Tag> }, { head: 'Owner', sort: r => r.user_email ?? '', cell: r => <Two top={r.user_email ?? 'Unknown'} under={countryOf(r.user_country)} /> },
+          { head: 'Earned', right: true, sort: r => Number(r.nrt_earned), cell: r => <Earned r={r} /> }, { head: 'Campaigns', right: true, sort: r => Number(r.campaigns), cell: r => r.campaigns }, { head: 'Added', sort: r => r.created_at, cell: r => <span className="whitespace-nowrap">{when(r.created_at)}</span> },
+        ]}
+        open={open} file={{ name: 'netreward-devices', head: ['Device', 'Type', 'System', 'Owner', 'Country', 'Provider', 'State', 'GB', 'Hours', 'NRT', 'Campaigns', 'Added'], row: r => [r.device_name, TYPE[r.device_type ?? ''], r.os, r.user_email, countryOf(r.user_country), r.isp_name, STATE[state(r)][0], Number(r.data_gb), Number(r.duration_seconds) / 3600, Number(r.nrt_earned), Number(r.campaigns), r.created_at] }}
+        empty="Nobody has added a device yet." />
+        : <List key="g" data={games} name="Game accounts" id={r => r.id} hint="Player name or owner" date={r => r.linked_at} find={r => [r.platform_username, r.user_email, game(r.platform)]}
+          filters={[{ key: 'p', label: 'Platform', of: r => r.platform, names: game }, { key: 'v', label: 'State', of: r => (r.verified ? 'Confirmed' : 'Not confirmed') }, { key: 'country', label: 'Country', of: r => countryOf(r.user_country) }]}
+          columns={[
+            { head: 'Player', sort: r => r.platform_username?.toLowerCase() ?? '', cell: r => <span className="flex items-center gap-3"><Icon t="console" /><Two top={r.platform_username} under={game(r.platform)} /></span> }, { head: 'State', phone: 'side', cell: r => <Tag tone={r.verified ? 'good' : 'warn'}>{r.verified ? 'Confirmed' : 'Not confirmed'}</Tag> },
+            { head: 'Owner', sort: r => r.user_email ?? '', cell: r => <Two top={r.user_email ?? 'Unknown'} under={countryOf(r.user_country)} /> }, { head: 'Earned', right: true, sort: r => Number(r.nrt_earned), cell: r => <Earned r={r} /> }, { head: 'Added', sort: r => r.linked_at, cell: r => <span className="whitespace-nowrap">{when(r.linked_at)}</span> },
+          ]}
+          open={r => { setError(''); setOpenId(r.id); }} file={{ name: 'netreward-game-accounts', head: ['Player', 'Platform', 'Owner', 'Country', 'Confirmed', 'GB', 'NRT', 'Added'], row: r => [r.platform_username, game(r.platform), r.user_email, countryOf(r.user_country), r.verified ? 'Yes' : 'No', Number(r.data_gb), Number(r.nrt_earned), r.linked_at] }}
+          empty="Nobody has added a game account yet." />}
+      <Window open={!!x} close={() => setOpenId(null)} title={d ? d.device_name || 'Unnamed device' : g?.platform_username ?? 'Game account'} busy={busy}>
+        {x && <>
+          {d ? <Tag tone={STATE[state(d)][1]}>{STATE[state(d)][0]}</Tag> : <Tag tone={g!.verified ? 'good' : 'warn'}>{g!.verified ? 'Confirmed' : 'Not confirmed'}</Tag>}
+          <Facts rows={[
+            ['Owner', x.user_email, x.user_email ?? undefined], ['Country', countryOf(x.user_country)], ...(d ? [['Type', TYPE[d.device_type ?? ''] ?? words(d.device_type)], ['System', d.os], ['Internet provider', d.isp_name], ['Last heard from', d.updated_at && when(d.updated_at)], ['Added', when(d.created_at)]] : [['Platform', game(g!.platform)], ['Added', when(g!.linked_at)]]) as [string, string][], ...usage(x),
+          ]} />
+          {g && !g.verified && <Note tone="plain">Use of this game counts once the game itself reports this player.</Note>}
+          {d && <section><h3 className="font-bold mb-2">Earned per campaign</h3>
+            {!parts ? !error && <p className="text-sm text-text-secondary">Loading</p> : !parts.length ? <p className="text-sm text-text-secondary">This device has not reported any use yet.</p>
+              : <ul className="divide-y divide-glass-border text-sm">{parts.map((c, i) => <li key={i} className="flex justify-between gap-3 py-2.5"><Two top={c.campaign} under={`${sourceName(c.source)}, ${gigabytes(c.data_gb)}, last ${when(c.last_used)}${c.active ? '' : '. Not running'}`} /><b className="whitespace-nowrap">{nrt(c.nrt_earned)}</b></li>)}</ul>}</section>}
+          {error && <p role="alert" className={`text-sm ${ui.bad}`}>{error}</p>}
+          <div className="flex flex-wrap gap-2 border-t border-glass-border pt-4">
+            {x.user_email && <><button className={btn.soft} onClick={() => navigate(`/admin/users?q=${encodeURIComponent(x.user_email!)}`)}>Account</button><button className={btn.soft} onClick={() => navigate(`/admin/tracking?q=${encodeURIComponent(x.user_email!)}`)}>Reports</button></>}
+            {d && !(Number(d.data_gb) > 0) && parts?.length === 0 && <button className={`${btn.bad} sm:ml-auto`} disabled={busy} onClick={() => remove(d)}><Trash2 size={16} aria-hidden="true" />Remove device</button>}
           </div>
-        )) : [
-          { icon: Gamepad2, label: 'Total Gaming Accounts', value: gamingAccounts.length.toString(), color: '#3B82F6', bg: 'bg-blue-500/10' },
-          { icon: Gamepad2, label: 'Active Account', value: gamingAccounts.filter(g => g.verified).length.toString(), color: '#8B5CF6', bg: 'bg-purple-500/10' },
-          { icon: Coins, label: 'Total NRT Earned', value: gamingAccounts.reduce((s, g) => s + g.nrtEarned, 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 9 }), color: '#10B981', bg: 'bg-emerald-500/10' },
-          { icon: Zap, label: 'Unclaimed NRT', value: gamingAccounts.reduce((s, g) => s + g.unclaimedNrt, 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 9 }), color: '#F59E0B', bg: 'bg-amber-500/10' },
-        ].map(({ icon: Icon, label, value, color, bg }) => (
-          <div key={label} className="glass p-4 rounded-2xl border border-glass-border">
-            <div className={`w-9 h-9 rounded-full ${bg} flex items-center justify-center mb-2`}>
-              <Icon size={18} style={{ color }} />
-            </div>
-            <p className="text-xs text-text-secondary font-medium">{label}</p>
-            <h3 className="text-xl font-bold text-text-primary mt-0.5">{value}</h3>
-          </div>
-        ))}
-      </div>
-
-      <div className="flex flex-wrap gap-3">
-        <div className="relative flex-1 min-w-[200px]">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" />
-          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by device, user, or ISP..."
-            className="w-full bg-bg-secondary border border-glass-border rounded-xl pl-9 pr-4 py-2.5 text-sm focus:outline-none focus:border-accent-primary" />
-        </div>
-        <div className="min-w-[200px] flex-1 sm:flex-none"><LocationSearch value={countryFilter} onChange={setCountryFilter} /></div>
-        <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="bg-bg-secondary border border-glass-border rounded-xl px-3 py-2.5 text-sm text-text-primary outline-none min-w-[140px]">
-          <option value="All">All Statuses</option>
-          {activeTab === 'devices' ? (
-            <>
-              <option value="active">Active</option>
-              <option value="idle">Idle</option>
-              <option value="offline">Offline</option>
-            </>
-          ) : (
-            <>
-              <option value="active">Verified</option>
-              <option value="offline">Unverified</option>
-            </>
-          )}
-        </select>
-      </div>
-
-      {activeTab === 'devices' ? (
-
-      <div className="bg-bg-card border border-glass-border rounded-2xl overflow-hidden shadow-sm">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-bg-secondary/50 border-b border-glass-border text-[10px] font-black uppercase text-text-secondary">
-              <tr>
-                <th className="px-6 py-4">Device</th>
-                <th className="px-6 py-4">User</th>
-                <th className="px-6 py-4 text-center">Total Campaigns</th>
-                <th className="px-6 py-4 text-center">Active Campaigns</th>
-                <th className="px-6 py-4">Last Campaign</th>
-                <th className="px-6 py-4">Duration</th>
-                <th className="px-6 py-4 text-center">Data (GB)</th>
-                <th className="px-6 py-4 text-center">NRT Earned</th>
-                <th className="px-6 py-4 text-center">Claimed</th>
-                <th className="px-6 py-4 text-center">Unclaimed</th>
-                <th className="px-6 py-4 text-center">Status</th>
-                <th className="px-6 py-4 text-right">Registered</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-glass-border">
-              {filtered.map(d => (
-                <tr key={d.id} onClick={() => setSelectedDevice(d)} className="hover:bg-bg-secondary/30 transition-colors cursor-pointer group">
-                  <td className="px-6 py-4">
-                    <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-lg bg-bg-secondary flex items-center justify-center text-text-secondary group-hover:text-accent-primary transition-colors">
-                        <Smartphone size={16} />
-                      </div>
-                      <div>
-                        <p className="font-bold text-text-primary">{d.deviceName}</p>
-                        <p className="text-[10px] text-text-secondary truncate max-w-[100px]">{d.isp}</p>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-6 py-4">
-                    <p className="text-text-primary font-medium">{d.userEmail}</p>
-                    <p className="text-[10px] text-text-secondary uppercase">{d.country}</p>
-                  </td>
-                  <td className="px-6 py-4 text-center font-bold text-text-primary">
-                    {d.totalCampaignsJoined}
-                  </td>
-                  <td className="px-6 py-4 text-center font-bold text-green-500">
-                    {d.activeCampaignsCount}
-                  </td>
-                  <td className="px-6 py-4">
-                    <span className="px-2 py-1 rounded-lg bg-accent-primary/10 text-accent-primary text-[10px] font-bold uppercase truncate max-w-[120px] block">
-                      {d.lastCampaign}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4 text-text-secondary font-medium">{d.duration}</td>
-                  <td className="px-6 py-4 text-center font-bold text-text-primary">{d.dataUsedGb.toFixed(2)}</td>
-                  <td className="px-6 py-4 text-center font-black text-accent-primary">{d.nrtEarned.toLocaleString(undefined, { maximumFractionDigits: 7 })}</td>
-                  <td className="px-6 py-4 text-center font-bold text-green-500">{d.claimedNrt.toLocaleString(undefined, { maximumFractionDigits: 7 })}</td>
-                  <td className="px-6 py-4 text-center font-bold text-amber-500">{d.unclaimedNrt.toLocaleString(undefined, { maximumFractionDigits: 7 })}</td>
-                  <td className="px-6 py-4 text-center">
-                    <span className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase ${
-                      d.status === 'active' 
-                        ? 'bg-green-500/10 text-green-500' 
-                        : d.status === 'idle'
-                          ? 'bg-amber-500/10 text-amber-500'
-                          : 'bg-red-500/10 text-red-500'
-                    }`}>
-                      {d.status}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4 text-right text-text-secondary text-xs tabular-nums">
-                    {new Date(d.createdAt).toLocaleDateString()}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {filtered.length === 0 && (
-            <div className="text-center py-20 bg-bg-card/50">
-              <div className="inline-flex w-12 h-12 rounded-full bg-bg-secondary items-center justify-center text-text-secondary mb-3">
-                <Smartphone size={24} />
-              </div>
-              <p className="text-sm text-text-secondary">No devices matching your filters were found.</p>
-            </div>
-          )}
-        </div>
-      </div>
-      ) : (
-      <div className="bg-bg-card border border-glass-border rounded-2xl overflow-hidden shadow-sm">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-bg-secondary/50 border-b border-glass-border text-[10px] font-black uppercase text-text-secondary">
-              <tr>
-                <th className="px-6 py-4">Account</th>
-                <th className="px-6 py-4">User</th>
-                <th className="px-6 py-4 text-center">Total Campaigns</th>
-                <th className="px-6 py-4 text-center">Active Campaigns</th>
-                <th className="px-6 py-4">Last Campaign</th>
-                <th className="px-6 py-4">Duration</th>
-                <th className="px-6 py-4 text-center">Data (GB)</th>
-                <th className="px-6 py-4 text-center">NRT Earned</th>
-                <th className="px-6 py-4 text-center">Claimed</th>
-                <th className="px-6 py-4 text-center">Unclaimed</th>
-                <th className="px-6 py-4 text-center">Status</th>
-                <th className="px-6 py-4 text-right">Linked At</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-glass-border">
-              {filteredGaming.map(g => (
-                <tr key={g.id} className="hover:bg-bg-secondary/30 transition-colors group">
-                  <td className="px-6 py-4">
-                    <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-lg bg-bg-secondary flex items-center justify-center text-text-secondary group-hover:text-accent-primary transition-colors">
-                        <Gamepad2 size={16} />
-                      </div>
-                      <div>
-                        <p className="font-bold text-text-primary">{g.platformUsername}</p>
-                        <p className="text-[10px] text-text-secondary capitalize">{g.platform.replace('_', ' ')}</p>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-6 py-4">
-                    <p className="text-text-primary font-medium">{g.userEmail}</p>
-                    <p className="text-[10px] text-text-secondary uppercase">{g.country}</p>
-                  </td>
-                  <td className="px-6 py-4 text-center font-bold text-text-primary">
-                    {g.totalCampaignsJoined}
-                  </td>
-                  <td className="px-6 py-4 text-center font-bold text-green-500">
-                    {g.activeCampaignsCount}
-                  </td>
-                  <td className="px-6 py-4">
-                    <span className="px-2 py-1 rounded-lg bg-accent-primary/10 text-accent-primary text-[10px] font-bold uppercase truncate max-w-[120px] block">
-                      {g.lastCampaign}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4 text-text-secondary font-medium">{g.duration}</td>
-                  <td className="px-6 py-4 text-center font-bold text-text-primary">{g.dataUsedGb.toFixed(2)}</td>
-                  <td className="px-6 py-4 text-center font-black text-accent-primary">{g.nrtEarned.toLocaleString(undefined, { maximumFractionDigits: 7 })}</td>
-                  <td className="px-6 py-4 text-center font-bold text-green-500">{g.claimedNrt.toLocaleString(undefined, { maximumFractionDigits: 7 })}</td>
-                  <td className="px-6 py-4 text-center font-bold text-amber-500">{g.unclaimedNrt.toLocaleString(undefined, { maximumFractionDigits: 7 })}</td>
-                  <td className="px-6 py-4 text-center">
-                    <span className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase ${g.verified ? 'bg-green-500/10 text-green-500' : 'bg-amber-500/10 text-amber-500'}`}>
-                      {g.verified ? 'Verified' : 'Pending'}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4 text-right text-text-secondary text-xs tabular-nums">
-                    {new Date(g.linkedAt).toLocaleDateString()}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {filteredGaming.length === 0 && (
-            <div className="text-center py-20 bg-bg-card/50">
-              <div className="inline-flex w-12 h-12 rounded-full bg-bg-secondary items-center justify-center text-text-secondary mb-3">
-                <Gamepad2 size={24} />
-              </div>
-              <p className="text-sm text-text-secondary">No gaming accounts found.</p>
-            </div>
-          )}
-        </div>
-      </div>
-      )}
-
-      {/* Device Detail Modal */}
-      <AnimatePresence>
-        {selectedDevice && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onClick={() => setSelectedDevice(null)}>
-            <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }}
-              className="bg-bg-card border border-glass-border rounded-2xl w-full max-w-lg overflow-hidden max-h-[85vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
-              
-              <div className="p-5 border-b border-glass-border flex justify-between items-start bg-bg-secondary">
-                <div>
-                  <h3 className="text-lg font-black flex items-center gap-2">
-                    <Smartphone size={20} className="text-accent-primary" /> {selectedDevice.deviceName}
-                  </h3>
-                  <p className="text-sm text-text-secondary mt-1">{selectedDevice.userEmail} · {selectedDevice.country}</p>
-                </div>
-                <button onClick={() => setSelectedDevice(null)} className="p-1.5 rounded-full hover:bg-glass-border transition-colors"><X size={16} /></button>
-              </div>
-
-              <div className="p-5 space-y-5">
-                {/* Status & Duration */}
-                <div className="flex items-center gap-3">
-                  <span className={`px-3 py-1 rounded-lg text-xs font-bold uppercase ${
-                    selectedDevice.status === 'active' 
-                      ? 'bg-green-500/10 text-green-500' 
-                      : selectedDevice.status === 'idle'
-                        ? 'bg-amber-500/10 text-amber-500'
-                        : 'bg-red-500/10 text-red-500'
-                  }`}>{selectedDevice.status}</span>
-                  <div className="flex items-center gap-1.5 text-text-secondary text-sm">
-                    <Clock size={14} /> Active for {selectedDevice.duration}
-                  </div>
-                </div>
-
-                {/* NRT Stats */}
-                <div className="grid grid-cols-3 gap-3">
-                  {[
-                    { label: 'Total Earned', value: <span className="flex items-center justify-center gap-0.5"><span className="text-sm font-medium">$</span><NrtAmount value={selectedDevice.nrtEarned} /></span>, color: 'text-accent-primary' },
-                    { label: 'Claimed', value: <span className="flex items-center justify-center gap-0.5"><span className="text-sm font-medium">$</span><NrtAmount value={selectedDevice.claimedNrt} /></span>, color: 'text-green-500' },
-                    { label: 'Unclaimed', value: <span className="flex items-center justify-center gap-0.5"><span className="text-sm font-medium">$</span><NrtAmount value={selectedDevice.unclaimedNrt} /></span>, color: 'text-amber-500' },
-                  ].map(({ label, value, color }) => (
-                    <div key={label} className="glass rounded-xl p-3 border border-glass-border text-center">
-                      <p className="text-[10px] text-text-secondary uppercase tracking-wider">{label}</p>
-                      <div className={`text-lg font-bold ${color} mt-0.5`}>{value}</div>
-                    </div>
-                  ))}
-                </div>
-
-                {/* Active Earning — Campaign & Service */}
-                <div>
-                  <h4 className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-3">Active Earning — Campaign & Service</h4>
-                  <div className="space-y-3">
-                    {selectedDevice.activeEarnings?.map((ae, idx) => (
-                      <div key={idx} className="glass rounded-xl border border-glass-border p-4 space-y-2">
-                        <div className="flex justify-between items-center text-sm mb-2">
-                          <span className="font-bold text-text-primary text-base">{ae.campaignName}</span>
-                          <span className="font-bold text-accent-primary bg-accent-primary/10 px-2 py-1 rounded-lg">+<NrtAmount value={ae.nrtEarned} /></span>
-                        </div>
-                        <div className="flex justify-between text-sm">
-                          <span className="text-text-secondary">Service</span>
-                          <span className="font-semibold text-text-primary">{ae.serviceName}</span>
-                        </div>
-                        <div className="flex justify-between text-sm">
-                          <span className="text-text-secondary">Network</span>
-                          <span className="font-semibold text-text-primary flex items-center gap-1.5"><Wifi size={14} className="text-accent-primary"/> {ae.networkName}</span>
-                        </div>
-                        <div className="flex justify-between text-sm">
-                          <span className="text-text-secondary">Data Consumed</span>
-                          <span className="font-bold text-text-primary">{ae.dataUsedGb.toFixed(2)} GB</span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Past Earnings */}
-                <div>
-                  <h4 className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-3">Past Earnings</h4>
-                  <div className="space-y-2">
-                    {selectedDevice.pastEarnings.length > 0 ? selectedDevice.pastEarnings.map((pe, i) => (
-                      <div key={i} className="flex justify-between items-center text-sm p-3 glass rounded-xl border border-glass-border hover:bg-bg-secondary/50 transition-colors">
-                        <div className="flex items-center gap-3">
-                          <img src={pe.serviceLogo} alt={pe.serviceName} className="w-10 h-10 rounded-full border border-glass-border object-cover" />
-                          <div>
-                            <p className="font-bold text-text-primary">{pe.campaignName}</p>
-                            <p className="text-xs text-text-secondary">{pe.serviceName} · {pe.period}</p>
-                          </div>
-                        </div>
-                        <span className="font-black text-green-500">+<NrtAmount value={pe.nrt} /></span>
-                      </div>
-                    )) : (
-                      <p className="text-sm text-text-secondary">No past earnings recorded.</p>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </motion.div>
+        </>}
+      </Window>
+    </div>
   );
 }

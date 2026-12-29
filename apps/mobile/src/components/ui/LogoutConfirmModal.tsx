@@ -1,3 +1,4 @@
+import ToastHost from '@/components/ui/ToastHost';
 import React from 'react';
 import { Modal, View, Text, StyleSheet, Pressable, TouchableWithoutFeedback } from 'react-native';
 import { useThemeColors } from '@/theme';
@@ -32,6 +33,7 @@ export default function LogoutConfirmModal({ isOpen, onClose, onConfirm }: Logou
           </TouchableWithoutFeedback>
         </View>
       </TouchableWithoutFeedback>
+      <ToastHost />
     </Modal>
   );
 }
@@ -47,7 +49,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   dialog: {
     width: '100%',
     maxWidth: 340,
-    backgroundColor: colors.bgSecondary,
+    backgroundColor: colors.bgPrimary,
     borderRadius: 20,
     padding: 24,
     borderWidth: 1,
@@ -72,11 +74,11 @@ const createStyles = (colors: any) => StyleSheet.create({
   button: {
     flex: 1,
     paddingVertical: 12,
-    borderRadius: 12,
+    borderRadius: 20,
     alignItems: 'center',
   },
   cancelButton: {
-    backgroundColor: colors.bgPrimary,
+    backgroundColor: colors.bgSecondary,
     borderWidth: 1,
     borderColor: colors.glassBorder,
   },

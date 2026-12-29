@@ -6,7 +6,7 @@ export async function getCountryTaxRate(countryCode: string) {
       .from('country_tax_rates')
       .select('*')
       .eq('country_code', countryCode.toUpperCase())
-      .single();
+      .maybeSingle();
     
     if (error || !data) return { percentage: 0, label: 'Tax' };
     return { percentage: Number(data.tax_percentage), label: data.tax_label };

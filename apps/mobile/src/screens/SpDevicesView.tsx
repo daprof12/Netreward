@@ -1,10 +1,11 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, TextInput, Pressable, ActivityIndicator } from 'react-native';
 import { Search, Smartphone, Laptop, Tablet, MapPin, Wifi, CheckCircle2, AlertCircle, X } from 'lucide-react-native';
-import { useSpDevices } from '@/hooks/useAdminDevices';
+import { useSpDevices, useStoreDevices } from '@/hooks/useAdminDevices';
 import { useSpStore } from '@/stores/useSpStore';
+import { useStoreStore } from '@/stores/useStoreStore';
 import { useAuthStore } from '@/stores/useAuthStore';
-import { useThemeColors } from '@/theme';
+import { useThemeColors, shadows } from '@/theme';
 import NrtAmount from '@/components/ui/NrtAmount';
 import MarqueeText from '@/components/ui/MarqueeText';
 
@@ -39,17 +40,18 @@ const getDynamicStatus = (updatedAt?: string, dbStatus?: string, createdAt?: str
   return 'offline';
 };
 
-export default function SpDevicesView() {
+/** The devices of a service provider's members, or of a store's. */
+export default function SpDevicesView({ store = false }: { store?: boolean }) {
   const colors = useThemeColors();
   const styles = createStyles(colors);
   const { user } = useAuthStore();
 
-  const { sessions, isLoading } = useSpDevices();
+  const { sessions, isLoading } = (store ? useStoreDevices : useSpDevices)();
   const [searchQuery, setSearchQuery] = useState('');
   const [filterType, setFilterType] = useState<'all' | 'service' | 'campaign'>('all');
   const [filterValue, setFilterValue] = useState<string>('');
 
-  const { services, campaigns, initialize } = useSpStore();
+  const { services, campaigns, initialize } = (store ? useStoreStore : useSpStore as unknown as typeof useStoreStore)();
 
   useEffect(() => {
     if (user?.id) {
@@ -104,7 +106,7 @@ export default function SpDevicesView() {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Device Monitoring</Text>
+        <Text style={styles.headerTitle}>{store ? 'Store Device Monitoring' : 'Device Monitoring'}</Text>
       </View>
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 100 }} showsVerticalScrollIndicator={false}>
@@ -126,7 +128,7 @@ export default function SpDevicesView() {
           <View style={styles.filterHeaderRow}>
             <Text style={styles.filterLabel}>FILTER BY:</Text>
             <View style={styles.filterTypeGroup}>
-              {(['all', 'service', 'campaign'] as const).map(type => (
+              {(store ? (['all', 'campaign'] as const) : (['all', 'service', 'campaign'] as const)).map(type => (
                 <Pressable
                   key={type}
                   onPress={() => {
@@ -172,10 +174,10 @@ export default function SpDevicesView() {
             </View>
             <View style={styles.analyticsCard}>
               <Text style={styles.analyticsLabel}>NRT DISTRIBUTED</Text>
-              <NrtAmount value={analyticsSummary.nrt} hideUnit style={[styles.analyticsValue, { color: colors.accentPrimary }]} />
+              <NrtAmount value={analyticsSummary.nrt} hideUnit style={[styles.analyticsValue, { color: colors.accentText }]} />
             </View>
             <View style={[styles.analyticsCard, styles.analyticsCardSpecial]}>
-              <Text style={styles.analyticsLabel}>SP CASHBACK (10%)</Text>
+              <Text style={styles.analyticsLabel}>{store ? 'STORE' : 'SP'} CASHBACK (10%)</Text>
               <NrtAmount value={analyticsSummary.cashback} hideUnit style={[styles.analyticsValue, { color: '#3B82F6' }]} />
             </View>
           </ScrollView>
@@ -184,7 +186,7 @@ export default function SpDevicesView() {
         {/* Device List */}
         <View style={styles.deviceList}>
           {isLoading ? (
-            <ActivityIndicator size="large" color={colors.accentPrimary} style={{ marginTop: 40 }} />
+            <ActivityIndicator size="large" color={colors.accentText} style={{ marginTop: 40 }} />
           ) : filteredDevices.length === 0 ? (
             <View style={styles.emptyContainer}>
               <Text style={styles.emptyText}>No devices found matching your criteria.</Text>
@@ -242,7 +244,7 @@ export default function SpDevicesView() {
                             ]} />
                             <Text style={[
                               styles.statusText,
-                              dynamicStatus === 'active' && { color: '#10b981' },
+                              dynamicStatus === 'active' && { color: colors.amber },
                               dynamicStatus === 'idle' && { color: '#f59e0b' }
                             ]}>{lastActiveText}</Text>
                           </View>
@@ -251,7 +253,7 @@ export default function SpDevicesView() {
                     </View>
                     <View style={[styles.claimBadge, isClaimed ? styles.claimBadgeClaimed : styles.claimBadgeUnclaimed]}>
                       {isClaimed ? <CheckCircle2 size={10} color="#10b981" /> : <AlertCircle size={10} color="#f59e0b" />}
-                      <Text style={[styles.claimBadgeText, isClaimed ? { color: '#10b981' } : { color: '#f59e0b' }]}>
+                      <Text style={[styles.claimBadgeText, isClaimed ? { color: colors.amber } : { color: '#f59e0b' }]}>
                         {isClaimed ? 'CLAIMED' : 'UNCLAIMED'}
                       </Text>
                     </View>
@@ -259,11 +261,11 @@ export default function SpDevicesView() {
 
                   {/* Middle Info */}
                   <View style={styles.middleSection}>
-                    <View style={{ flex: 1 }}>
+                    {!store && <View style={{ flex: 1 }}>
                       <Text style={styles.middleLabel}>Service</Text>
                       <Text style={styles.middleValue}>{serviceObj?.name || 'Unknown'}</Text>
-                    </View>
-                    <View style={{ flex: 1, alignItems: 'flex-end' }}>
+                    </View>}
+                    <View style={{ flex: 1, alignItems: store ? 'flex-start' : 'flex-end' }}>
                       <Text style={styles.middleLabel}>Campaign</Text>
                       <Text style={styles.middleValue} numberOfLines={1}>{campaignObj?.title || 'Unknown'}</Text>
                     </View>
@@ -278,7 +280,7 @@ export default function SpDevicesView() {
                       </View>
                       <View>
                         <Text style={styles.statLabel}>NRT EARNED</Text>
-                        <NrtAmount value={session.nrt_awarded} hideUnit style={[styles.statValue, { color: colors.accentPrimary }]} />
+                        <NrtAmount value={session.nrt_awarded} hideUnit style={[styles.statValue, { color: colors.accentText }]} />
                       </View>
                     </View>
 
@@ -289,7 +291,7 @@ export default function SpDevicesView() {
                       </View>
                     </View>
                   </View>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 12, backgroundColor: colors.bgPrimary, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, width: '100%' }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 12, backgroundColor: colors.bgSecondary, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, width: '100%' }}>
                     <Wifi size={12} color={colors.textSecondary} style={{ marginRight: 6, flexShrink: 0 }} />
                     <View style={{ flex: 1, overflow: 'hidden' }}>
                       <MarqueeText style={[styles.footerMetaText, { fontSize: 11 }]}>{device.isp_name || 'Unknown ISP'}</MarqueeText>
@@ -310,31 +312,31 @@ export default function SpDevicesView() {
 }
 
 const createStyles = (colors: any) => StyleSheet.create({
-  container: { flex: 1, padding: 20 },
+  container: { flex: 1, padding: 16 },
   header: { marginBottom: 20 },
-  headerTitle: { fontSize: 24, fontWeight: 'bold', color: colors.textPrimary },
+  headerTitle: { fontSize: 24, letterSpacing: -0.6, fontWeight: 'bold', color: colors.textPrimary },
 
-  searchContainer: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.bgSecondary, borderRadius: 12, paddingHorizontal: 16, height: 48, marginBottom: 20, borderWidth: 1, borderColor: colors.glassBorder },
+  searchContainer: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.glass, ...shadows.glass, borderRadius: 20, paddingHorizontal: 16, height: 48, marginBottom: 20, borderWidth: 1, borderColor: colors.glassBorder },
   searchIcon: { marginRight: 8 },
   searchInput: { flex: 1, color: colors.textPrimary, fontSize: 14 },
 
   filterSection: { marginBottom: 20 },
   filterHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 },
   filterLabel: { fontSize: 11, fontWeight: '900', color: colors.textSecondary, letterSpacing: 1 },
-  filterTypeGroup: { flexDirection: 'row', backgroundColor: colors.bgSecondary, borderRadius: 8, padding: 4 },
-  filterTypeBtn: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6 },
-  filterTypeBtnActive: { backgroundColor: colors.accentPrimary },
+  filterTypeGroup: { flexDirection: 'row', backgroundColor: colors.bgSecondary, borderRadius: 16, padding: 4 },
+  filterTypeBtn: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14 },
+  filterTypeBtnActive: { backgroundColor: colors.accentFill },
   filterTypeText: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary },
   filterTypeTextActive: { color: '#fff' },
 
   filterValuesScroll: { marginBottom: 8 },
   filterValueBtn: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder, marginRight: 8 },
-  filterValueBtnActive: { backgroundColor: colors.accentPrimary, borderColor: colors.accentPrimary },
+  filterValueBtnActive: { backgroundColor: colors.accentFill, borderColor: colors.accentPrimary },
   filterValueText: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary },
   filterValueTextActive: { color: '#fff' },
 
   analyticsScroll: { marginBottom: 20 },
-  analyticsCard: { backgroundColor: colors.bgSecondary, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder, minWidth: 140 },
+  analyticsCard: { backgroundColor: colors.glass, ...shadows.glass, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder, minWidth: 140 },
   analyticsCardSpecial: { overflow: 'hidden' },
   analyticsLabel: { fontSize: 10, fontWeight: '900', color: colors.textSecondary, marginBottom: 4, letterSpacing: 0.5 },
   analyticsValue: { fontSize: 20, fontWeight: 'bold', color: colors.textPrimary },
@@ -342,15 +344,15 @@ const createStyles = (colors: any) => StyleSheet.create({
   deviceList: { flex: 1 },
   emptyContainer: { alignItems: 'center', paddingVertical: 40 },
   emptyText: { fontSize: 14, color: colors.textSecondary, marginBottom: 12 },
-  clearFiltersText: { fontSize: 14, fontWeight: 'bold', color: colors.accentPrimary },
+  clearFiltersText: { fontSize: 14, fontWeight: 'bold', color: colors.accentText },
 
-  sessionCard: { backgroundColor: colors.bgSecondary, borderRadius: 16, padding: 16, marginBottom: 16, borderWidth: 1, borderColor: colors.glassBorder },
+  sessionCard: { backgroundColor: colors.glass, ...shadows.glass, borderRadius: 16, padding: 16, marginBottom: 16, borderWidth: 1, borderColor: colors.glassBorder },
   sessionCardActive: { borderColor: 'rgba(16, 185, 129, 0.3)' },
   cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 },
   cardHeaderLeft: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, paddingRight: 8 },
   deviceIconWrapper: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   iconActive: { backgroundColor: 'rgba(16, 185, 129, 0.1)' },
-  iconInactive: { backgroundColor: colors.bgPrimary },
+  iconInactive: { backgroundColor: colors.bgSecondary },
   userName: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 2 },
   deviceMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   deviceMetaText: { fontSize: 11, color: colors.textSecondary },
@@ -359,12 +361,12 @@ const createStyles = (colors: any) => StyleSheet.create({
   statusDot: { width: 6, height: 6, borderRadius: 3 },
   statusText: { fontSize: 11, color: colors.textSecondary },
 
-  claimBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 6, paddingVertical: 4, borderRadius: 6 },
+  claimBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 6, paddingVertical: 4, borderRadius: 14 },
   claimBadgeClaimed: { backgroundColor: 'rgba(16, 185, 129, 0.1)' },
   claimBadgeUnclaimed: { backgroundColor: 'rgba(245, 158, 11, 0.1)' },
   claimBadgeText: { fontSize: 9, fontWeight: '900', letterSpacing: 0.5 },
 
-  middleSection: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: colors.bgPrimary, borderRadius: 8, padding: 12, marginBottom: 16 },
+  middleSection: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: colors.bgSecondary, borderRadius: 16, padding: 12, marginBottom: 16 },
   middleLabel: { fontSize: 11, color: colors.textSecondary, fontWeight: 'bold', marginBottom: 2 },
   middleValue: { fontSize: 13, fontWeight: 'bold', color: colors.textPrimary },
 
@@ -376,5 +378,5 @@ const createStyles = (colors: any) => StyleSheet.create({
   footerMeta: { alignItems: 'flex-end', gap: 6, flexShrink: 1 },
   footerMetaItem: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
   footerMetaText: { fontSize: 11, color: colors.textSecondary },
-  ispBadge: { backgroundColor: colors.bgPrimary, paddingHorizontal: 6, paddingVertical: 4, borderRadius: 4 },
+  ispBadge: { backgroundColor: colors.bgSecondary, paddingHorizontal: 6, paddingVertical: 4, borderRadius: 4 },
 });

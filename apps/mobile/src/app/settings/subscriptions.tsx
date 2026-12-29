@@ -1,219 +1,134 @@
-import React, { useState, useMemo } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, Image, TextInput, ActivityIndicator, Switch } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { ActivityIndicator, Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { 
-  ArrowLeft, Search, CreditCard, Clock, Store, Calendar, Info
-} from 'lucide-react-native';
-
-import { useThemeColors } from '@/theme';
+import { ArrowLeft, CreditCard, Store } from 'lucide-react-native';
+import { subscriptionState, useSubscriptions, type Subscription } from '@/hooks/useSubscriptions';
 import { useAuthStore } from '@/stores/useAuthStore';
-import { useSubscriptions } from '@/hooks/useSubscriptions';
+import { useToastStore } from '@/stores/useToastStore';
+import { confirmAction } from '@/lib/confirm';
+import { useThemeColors, shadows } from '@/theme';
+
+const nrt = (n: number) => `${n.toLocaleString(undefined, { maximumFractionDigits: 8 })} NRT`;
+const day = (d: string) => new Date(d).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
 
 export default function ManageSubscriptionsScreen() {
   const colors = useThemeColors();
   const styles = createStyles(colors);
   const router = useRouter();
-  
-  const { role } = useAuthStore();
-  const { subscriptions, loading, toggleAutoRenew } = useSubscriptions();
+  const role = useAuthStore((s) => s.active_role) as string;
+  const sells = ['sp', 'isp', 'store'].includes(role);
+  const [view, setView] = useState<'mine' | 'customers'>(sells ? 'customers' : 'mine');
+  const { subscriptions, loading, error, refresh, cancel, resume } = useSubscriptions(view);
+  const { showToast } = useToastStore();
+  const [busy, setBusy] = useState('');
+  const [pulling, setPulling] = useState(false);
 
-  const [searchQuery, setSearchQuery] = useState('');
-  const [filterType, setFilterType] = useState<'all' | 'sp' | 'isp'>('all');
+  const running = useMemo(() => subscriptions.filter((s) => s.auto_renew && s.status !== 'cancelled'), [subscriptions]);
+  const monthly = running.reduce((n, s) => n + s.amount_nrt * (s.billing_interval === 'week' ? 52 / 12 : s.billing_interval === 'year' ? 1 / 12 : 1), 0);
+  const tone = { good: colors.accentSecondary, warn: colors.warning, off: colors.textSecondary };
 
-  const filteredSubscriptions = useMemo(() => {
-    return subscriptions.filter(sub => {
-      const matchesSearch = sub.merchant_name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                            sub.category.toLowerCase().includes(searchQuery.toLowerCase());
-      const matchesType = filterType === 'all' || sub.merchant_type === filterType;
-      return matchesSearch && matchesType;
-    });
-  }, [subscriptions, searchQuery, filterType]);
-
-  const activeCount = filteredSubscriptions.filter(s => s.status === 'active').length;
+  const run = async (s: Subscription, stop: boolean) => {
+    const pays = !stop && new Date(s.next_renewal_at).getTime() <= Date.now();
+    const yes = await confirmAction(stop
+      ? { title: `Cancel ${s.merchant_name}?`, message: `You won't be charged again. What you paid for stays yours until ${day(s.next_renewal_at)}.`, confirmLabel: 'Cancel it', cancelLabel: 'Keep it', danger: true }
+      : { title: `Resume ${s.merchant_name}?`, message: pays ? 'You pay for a new period now, and then automatically.' : 'You pay nothing now. It renews automatically again.',
+          details: [['Price', `${nrt(s.amount_nrt)} every ${s.billing_interval}`], ['First payment', pays ? 'Now' : day(s.next_renewal_at)]], confirmLabel: pays ? 'Pay and resume' : 'Resume' });
+    if (!yes) return;
+    setBusy(s.id);
+    try {
+      const result = await (stop ? cancel : resume)(s.id);
+      showToast(stop ? 'Cancelled. You will not be charged again.' : result === 'paid' ? 'Paid. Your subscription is active.' : 'Your subscription renews again.', 'success');
+    } catch (e: any) { showToast(e.message || 'That did not work. Try again.', 'danger'); }
+    finally { setBusy(''); }
+  };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={styles.screen} edges={['top']}>
       <View style={styles.header}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn}>
-          <ArrowLeft size={24} color={colors.textPrimary} />
-        </Pressable>
-        <View style={styles.headerTextContainer}>
-          <Text style={styles.headerTitle}>Subscriptions</Text>
-          <Text style={styles.headerSubtitle}>{activeCount} active subscriptions</Text>
-        </View>
+        <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back" style={styles.back}><ArrowLeft size={22} color={colors.textPrimary} /></Pressable>
+        <Text style={styles.title} accessibilityRole="header">Subscriptions</Text>
       </View>
-
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* Info Banner */}
-        <View style={styles.infoBanner}>
-          <Info size={20} color={colors.accentPrimary} />
-          <Text style={styles.infoText}>
-            Manage your automated payments for services and networks paid via Scan2Pay or DeepLink checkouts.
-          </Text>
-        </View>
-
-        {/* Search */}
-        <View style={styles.searchContainer}>
-          <Search size={18} color={colors.textSecondary} style={styles.searchIcon} />
-          <TextInput
-            placeholder="Search by merchant or category..."
-            placeholderTextColor={colors.textSecondary}
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            style={styles.searchInput}
-          />
-        </View>
-
-        {/* Filters */}
-        <View style={styles.filterTabs}>
-          {['all', 'sp', 'isp'].map((type) => (
-            <Pressable
-              key={type}
-              onPress={() => setFilterType(type as any)}
-              style={[
-                styles.filterTab,
-                filterType === type && styles.filterTabActive
-              ]}
-            >
-              <Text style={[
-                styles.filterTabText,
-                filterType === type && styles.filterTabTextActive
-              ]}>
-                {type === 'all' ? 'All' : type === 'sp' ? 'Services' : 'Networks'}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-
-        {/* Subscription List */}
-        {loading ? (
-          <View style={styles.loadingContainer}>
-            <ActivityIndicator size="large" color={colors.accentPrimary} />
-            <Text style={styles.loadingText}>Loading subscriptions...</Text>
-          </View>
-        ) : filteredSubscriptions.length === 0 ? (
-          <View style={styles.emptyContainer}>
-            <View style={styles.emptyIconContainer}>
-              <CreditCard size={32} color={colors.textSecondary} style={{ opacity: 0.5 }} />
-            </View>
-            <Text style={styles.emptyTitle}>No subscriptions found</Text>
-            <Text style={styles.emptyText}>You don't have any active automated payments matching your filters.</Text>
-          </View>
-        ) : (
-          <View style={styles.listContainer}>
-            {filteredSubscriptions.map(sub => (
-              <View key={sub.id} style={styles.card}>
-                <View style={styles.cardHeader}>
-                  <View style={styles.merchantInfo}>
-                    {sub.merchant_logo ? (
-                      <Image source={{ uri: sub.merchant_logo }} style={styles.merchantLogo} />
-                    ) : (
-                      <View style={styles.merchantLogoPlaceholder}>
-                        <Store size={20} color={colors.accentPrimary} />
-                      </View>
-                    )}
-                    <View style={styles.merchantText}>
-                      <Text style={styles.merchantName}>{sub.merchant_name}</Text>
-                      <View style={styles.badgeRow}>
-                        <View style={styles.categoryBadge}>
-                          <Text style={styles.categoryBadgeText}>{sub.category}</Text>
-                        </View>
-                        <View style={styles.typeBadge}>
-                          <Clock size={10} color={colors.textSecondary} style={{ marginRight: 2 }} />
-                          <Text style={styles.typeBadgeText}>{sub.merchant_type.toUpperCase()}</Text>
-                        </View>
-                      </View>
-                    </View>
-                  </View>
-                  <View style={styles.amountInfo}>
-                    <Text style={styles.amountValue}>{sub.amount_nrt} NRT</Text>
-                    <Text style={styles.amountCycle}>/ cycle</Text>
-                  </View>
-                </View>
-
-                <View style={styles.cardMiddle}>
-                  <View>
-                    <View style={styles.dateLabelRow}>
-                      <Calendar size={14} color={colors.textSecondary} />
-                      <Text style={styles.dateLabel}>Next Renewal</Text>
-                    </View>
-                    <Text style={styles.dateValue}>
-                      {new Date(sub.next_renewal_at).toLocaleDateString()}
-                    </Text>
-                  </View>
-                  <View style={styles.toggleContainer}>
-                    <Text style={styles.toggleLabel}>Auto-Renew</Text>
-                    <Switch
-                      value={sub.auto_renew}
-                      onValueChange={(val) => toggleAutoRenew(sub.id, val)}
-                      trackColor={{ false: colors.bgPrimary, true: colors.accentPrimary }}
-                      thumbColor="#fff"
-                    />
-                  </View>
-                </View>
-
-                <Pressable
-                  style={styles.historyBtn}
-                  onPress={() => router.push({ pathname: '/transactions', params: { merchant: sub.merchant_id } } as any)}
-                >
-                  <Text style={styles.historyBtnText}>View History</Text>
-                </Pressable>
-              </View>
+      <ScrollView contentContainerStyle={styles.body} refreshControl={<RefreshControl refreshing={pulling} tintColor={colors.accentPrimary} onRefresh={async () => { setPulling(true); await refresh(); setPulling(false); }} />}>
+        {sells && (
+          <View style={styles.tabs} accessibilityRole="tablist">
+            {([['customers', 'My customers'], ['mine', 'What I pay for']] as const).map(([key, label]) => (
+              <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected: view === key }} onPress={() => setView(key)} style={[styles.tab, view === key && styles.tabOn]}>
+                <Text style={[styles.tabText, view === key && { color: colors.textPrimary }]}>{label}</Text>
+              </Pressable>
             ))}
           </View>
         )}
+        {!loading && !error && subscriptions.length > 0 && (
+          <View style={styles.summary}>
+            <View style={styles.box}><Text style={styles.muted}>{view === 'mine' ? 'Renewing' : 'Paying customers'}</Text><Text style={styles.number}>{running.length}</Text></View>
+            <View style={styles.box}><Text style={styles.muted}>{view === 'mine' ? 'Per month, about' : 'Income per month, about'}</Text><Text style={styles.number}>{nrt(monthly)}</Text></View>
+          </View>
+        )}
+        {loading ? <ActivityIndicator size="large" color={colors.accentText} style={{ marginTop: 48 }} />
+          : error || subscriptions.length === 0 ? (
+            <View style={styles.empty}>
+              <CreditCard size={32} color={colors.textSecondary} />
+              <Text style={styles.name}>{error ? 'Something went wrong' : view === 'mine' ? 'No subscriptions' : 'No subscribers yet'}</Text>
+              <Text style={[styles.muted, { textAlign: 'center' }]}>{error || (view === 'mine' ? 'When you subscribe to a service with NRT, you can see the next payment here and cancel at any time.' : 'Create a checkout with is_subscription to let customers pay every week, month or year.')}</Text>
+              {error ? <Pressable accessibilityRole="button" onPress={refresh} style={[styles.button, { paddingHorizontal: 24 }]}><Text style={styles.buttonText}>Try again</Text></Pressable> : null}
+            </View>
+          ) : subscriptions.map((s) => {
+            const state = subscriptionState(s);
+            const renews = s.auto_renew && s.status !== 'cancelled';
+            return (
+              <View key={s.id} style={styles.card}>
+                <View style={styles.row}>
+                  {s.merchant_logo ? <Image source={{ uri: s.merchant_logo }} style={styles.logo} /> : <View style={[styles.logo, styles.logoEmpty]}><Store size={22} color={colors.accentText} /></View>}
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.name} numberOfLines={1}>{s.merchant_name}</Text>
+                    <Text style={styles.muted} numberOfLines={1}>{view === 'mine' ? s.description || s.category : `Customer ${s.user_id.slice(-6).toUpperCase()}`}</Text>
+                  </View>
+                  <Text style={[styles.state, { color: tone[state.tone] }]}>{state.label}</Text>
+                </View>
+                <View style={[styles.row, { justifyContent: 'space-between' }]}>
+                  <Text style={styles.muted}>{state.date}</Text>
+                  <Text style={styles.price}>{nrt(s.amount_nrt)} / {s.billing_interval}</Text>
+                </View>
+                {view === 'mine' && (
+                  <View style={styles.row}>
+                    <Pressable accessibilityRole="button" style={[styles.button, styles.quiet]} onPress={() => router.push({ pathname: '/transactions', params: { merchant: s.merchant_id } } as any)}><Text style={styles.quietText}>Payments</Text></Pressable>
+                    {renews ? <Pressable accessibilityRole="button" disabled={busy === s.id} style={[styles.button, styles.quiet]} onPress={() => run(s, true)}><Text style={[styles.quietText, { color: colors.error }]}>Cancel</Text></Pressable>
+                      : s.session_id ? <Pressable accessibilityRole="button" disabled={busy === s.id} style={styles.button} onPress={() => run(s, false)}><Text style={styles.buttonText}>Resume</Text></Pressable> : null}
+                  </View>
+                )}
+              </View>
+            );
+          })}
       </ScrollView>
     </SafeAreaView>
   );
 }
 
 const createStyles = (colors: any) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bgPrimary },
-  header: { flexDirection: 'row', alignItems: 'center', padding: 16, borderBottomWidth: 1, borderBottomColor: colors.glassBorder },
-  backBtn: { padding: 8, marginRight: 8, borderRadius: 12, backgroundColor: colors.bgSecondary },
-  headerTextContainer: { flex: 1 },
-  headerTitle: { fontSize: 20, fontWeight: 'bold', color: colors.textPrimary },
-  headerSubtitle: { fontSize: 12, color: colors.textSecondary },
-  scrollContent: { padding: 16, paddingBottom: 40 },
-  infoBanner: { flexDirection: 'row', backgroundColor: 'rgba(139, 92, 246, 0.1)', padding: 16, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(139, 92, 246, 0.2)', marginBottom: 16, alignItems: 'flex-start' },
-  infoText: { flex: 1, fontSize: 12, color: colors.textSecondary, marginLeft: 12, lineHeight: 18 },
-  searchContainer: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.bgSecondary, borderRadius: 12, borderWidth: 1, borderColor: colors.glassBorder, paddingHorizontal: 12, marginBottom: 16 },
-  searchIcon: { marginRight: 8 },
-  searchInput: { flex: 1, paddingVertical: 12, fontSize: 14, color: colors.textPrimary },
-  filterTabs: { flexDirection: 'row', gap: 8, marginBottom: 20 },
-  filterTab: { flex: 1, paddingVertical: 8, alignItems: 'center', borderRadius: 8, backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder },
-  filterTabActive: { backgroundColor: colors.accentPrimary, borderColor: colors.accentPrimary },
-  filterTabText: { fontSize: 11, fontWeight: 'bold', textTransform: 'uppercase', color: colors.textSecondary },
-  filterTabTextActive: { color: '#fff' },
-  loadingContainer: { py: 40, alignItems: 'center', justifyContent: 'center' },
-  loadingText: { marginTop: 12, fontSize: 14, color: colors.textSecondary },
-  emptyContainer: { alignItems: 'center', justifyContent: 'center', paddingVertical: 40, backgroundColor: colors.bgSecondary, borderRadius: 20, borderWidth: 1, borderColor: colors.glassBorder },
-  emptyIconContainer: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.bgPrimary, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
-  emptyTitle: { fontSize: 18, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 4 },
-  emptyText: { fontSize: 14, color: colors.textSecondary, textAlign: 'center', paddingHorizontal: 32 },
-  listContainer: { gap: 16 },
-  card: { backgroundColor: colors.bgSecondary, borderRadius: 20, padding: 16, borderWidth: 1, borderColor: colors.glassBorder },
-  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 },
-  merchantInfo: { flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 16 },
-  merchantLogo: { width: 48, height: 48, borderRadius: 12 },
-  merchantLogoPlaceholder: { width: 48, height: 48, borderRadius: 12, backgroundColor: 'rgba(139, 92, 246, 0.1)', alignItems: 'center', justifyContent: 'center' },
-  merchantText: { marginLeft: 12, flex: 1 },
-  merchantName: { fontSize: 16, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 4 },
-  badgeRow: { flexDirection: 'row', alignItems: 'center' },
-  categoryBadge: { backgroundColor: 'rgba(139, 92, 246, 0.1)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, marginRight: 8 },
-  categoryBadgeText: { fontSize: 9, fontWeight: '900', color: colors.accentPrimary, textTransform: 'uppercase' },
-  typeBadge: { flexDirection: 'row', alignItems: 'center' },
-  typeBadgeText: { fontSize: 10, color: colors.textSecondary },
-  amountInfo: { alignItems: 'flex-end' },
-  amountValue: { fontSize: 16, fontWeight: '900', color: colors.accentPrimary },
-  amountCycle: { fontSize: 10, color: colors.textSecondary },
-  cardMiddle: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 12, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.glassBorder, marginBottom: 16 },
-  dateLabelRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 4 },
-  dateLabel: { fontSize: 12, fontWeight: 'bold', color: colors.textPrimary, marginLeft: 6 },
-  dateValue: { fontSize: 12, color: colors.textSecondary, marginLeft: 20 },
-  toggleContainer: { flexDirection: 'row', alignItems: 'center' },
-  toggleLabel: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary, marginRight: 8 },
-  historyBtn: { backgroundColor: colors.bgPrimary, paddingVertical: 12, borderRadius: 12, alignItems: 'center' },
-  historyBtnText: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary },
+  screen: { flex: 1, backgroundColor: colors.bgPrimary },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
+  back: { width: 44, height: 44, borderRadius: 14, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center' },
+  title: { fontSize: 22, fontWeight: 'bold', color: colors.textPrimary },
+  body: { padding: 16, paddingBottom: 48, gap: 14 },
+  tabs: { flexDirection: 'row', backgroundColor: colors.bgSecondary, borderRadius: 14, padding: 4 },
+  tab: { flex: 1, minHeight: 44, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  tabOn: { backgroundColor: colors.bgPrimary },
+  tabText: { fontSize: 14, fontWeight: 'bold', color: colors.textSecondary },
+  summary: { flexDirection: 'row', gap: 12 },
+  box: { flex: 1, backgroundColor: colors.glass, ...shadows.glass, borderRadius: 18, padding: 16, borderWidth: 1, borderColor: colors.glassBorder },
+  number: { fontSize: 18, fontWeight: '900', color: colors.textPrimary, marginTop: 4 },
+  empty: { alignItems: 'center', gap: 10, paddingVertical: 48, paddingHorizontal: 20 },
+  card: { backgroundColor: colors.glass, ...shadows.glass, borderRadius: 20, padding: 16, gap: 14, borderWidth: 1, borderColor: colors.glassBorder },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  logo: { width: 46, height: 46, borderRadius: 14 },
+  logoEmpty: { backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center' },
+  name: { fontSize: 16, fontWeight: 'bold', color: colors.textPrimary },
+  muted: { fontSize: 13, lineHeight: 19, color: colors.textSecondary },
+  state: { fontSize: 13, fontWeight: 'bold' },
+  price: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary },
+  button: { flex: 1, minHeight: 46, borderRadius: 14, backgroundColor: '#047857', alignItems: 'center', justifyContent: 'center' },
+  buttonText: { color: '#fff', fontWeight: 'bold', fontSize: 14 },
+  quiet: { backgroundColor: colors.bgSecondary },
+  quietText: { color: colors.textPrimary, fontWeight: 'bold', fontSize: 14 },
 });

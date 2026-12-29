@@ -1,7 +1,8 @@
 import { motion } from 'framer-motion';
-import { ChevronLeft, ShieldCheck, Globe, Zap, Database, Lock, Gift, Star, Activity, Link as LinkIcon, Cpu } from 'lucide-react';
+import { ChevronLeft, ShieldCheck, Globe, Database, Lock, Gift, Star, Activity, Link as LinkIcon, Cpu } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { usePageTitle } from '@/hooks/usePageTitle';
+import NrtLogo from '@/components/ui/NrtLogo';
 
 export default function AboutPage() {
   usePageTitle('About');
@@ -43,7 +44,7 @@ export default function AboutPage() {
       exit={{ opacity: 0, x: -20 }}
     >
       <div className="sticky top-0 z-50 bg-bg-primary/80 backdrop-blur-lg border-b border-glass-border px-4 py-4 flex items-center justify-between">
-        <button 
+        <button aria-label="Back" 
           onClick={() => navigate(-1)}
           className="w-10 h-10 flex items-center justify-center rounded-full bg-bg-secondary text-text-primary hover:bg-glass-bg transition-colors"
         >
@@ -59,9 +60,7 @@ export default function AboutPage() {
           <div className="absolute top-[-20%] left-[-10%] w-[50%] h-[50%] bg-accent-primary/20 blur-[60px] pointer-events-none rounded-full" />
           <div className="absolute bottom-[-20%] right-[-10%] w-[50%] h-[50%] bg-blue-500/20 blur-[60px] pointer-events-none rounded-full" />
           
-          <div className="w-20 h-20 mx-auto bg-bg-secondary rounded-3xl flex items-center justify-center mb-6 shadow-xl border border-glass-border relative z-10">
-            <Zap className="text-accent-primary" size={40} />
-          </div>
+          <NrtLogo size={80} animate="draw" className="mx-auto mb-6 relative z-10" />
           <h2 className="text-3xl font-black tracking-tight text-text-primary mb-3 relative z-10">NetReward</h2>
           <p className="text-sm text-text-secondary leading-relaxed font-medium relative z-10">
             Empowering the next generation of data monetization through transparent, secure, and rewarding web3 technology.

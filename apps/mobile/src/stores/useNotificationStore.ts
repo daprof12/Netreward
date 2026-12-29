@@ -21,7 +21,6 @@ interface NotificationStore {
   fetchNotifications: (userId: string) => Promise<void>;
   markAsRead: (notificationId: string) => Promise<void>;
   markAllAsRead: () => Promise<void>;
-  subscribeToNotifications: (userId: string) => () => void;
 }
 
 export const useNotificationStore = create<NotificationStore>((set, get) => ({
@@ -94,32 +93,5 @@ export const useNotificationStore = create<NotificationStore>((set, get) => ({
     } catch (err: any) {
       console.error('Error marking all as read:', err);
     }
-  },
-
-  subscribeToNotifications: (userId: string) => {
-    const channelId = `notifications:${userId}:${Math.random().toString(36).slice(2, 9)}`;
-    const channel = supabase
-      .channel(channelId)
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'notifications',
-          filter: `user_id=eq.${userId}`
-        },
-        (payload) => {
-          const newNotification = payload.new as Notification;
-          set((state) => ({
-            notifications: [newNotification, ...state.notifications],
-            unreadCount: state.unreadCount + 1
-          }));
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
   }
 }));

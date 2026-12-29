@@ -1,3 +1,5 @@
+import { ModalFrame } from '@/components/ui/Modal';
+import { pressOnKey } from '@/lib/pressOnKey';
 import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -9,11 +11,14 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useToastStore } from '@/stores/useToastStore';
 import { supabase } from '@/lib/supabase';
+import { KycImage } from '@/components/ui/KycImage';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { getRoleKycStatus } from '@/lib/kycUtils';
+import Dojah from 'dojah-kyc-sdk-react';
+import { useLive } from '@/lib/liveSync';
 
-type KycStatus = 'none' | 'pending' | 'verified' | 'rejected';
-type TargetRole = 'user' | 'sp' | 'isp';
+type KycStatus = 'none' | 'pending' | 'approved' | 'rejected';
+type TargetRole = 'user' | 'sp' | 'isp' | 'store';
 type LivenessStep = 'turn_head' | 'open_mouth' | 'rotate_head' | 'done';
 
 interface DocumentItem {
@@ -43,15 +48,21 @@ export default function KYCVerification() {
   usePageTitle('KYC Verification');
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, profile } = useAuthStore();
+  const { user, profile, active_role } = useAuthStore();
   const { showToast } = useToastStore();
 
-  const targetRole: TargetRole = location.state?.targetRole || 'user';
-  const isBusinessRole = targetRole === 'sp' || targetRole === 'isp';
+  const targetRole: TargetRole = location.state?.targetRole
+    || (active_role === 'sp' || active_role === 'isp' || active_role === 'store' ? active_role : 'user');
+  const isBusinessRole = targetRole === 'sp' || targetRole === 'isp' || targetRole === 'store';
 
   // ─── Page flow state ───
-  type PageStep = 'status' | 'liveness' | 'documents';
+  type PageStep = 'status' | 'instant' | 'liveness' | 'documents';
   const [pageStep, setPageStep] = useState<PageStep>('status');
+  
+  // ─── Instant Verification state ───
+  const DOJAH_COUNTRIES = ['Nigeria', 'Ghana', 'Kenya', 'South Africa', 'Uganda', 'Tanzania', 'Rwanda', 'Egypt'];
+  // The instant check needs the provider's keys and works in these countries. Everybody else sends documents to our team.
+  const hasInstant = DOJAH_COUNTRIES.includes(profile?.country || '') && !!import.meta.env.VITE_DOJAH_APP_ID && !!import.meta.env.VITE_DOJAH_PUBLIC_KEY;
 
   // ─── Existing submission ───
   const [existingSubmission, setExistingSubmission] = useState<ExistingSubmission | null>(null);
@@ -83,10 +94,12 @@ export default function KYCVerification() {
   });
 
   // ─── Fetch existing submission ───
+  const [fetchAgain, setFetchAgain] = useState(0);
+  useLive(['kyc_submissions'], () => setFetchAgain((n) => n + 1));
   useEffect(() => {
     async function fetchSubmission() {
       if (!user?.id) return;
-      setIsFetching(true);
+      setIsFetching(fetchAgain === 0);
       try {
         const { data } = await supabase
           .from('kyc_submissions')
@@ -95,7 +108,7 @@ export default function KYCVerification() {
           .eq('target_role', targetRole)
           .order('created_at', { ascending: false })
           .limit(1)
-          .single();
+          .maybeSingle();
 
         if (data) {
           setExistingSubmission(data as any);
@@ -118,11 +131,11 @@ export default function KYCVerification() {
       }
     }
     fetchSubmission();
-  }, [user?.id, targetRole]);
+  }, [user?.id, targetRole, fetchAgain]);
 
   // Auto-refresh profile on status change to keep stores in sync
   useEffect(() => {
-    if (existingSubmission?.status === 'verified') {
+    if (existingSubmission?.status === 'approved') {
       useAuthStore.getState().refreshProfile();
     }
   }, [existingSubmission?.status]);
@@ -138,6 +151,9 @@ export default function KYCVerification() {
     }
     if (targetRole === 'isp') {
       docs.push({ id: 'lic', name: 'ISP License', desc: 'Telecom Authority License', icon: Server, url: null });
+    }
+    if (targetRole === 'store') {
+      docs.push({ id: 'platform', name: 'Platform Ownership Proof', desc: 'Domain/Store Analytics Screenshot', icon: FileText, url: null });
     }
     setDocuments(docs);
   }, [targetRole, isBusinessRole]);
@@ -179,9 +195,14 @@ export default function KYCVerification() {
     }
   };
 
+  // Without a camera picture the reviewer needs a photo, so ask for one with the other documents.
+  const requestSelfieUpload = () => setDocuments(docs => docs.some(d => d.id === 'selfie') ? docs : [
+    { id: 'selfie', name: 'Selfie Photo', desc: 'We could not use your camera. Upload a clear photo of your face', icon: ImageIcon, url: null }, ...docs,
+  ]);
+
   // ─── Capture selfie from video stream ───
   const captureSelfie = async () => {
-    if (videoRef.current && canvasRef.current && videoRef.current.srcObject) {
+    if (videoRef.current && canvasRef.current && videoRef.current.srcObject && videoRef.current.videoWidth) {
       const video = videoRef.current;
       const canvas = canvasRef.current;
       canvas.width = video.videoWidth || 400;
@@ -199,18 +220,16 @@ export default function KYCVerification() {
             const { data: urlData } = supabase.storage.from('kyc-documents').getPublicUrl(data.path);
             setSelfieUrl(urlData.publicUrl);
           } else {
-            // Fallback: use blob URL
-            setSelfieUrl(URL.createObjectURL(blob));
+            requestSelfieUpload();
           }
-        }
+        } else requestSelfieUpload();
       }
       // Stop camera
       const stream = video.srcObject as MediaStream;
       stream.getTracks().forEach(t => t.stop());
       video.srcObject = null;
     } else {
-      // Fallback for environments without camera
-      setSelfieUrl('data:image/svg+xml;base64,' + btoa('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect fill="%2310b981" width="200" height="200" rx="100"/><text x="100" y="110" text-anchor="middle" fill="white" font-size="60">✓</text></svg>'));
+      requestSelfieUpload();
     }
   };
 
@@ -233,6 +252,7 @@ export default function KYCVerification() {
 
       const { data: urlData } = supabase.storage.from('kyc-documents').getPublicUrl(data.path);
       setDocuments(docs => docs.map(d => d.id === docId ? { ...d, url: urlData.publicUrl } : d));
+      if (docId === 'selfie') setSelfieUrl(urlData.publicUrl);
       showToast('Document uploaded successfully', 'success');
     } catch (err: any) {
       console.error('Upload error:', err);
@@ -265,6 +285,42 @@ export default function KYCVerification() {
     ? allDocsUploaded && Object.values(businessForm).every(v => v.trim() !== '') && selfieUrl
     : allDocsUploaded && selfieUrl;
 
+  const handleInstantSuccess = async (provider: string) => {
+    setIsSubmitting(true);
+    try {
+      const { error } = await supabase.from('kyc_submissions').insert({
+        user_id: user?.id,
+        target_role: targetRole,
+        // The browser can't prove the provider's answer, so a reviewer confirms it.
+        status: 'pending',
+        admin_note: `Applicant's browser reported a pass from ${provider}. Confirm it in the ${provider} dashboard.`,
+        id_doc_type: 'government_id'
+      });
+      if (error) throw error;
+      
+      const column = targetRole === 'sp' ? 'kyc_sp_status' : targetRole === 'isp' ? 'kyc_isp_status'
+        : targetRole === 'store' ? 'kyc_store_status' : 'kyc_user_status';
+      const updateData = { [column]: 'pending' };
+
+      await supabase.from('users').update(updateData).eq('id', user?.id).throwOnError();
+
+      showToast('Verification submitted. A reviewer will confirm it shortly.', 'success');
+      
+      setExistingSubmission({
+        id: `${provider.toLowerCase()}-${Date.now()}`,
+        status: 'pending',
+        target_role: targetRole,
+        created_at: new Date().toISOString(),
+      });
+      setPageStep('status');
+    } catch (err: any) {
+      showToast('Failed to update status. Please try again or use manual fallback.', 'danger');
+      setPageStep('status');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const handleSubmit = async () => {
     if (!isFormValid || !user?.id) return;
     setIsSubmitting(true);
@@ -273,6 +329,7 @@ export default function KYCVerification() {
       const bizDoc = documents.find(d => d.id === 'biz')?.url || '';
       const logoDoc = documents.find(d => d.id === 'logo')?.url || '';
       const licDoc = documents.find(d => d.id === 'lic')?.url || '';
+      const platformDoc = documents.find(d => d.id === 'platform')?.url || '';
 
       const { error } = await supabase.from('kyc_submissions').insert({
         user_id: user.id,
@@ -290,6 +347,7 @@ export default function KYCVerification() {
           logo_url: logoDoc,
         } : {}),
         ...(targetRole === 'isp' ? { isp_license_url: licDoc } : {}),
+        ...(targetRole === 'store' ? { store_proof_url: platformDoc } : {}),
         status: 'pending',
       });
 
@@ -299,6 +357,7 @@ export default function KYCVerification() {
       const updateData: Record<string, string> = {};
       if (targetRole === 'sp') updateData.kyc_sp_status = 'pending';
       else if (targetRole === 'isp') updateData.kyc_isp_status = 'pending';
+      else if (targetRole === 'store') updateData.kyc_store_status = 'pending';
       else updateData.kyc_user_status = 'pending';
 
       await supabase
@@ -321,7 +380,7 @@ export default function KYCVerification() {
     }
   };
 
-  const roleLabel = targetRole === 'sp' ? 'Service Provider' : targetRole === 'isp' ? 'Internet Service Provider' : 'Standard User';
+  const roleLabel = targetRole === 'sp' ? 'Service Provider' : targetRole === 'isp' ? 'Internet Service Provider' : targetRole === 'store' ? 'Store Platform' : 'Standard User';
 
   // ─── STATUS SCREEN ───
   if (isFetching) {
@@ -341,7 +400,7 @@ export default function KYCVerification() {
     >
       {/* Header */}
       <div className="sticky top-0 z-50 bg-bg-primary/80 backdrop-blur-lg border-b border-glass-border px-4 py-4 flex items-center justify-between">
-        <button
+        <button aria-label="Back"
           onClick={() => pageStep !== 'status' ? setPageStep('status') : navigate(-1)}
           className="w-10 h-10 flex items-center justify-center rounded-full bg-bg-secondary text-text-primary hover:bg-glass-bg transition-colors"
         >
@@ -357,7 +416,7 @@ export default function KYCVerification() {
         {pageStep === 'status' && (
           <div className="space-y-6">
             <div className="flex flex-col items-center mt-6 text-center">
-              {getRoleKycStatus(profile, targetRole) === 'verified' || existingSubmission?.status === 'verified' ? (
+              {getRoleKycStatus(profile, targetRole) === 'verified' || existingSubmission?.status === 'approved' ? (
                 <div className="w-20 h-20 bg-green-500/10 rounded-full flex items-center justify-center mb-4 border-4 border-green-500/20">
                   <CheckCircle2 size={40} className="text-green-500" />
                 </div>
@@ -376,7 +435,7 @@ export default function KYCVerification() {
               )}
 
               <h2 className="text-2xl font-bold">
-                {getRoleKycStatus(profile, targetRole) === 'verified' || existingSubmission?.status === 'verified'
+                {getRoleKycStatus(profile, targetRole) === 'verified' || existingSubmission?.status === 'approved'
                   ? 'Account Verified'
                   : getRoleKycStatus(profile, targetRole) === 'pending' || existingSubmission?.status === 'pending'
                   ? 'Under Review'
@@ -385,7 +444,7 @@ export default function KYCVerification() {
                   : `Verify as ${roleLabel}`}
               </h2>
               <p className="text-text-secondary mt-2 text-sm max-w-xs leading-relaxed">
-                {getRoleKycStatus(profile, targetRole) === 'verified' || existingSubmission?.status === 'verified'
+                {getRoleKycStatus(profile, targetRole) === 'verified' || existingSubmission?.status === 'approved'
                   ? `Your ${roleLabel} KYC has been approved. You have full access.`
                   : getRoleKycStatus(profile, targetRole) === 'pending' || existingSubmission?.status === 'pending'
                   ? 'Your documents are being reviewed by our team. This typically takes 1-2 business days.'
@@ -446,15 +505,15 @@ export default function KYCVerification() {
                     <p className="text-[10px] text-text-secondary font-black uppercase">Verification Assets</p>
                     <div className="flex gap-2">
                       {selfieUrl && (
-                        <div 
+                        <div role="button" tabIndex={0} onKeyDown={pressOnKey} aria-label="View Selfie Check"
                           onClick={() => setPreviewDoc({ id: 'selfie', name: 'Selfie Check', desc: '', icon: Camera, url: selfieUrl })}
                           className="w-12 h-12 rounded-lg bg-bg-secondary border border-glass-border overflow-hidden cursor-pointer active:scale-95 transition-transform"
                         >
-                          <img src={selfieUrl} className="w-full h-full object-cover" />
+                          <KycImage src={selfieUrl} className="w-full h-full object-cover" />
                         </div>
                       )}
                       {(existingSubmission as any).id_doc_url && (
-                        <div 
+                        <div role="button" tabIndex={0} onKeyDown={pressOnKey} aria-label="View Identity Document"
                           onClick={() => setPreviewDoc({ id: 'id', name: 'Identity Document', desc: '', icon: FileText, url: (existingSubmission as any).id_doc_url })}
                           className="w-12 h-12 rounded-lg bg-bg-secondary border border-glass-border flex items-center justify-center text-accent-primary cursor-pointer active:scale-95 transition-transform"
                         >
@@ -462,7 +521,7 @@ export default function KYCVerification() {
                         </div>
                       )}
                       {(existingSubmission as any).biz_reg_url && (
-                        <div 
+                        <div role="button" tabIndex={0} onKeyDown={pressOnKey} aria-label="View Business Registration"
                           onClick={() => setPreviewDoc({ id: 'biz', name: 'Business Registration', desc: '', icon: Building, url: (existingSubmission as any).biz_reg_url })}
                           className="w-12 h-12 rounded-lg bg-bg-secondary border border-glass-border flex items-center justify-center text-accent-primary cursor-pointer active:scale-95 transition-transform"
                         >
@@ -470,7 +529,7 @@ export default function KYCVerification() {
                         </div>
                       )}
                       {(existingSubmission as any).logo_url && (
-                        <div 
+                        <div role="button" tabIndex={0} onKeyDown={pressOnKey} aria-label="View Company Logo"
                           onClick={() => setPreviewDoc({ id: 'logo', name: 'Company Logo', desc: '', icon: ImageIcon, url: (existingSubmission as any).logo_url })}
                           className="w-12 h-12 rounded-lg bg-bg-secondary border border-glass-border overflow-hidden cursor-pointer active:scale-95 transition-transform"
                         >
@@ -486,9 +545,9 @@ export default function KYCVerification() {
                   <div className="space-y-2">
                     {[
                       targetRole === 'user' ? 'Verified account badge' : `${roleLabel} dashboard access`,
-                      targetRole === 'user' ? 'Higher withdrawal limits' : 'SDK integration & API key',
+                      targetRole === 'user' ? 'Higher withdrawal limits' : 'Usage reporting & API key',
                       targetRole === 'user' ? 'Full P2P trading access' : 'Campaign creation & management',
-                      targetRole !== 'user' ? `Admin-tracked ${targetRole === 'sp' ? '10%' : '5%'} NRT cashback` : 'NRT reward multiplier bonus',
+                      ...(targetRole !== 'user' ? [`Admin-tracked ${targetRole === 'sp' ? '10%' : '5%'} NRT cashback`] : []),
                     ].map((item, i) => (
                       <div key={i} className="flex items-center gap-2 text-sm text-text-secondary">
                         <CheckCircle2 size={14} className="text-accent-primary shrink-0" />
@@ -507,9 +566,9 @@ export default function KYCVerification() {
                 <div className="space-y-2">
                   {[
                     targetRole === 'user' ? 'Verified account badge' : `${roleLabel} dashboard access`,
-                    targetRole === 'user' ? 'Higher withdrawal limits' : 'SDK integration & API key',
+                    targetRole === 'user' ? 'Higher withdrawal limits' : 'Usage reporting & API key',
                     targetRole === 'user' ? 'Full P2P trading access' : 'Campaign creation & management',
-                    targetRole !== 'user' ? `Admin-tracked ${targetRole === 'sp' ? '10%' : '5%'} NRT cashback` : 'NRT reward multiplier bonus',
+                    ...(targetRole !== 'user' ? [`Admin-tracked ${targetRole === 'sp' ? '10%' : '5%'} NRT cashback`] : []),
                   ].map((item, i) => (
                     <div key={i} className="flex items-center gap-2 text-sm text-text-secondary">
                       <CheckCircle2 size={14} className="text-accent-primary shrink-0" />
@@ -523,7 +582,7 @@ export default function KYCVerification() {
             {/* Action buttons */}
             <div className="space-y-3">
               {(getRoleKycStatus(profile, targetRole) === 'pending' || existingSubmission?.status === 'pending' || 
-                getRoleKycStatus(profile, targetRole) === 'verified' || existingSubmission?.status === 'verified') ? (
+                getRoleKycStatus(profile, targetRole) === 'verified' || existingSubmission?.status === 'approved') ? (
                 <button
                   onClick={() => navigate('/')}
                   className="w-full py-4 bg-bg-secondary text-text-primary font-bold rounded-xl border border-glass-border shadow-lg active:scale-[0.98] transition-all flex items-center justify-center gap-2"
@@ -531,12 +590,23 @@ export default function KYCVerification() {
                   <UserIcon size={18} /> Back to Dashboard
                 </button>
               ) : (
-                <button
-                  onClick={() => setPageStep('liveness')}
-                  className="w-full py-4 bg-accent-primary text-primary-foreground font-bold rounded-xl shadow-lg shadow-accent-primary/20 active:scale-[0.98] transition-all"
-                >
-                  {getRoleKycStatus(profile, targetRole) === 'rejected' || existingSubmission?.status === 'rejected' ? 'Resubmit KYC Documents' : 'Start Verification'}
-                </button>
+                <div className="flex flex-col gap-3">
+                  {hasInstant && (
+                    <button
+                      onClick={() => setPageStep('instant')}
+                      className="w-full py-4 bg-accent-primary text-primary-foreground font-bold rounded-xl shadow-lg shadow-accent-primary/20 active:scale-[0.98] transition-all"
+                    >
+                      Verify online now
+                    </button>
+                  )}
+                  <button
+                    onClick={() => setPageStep('liveness')}
+                    className={`w-full py-4 font-bold rounded-xl shadow-lg active:scale-[0.98] transition-all ${hasInstant ? 'bg-bg-secondary text-text-primary border border-glass-border' : 'bg-accent-primary text-primary-foreground shadow-accent-primary/20'}`}
+                  >
+                    {hasInstant ? 'Send documents instead' : getRoleKycStatus(profile, targetRole) === 'rejected' || existingSubmission?.status === 'rejected' ? 'Send documents again' : 'Start verification'}
+                  </button>
+                  <p className="text-xs text-text-secondary text-center">With documents, you take a selfie and upload your ID. Our team checks them.</p>
+                </div>
               )}
             </div>
           </div>
@@ -566,7 +636,7 @@ export default function KYCVerification() {
               {/* Camera feed / selfie preview */}
               <div className="w-48 h-60 rounded-[50%] bg-bg-secondary overflow-hidden flex items-center justify-center relative">
                 {selfieUrl ? (
-                  <img src={selfieUrl} alt="Selfie" className="w-full h-full object-cover" />
+                  <KycImage src={selfieUrl} alt="Selfie" className="w-full h-full object-cover" />
                 ) : (
                   <>
                     <video ref={videoRef} autoPlay playsInline muted className="absolute inset-0 w-full h-full object-cover" style={{ transform: 'scaleX(-1)' }} />
@@ -644,7 +714,7 @@ export default function KYCVerification() {
             {/* Selfie success badge */}
             <div className="flex items-center gap-3 bg-green-500/10 border border-green-500/20 rounded-xl px-4 py-3">
               <CheckCircle2 size={20} className="text-green-500 shrink-0" />
-              <p className="text-sm text-text-secondary"><span className="font-semibold text-green-400">Liveness check passed.</span> Please upload your documents.</p>
+              <p className="text-sm text-text-secondary">{selfieUrl && !documents.some(d => d.id === 'selfie') && <span className="font-semibold text-green-400">Photo captured. </span>}Please upload your documents.</p>
             </div>
 
             {/* Business form (SP/ISP only) */}
@@ -653,7 +723,7 @@ export default function KYCVerification() {
                 <h3 className="font-semibold text-lg">Business Information</h3>
                 <div className="glass rounded-xl border border-glass-border p-4 space-y-4">
                   {[
-                    { key: 'businessName', label: targetRole === 'sp' ? 'SP Name' : 'ISP Name', placeholder: 'e.g. Acme Network Corp' },
+                    { key: 'businessName', label: targetRole === 'sp' ? 'SP Name' : targetRole === 'isp' ? 'ISP Name' : 'Store Name', placeholder: 'e.g. Acme Network Corp' },
                     { key: 'website', label: 'Website URL', placeholder: 'https://acme.com', type: 'url' },
                     { key: 'businessEmail', label: 'Business Email', placeholder: 'contact@acme.com', type: 'email' },
                     { key: 'phoneNumber', label: 'Phone Number', placeholder: '+1 234 567 8900', type: 'tel' },
@@ -671,7 +741,7 @@ export default function KYCVerification() {
                   ))}
                   <div>
                     <label className="text-xs font-bold text-text-secondary mb-1 block">Business Address *</label>
-                    <textarea
+                    <textarea aria-label="Business Address"
                       rows={2}
                       placeholder="123 Corporate Blvd, Tech City, Country"
                       value={businessForm.businessAddress}
@@ -724,7 +794,7 @@ export default function KYCVerification() {
                       ) : (
                         <div className="flex items-center gap-2 shrink-0">
                           <span className="text-[10px] font-bold px-2 py-1 rounded-md uppercase tracking-wider bg-green-500/10 text-green-500">Uploaded</span>
-                          <button
+                          <button aria-label="Show"
                             onClick={() => setPreviewDoc(doc)}
                             className="p-1.5 text-text-secondary hover:text-text-primary hover:bg-bg-secondary rounded-lg transition-colors"
                           >
@@ -772,28 +842,69 @@ export default function KYCVerification() {
         )}
       </div>
 
+        {/* ─── INSTANT VERIFICATION ─── */}
+        {pageStep === 'instant' && (
+          <motion.div
+            initial={{ opacity: 0, x: 20 }}
+            animate={{ opacity: 1, x: 0 }}
+            className="space-y-6 mt-4 p-4"
+          >
+            <div className="text-center mb-6">
+              <h2 className="text-xl font-bold mb-1">Instant Verification</h2>
+              <p className="text-text-secondary text-sm">
+                Follow the steps below. Our team confirms the result.
+              </p>
+            </div>
+            
+            <div className="bg-bg-secondary rounded-xl min-h-[500px] overflow-hidden flex items-center justify-center relative z-0">
+                <Dojah
+                  appID={import.meta.env.VITE_DOJAH_APP_ID || ""}
+                  publicKey={import.meta.env.VITE_DOJAH_PUBLIC_KEY || ""}
+                  type="custom"
+                  config={{ widget_id: "" }}
+                  userData={{
+                    first_name: profile?.display_name?.split(' ')[0] || '',
+                    last_name: profile?.display_name?.split(' ').slice(1).join(' ') || '',
+                    dob: ''
+                  }}
+                  metadata={{
+                    user_id: user?.id || ''
+                  }}
+                  response={async (type: string, data: any) => {
+                    console.log('Dojah response:', type, data);
+                    if (type === 'success') {
+                      await handleInstantSuccess('Dojah');
+                    } else if (type === 'error' || type === 'close') {
+                      setPageStep('status');
+                      if (type === 'error') {
+                        showToast('Verification failed or was closed. You can try again or send documents instead.', 'warning');
+                      }
+                    }
+                  }}
+                />
+            </div>
+            
+            <button
+              onClick={() => setPageStep('status')}
+              className="w-full py-4 mt-4 bg-bg-secondary text-text-primary font-bold rounded-xl border border-glass-border shadow-lg active:scale-[0.98] transition-all flex items-center justify-center gap-2 relative z-10"
+            >
+              Cancel
+            </button>
+          </motion.div>
+        )}
+
       {/* Document Preview Modal */}
       <AnimatePresence>
         {previewDoc && (
-          <motion.div
-            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
-            onClick={() => setPreviewDoc(null)}
-          >
-            <motion.div
-              initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9, y: 20 }}
-              className="bg-bg-primary rounded-2xl w-full max-w-sm overflow-hidden"
-              onClick={e => e.stopPropagation()}
-            >
+          <ModalFrame onClose={() => setPreviewDoc(null)} position="center" className="bg-bg-primary rounded-2xl w-full max-w-sm overflow-x-hidden overflow-y-auto max-h-[92dvh]">
               <div className="p-4 border-b border-glass-border flex justify-between items-center">
                 <h3 className="font-bold">{previewDoc.name}</h3>
-                <button onClick={() => setPreviewDoc(null)} className="p-1 bg-bg-secondary rounded-full"><X size={16} /></button>
+                <button aria-label="Close" onClick={() => setPreviewDoc(null)} className="p-1 bg-bg-secondary rounded-full"><X size={16} /></button>
               </div>
               <div className="p-4 flex justify-center bg-black/50">
-                <img src={previewDoc.url!} alt="Preview" className="max-h-[60vh] object-contain rounded-lg" />
+                <KycImage src={previewDoc.url!} alt="Preview" className="max-h-[60vh] object-contain rounded-lg" />
               </div>
-            </motion.div>
-          </motion.div>
+            </ModalFrame>
         )}
       </AnimatePresence>
     </motion.div>

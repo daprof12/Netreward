@@ -1,3 +1,4 @@
+import GettingStarted from '@/components/GettingStarted';
 import { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { LogOut, Activity, Users, Zap, DollarSign, BarChart3, TrendingUp as TrendingUpIcon, Key, CheckCircle2, Code, Server, Signal, PieChart as PieIcon, Info, ShieldAlert, ShieldX, ShieldCheck, Clock } from 'lucide-react';
@@ -33,15 +34,15 @@ export default function IspDashboard() {
   const { networkStats, fetchNetworkStats, isLoading: isStatsLoading } = useAnalyticsStore();
   const { ispTelemetry, ispHeatmap, isIspHeatmapLoading, isIspTelemetryLoading } = useTelemetry();
 
-  const [chartView, setChartView] = useState<'campaigns' | 'cashback' | 'network'>('campaigns');
+  const [chartView, setChartView] = useState<'campaigns' | 'data'>('campaigns');
   const [chartType, setChartType] = useState<'area' | 'bar'>('area');
   const [timeFilter, setTimeFilter] = useState<TimeFilter>('24H');
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
-  const [isTestingSdk, setIsTestingSdk] = useState(false);
   const [activeNetworkIndex, setActiveNetworkIndex] = useState(0);
   const [viewingCampaignDetails, setViewingCampaignDetails] = useState<any | null>(null);
 
-  const derivedSdkStatus = networks.length > 0 ? 'verified' : 'not_integrated';
+  // Usage has been paid out from a campaign, so reports are arriving.
+  const derivedSdkStatus = campaigns.some(c => Number(c.spentNrt) > 0) ? 'receiving_data' : networks.length > 0 ? 'no_data_yet' : 'not_integrated';
 
   const carouselRef = useRef<HTMLDivElement>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -122,8 +123,7 @@ export default function IspDashboard() {
 
   const chartData = networkStats.map(s => ({
     name: new Date(s.date).toLocaleDateString(undefined, { weekday: 'short' }),
-    value: chartView === 'network' ? s.avg_latency_ms :
-      chartView === 'cashback' ? Number(s.total_traffic_bytes) / 1024 / 1024 / 1024 :
+    value: chartView === 'data' ? Number(s.total_traffic_bytes) / 1e9 :
         s.active_users,
   }));
 
@@ -147,7 +147,7 @@ export default function IspDashboard() {
   // Get time-based greeting
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
-  const displayName = user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'User';
+  const displayName = profile?.display_name || user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'User';
 
 
   return (
@@ -191,7 +191,7 @@ export default function IspDashboard() {
             {profileLogo ? (
               <img src={profileLogo} alt="" className="w-full h-full object-cover" />
             ) : (
-              user?.email?.[0]
+              (profile?.display_name || displayName)[0]
             )}
           </Link>
         </div>
@@ -206,19 +206,19 @@ export default function IspDashboard() {
           </h3>
         </div>
         <Link to="/campaigns?tab=campaigns" className="glass p-4 rounded-2xl border border-glass-border active:scale-95 transition-transform block">
-          <Zap size={20} className="text-[#F59E0B] mb-2" />
+          <Zap size={20} className="text-amber-500 mb-2" />
           <p className="text-xs text-text-secondary font-medium">Active Campaigns</p>
           <h3 className="text-xl font-bold text-text-primary">{runningCampaigns.length}</h3>
         </Link>
         <div className="glass p-4 rounded-2xl border border-glass-border">
-          <Activity size={20} className="text-[#3B82F6] mb-2" />
+          <Activity size={20} className="text-blue-500 mb-2" />
           <p className="text-xs text-text-secondary font-medium">Users Reached</p>
           <h3 className="text-xl font-bold text-text-primary">
             {isStatsLoading ? <Loader2 size={16} className="animate-spin text-text-secondary" /> : totalUsersReached.toLocaleString()}
           </h3>
         </div>
         <div className="glass p-4 rounded-2xl border border-glass-border">
-          <DollarSign size={20} className="text-[#10B981] mb-2" />
+          <DollarSign size={20} className="text-emerald-500 mb-2" />
           <p className="text-xs text-text-secondary font-medium">Cashback ({ispCashbackPercentage}%)</p>
           <h3 className="text-xl font-bold text-text-primary">
             {isStatsLoading ? (
@@ -229,6 +229,8 @@ export default function IspDashboard() {
           </h3>
         </div>
       </div>
+
+      <GettingStarted seller={{ role: 'isp', items: networks, campaigns }} />
 
       {/* SDK Integration Status Card */}
       <div className="bg-bg-card border border-glass-border rounded-[20px] p-5 mt-6 relative overflow-hidden group">
@@ -267,14 +269,14 @@ export default function IspDashboard() {
               <div>
                 <h3 className="font-bold flex items-center gap-2">
                   <Code size={18} className="text-accent-primary" />
-                  SDK Integration
-                  <span className={`text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-md ${derivedSdkStatus === 'verified' ? 'bg-green-500/10 text-green-500' :
-                      derivedSdkStatus === 'test_pending' ? 'bg-amber-500/10 text-amber-500' :
+                  Usage Reporting
+                  <span className={`text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-md ${derivedSdkStatus === 'receiving_data' ? 'bg-green-500/10 text-green-500' :
+                      derivedSdkStatus === 'no_data_yet' ? 'bg-amber-500/10 text-amber-500' :
                         'bg-text-secondary/10 text-text-secondary'
                     }`}>
-                    {derivedSdkStatus.replace('_', ' ')}
+                    {derivedSdkStatus.replace(/_/g, ' ')}
                   </span>
-                  {derivedSdkStatus === 'verified' && (
+                  {derivedSdkStatus === 'receiving_data' && (
                     <span className="relative flex h-2.5 w-2.5">
                       <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
                       <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-green-500"></span>
@@ -282,23 +284,10 @@ export default function IspDashboard() {
                   )}
                 </h3>
                 <p className="text-xs text-text-secondary mt-1 max-w-[250px]">
-                  NetReward Tracker SDK must be active for your campaigns to correctly report data usage. Earn {ispCashbackPercentage}% NRT back.
+                  Your server must report your users' data usage, or they earn nothing from your campaigns. Earn {ispCashbackPercentage}% NRT back.
                 </p>
               </div>
 
-              <button
-                onClick={() => {
-                  setIsTestingSdk(true);
-                  setTimeout(() => { setIsTestingSdk(false); }, 2000);
-                }}
-                disabled={isTestingSdk || derivedSdkStatus === 'verified' || derivedSdkStatus === 'not_integrated'}
-                className={`text-xs font-bold px-3 py-1.5 rounded-lg transition-all ${derivedSdkStatus === 'verified' || derivedSdkStatus === 'not_integrated' ? 'bg-bg-secondary text-text-secondary cursor-not-allowed' :
-                    isTestingSdk ? 'bg-accent-primary/50 text-white cursor-wait' :
-                      'bg-accent-primary text-white hover:opacity-90 active:scale-95 shadow-lg shadow-accent-primary/20'
-                  }`}
-              >
-                {isTestingSdk ? 'Pinging...' : derivedSdkStatus === 'verified' ? 'Connected' : 'Test Connection'}
-              </button>
             </div>
 
             {/* Network API Key Carousel */}
@@ -347,7 +336,7 @@ export default function IspDashboard() {
                   {networks.length > 1 && (
                     <div className="flex items-center justify-center gap-1.5">
                       {networks.map((_, i) => (
-                        <button
+                        <button aria-label={`Show ${i + 1}`}
                           key={i}
                           onClick={() => handleDotClick(i)}
                           className={`transition-all duration-200 rounded-full ${i === activeNetworkIndex
@@ -376,7 +365,7 @@ export default function IspDashboard() {
               <div className="flex justify-between items-center text-xs">
                 <div className="flex items-center gap-1.5 text-text-secondary">
                   <Activity size={14} />
-                  <span>Last Ping: <strong className="text-text-primary">{derivedSdkStatus === 'verified' ? 'Just now' : 'Never'}</strong></span>
+                  <span>Usage reports: <strong className="text-text-primary">{derivedSdkStatus === 'receiving_data' ? 'Received' : 'None yet'}</strong></span>
                 </div>
                 <Link to="/documentation/sdk" className="text-accent-primary font-bold hover:underline">View Documentation</Link>
               </div>
@@ -387,12 +376,12 @@ export default function IspDashboard() {
 
       {/* ISP Specific Analytics Grid */}
       <div className="grid grid-cols-1 gap-6">
-        {/* Network Health & Latency */}
+        {/* Users per network. Latency, packet loss and uptime are not measured, so they are not shown. */}
         <div className="glass rounded-[24px] p-6 border border-glass-border space-y-6">
           <div className="flex justify-between items-center">
             <h3 className="font-bold text-lg flex items-center gap-2">
               <Signal size={20} className="text-accent-primary" />
-              Network Health
+              Network Usage
             </h3>
             <span className="text-[10px] font-black text-green-500 bg-green-500/10 px-2 py-0.5 rounded uppercase">Live</span>
           </div>
@@ -403,38 +392,19 @@ export default function IspDashboard() {
             <EmptyState
               icon={<Server size={24} />}
               title="Insufficient Data"
-              message="Ensure your SDK is integrated correctly to start tracking network health."
+              message="This fills in once people use your network through a campaign."
               className="border-none bg-transparent"
             />
           ) : (
             <>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="bg-bg-secondary/30 p-4 rounded-2xl border border-glass-border">
-                  <p className="text-[10px] text-text-secondary font-black uppercase mb-1">Avg. Latency</p>
-                  <h4 className="text-xl font-black text-text-primary">
-                    {(ispTelemetry.reduce((sum, t) => sum + t.avg_latency_ms, 0) / ispTelemetry.length).toFixed(0)}ms
-                  </h4>
-                  <p className="text-[10px] text-green-500 font-bold mt-1">Live Tracking</p>
-                </div>
-                <div className="bg-bg-secondary/30 p-4 rounded-2xl border border-glass-border">
-                  <p className="text-[10px] text-text-secondary font-black uppercase mb-1">Packet Loss</p>
-                  <h4 className="text-xl font-black text-text-primary">
-                    {((ispTelemetry.reduce((sum, t) => sum + Number(t.packet_loss_pct), 0) / ispTelemetry.length) * 100).toFixed(2)}%
-                  </h4>
-                  <p className="text-[10px] text-blue-500 font-bold mt-1">Excellent</p>
-                </div>
-              </div>
-
               <div className="space-y-3">
-                <p className="text-xs font-bold text-text-secondary uppercase">Top Performing Nodes</p>
+                <p className="text-xs font-bold text-text-secondary uppercase">Most active networks and campaigns</p>
                 {Object.entries(
                   ispTelemetry.reduce((acc, t) => {
-                    if (!acc[t.node_name]) acc[t.node_name] = { users: 0, uptime: 0, count: 0 };
+                    if (!acc[t.node_name]) acc[t.node_name] = { users: 0 };
                     acc[t.node_name].users += t.active_users;
-                    acc[t.node_name].uptime += Number(t.uptime_pct);
-                    acc[t.node_name].count += 1;
                     return acc;
-                  }, {} as Record<string, { users: number, uptime: number, count: number }>)
+                  }, {} as Record<string, { users: number }>)
                 ).sort((a, b) => b[1].users - a[1].users).slice(0, 3).map(([name, stats], i) => (
                   <div key={name} className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
@@ -443,7 +413,6 @@ export default function IspDashboard() {
                     </div>
                     <div className="flex items-center gap-4">
                       <span className="text-xs text-text-secondary">{stats.users} users</span>
-                      <span className="text-xs font-black text-text-primary">{((stats.uptime / stats.count) * 100).toFixed(2)}%</span>
                     </div>
                   </div>
                 ))}
@@ -452,60 +421,6 @@ export default function IspDashboard() {
           )}
         </div>
 
-        {/* Revenue Leaderboard */}
-        <div className="glass rounded-[24px] p-6 border border-glass-border space-y-6">
-          <div className="flex justify-between items-center">
-            <h3 className="font-bold text-lg flex items-center gap-2">
-              <DollarSign size={20} className="text-accent-primary" />
-              Revenue per Node
-            </h3>
-          </div>
-
-          {isIspTelemetryLoading ? (
-            <div className="flex justify-center py-8"><Loader2 className="animate-spin text-text-secondary" /></div>
-          ) : (!ispTelemetry || ispTelemetry.length === 0) ? (
-            <EmptyState
-              icon={<DollarSign size={24} />}
-              title="Insufficient Data"
-              message="Node revenue distributions will be available once traffic starts routing through verified nodes."
-              className="border-none bg-transparent"
-            />
-          ) : (
-            <div className="space-y-4">
-              {Object.entries(
-                ispTelemetry.reduce((acc, t) => {
-                  if (!acc[t.node_name]) acc[t.node_name] = 0;
-                  acc[t.node_name] += t.active_users; // Proxy for revenue until actual node revenue table is built
-                  return acc;
-                }, {} as Record<string, number>)
-              ).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([name, proxyRev], i) => {
-                const total = ispTelemetry.reduce((s, t) => s + t.active_users, 0);
-                const colors = ['bg-accent-primary', 'bg-[#3B82F6]', 'bg-[#8B5CF6]'];
-                return (
-                  <div key={name} className="space-y-1.5">
-                    <div className="flex justify-between text-xs font-bold">
-                      <span>{name}</span>
-                      <span className="text-accent-primary">{(proxyRev * 0.1).toFixed(2)} NRT</span>
-                    </div>
-                    <div className="h-2 w-full bg-bg-secondary rounded-full overflow-hidden">
-                      <div className={`h-full ${colors[i % colors.length]}`} style={{ width: `${(proxyRev / total) * 100}%` }} />
-                    </div>
-                  </div>
-                )
-              })}
-
-              <div className="pt-4 border-t border-glass-border flex justify-between items-center">
-                <div>
-                  <p className="text-[10px] text-text-secondary font-black uppercase">Next Payout</p>
-                  <p className="text-sm font-bold">End of Month</p>
-                </div>
-                <button className="px-4 py-2 bg-bg-secondary border border-glass-border rounded-xl text-xs font-bold text-text-primary hover:bg-glass-border transition-colors">
-                  View Schedule
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
       </div>
 
       {/* Network Activity Heatmap — GitHub-style */}
@@ -582,13 +497,13 @@ export default function IspDashboard() {
           <div className="flex justify-between items-center">
             <h3 className="font-semibold text-lg">Analytics</h3>
             <div className="flex gap-1 bg-bg-secondary p-1 rounded-lg">
-              <button
+              <button aria-label="Area chart"
                 onClick={() => setChartType('area')}
                 className={`p-1.5 rounded-md transition-colors ${chartType === 'area' ? 'bg-accent-primary text-white' : 'text-text-secondary'}`}
               >
                 <TrendingUpIcon size={14} />
               </button>
-              <button
+              <button aria-label="Bar chart"
                 onClick={() => setChartType('bar')}
                 className={`p-1.5 rounded-md transition-colors ${chartType === 'bar' ? 'bg-accent-primary text-white' : 'text-text-secondary'}`}
               >
@@ -600,21 +515,15 @@ export default function IspDashboard() {
           <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
             <button
               onClick={() => setChartView('campaigns')}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-full whitespace-nowrap transition-colors ${chartView === 'campaigns' ? 'bg-[#3B82F6] text-white' : 'bg-bg-secondary text-text-secondary'}`}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-full whitespace-nowrap transition-colors ${chartView === 'campaigns' ? 'bg-[#2563EB] text-white' : 'bg-bg-secondary text-text-secondary'}`}
             >
               Campaign
             </button>
             <button
-              onClick={() => setChartView('cashback')}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-full whitespace-nowrap transition-colors ${chartView === 'cashback' ? 'bg-[#10B981] text-white' : 'bg-bg-secondary text-text-secondary'}`}
+              onClick={() => setChartView('data')}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-full whitespace-nowrap transition-colors ${chartView === 'data' ? 'bg-[#10B981] text-white' : 'bg-bg-secondary text-text-secondary'}`}
             >
-              Cashback
-            </button>
-            <button
-              onClick={() => setChartView('network')}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-full whitespace-nowrap transition-colors ${chartView === 'network' ? 'bg-[#8B5CF6] text-white' : 'bg-bg-secondary text-text-secondary'}`}
-            >
-              Network
+              Data
             </button>
           </div>
         </div>
@@ -638,9 +547,9 @@ export default function IspDashboard() {
             <AnalyticsChart
               data={chartData}
               type={chartType}
-              color={chartView === 'campaigns' ? '#3B82F6' : chartView === 'cashback' ? '#10B981' : '#8B5CF6'}
-              yAxisFormatter={(val) => chartView === 'network' ? `${val}ms` : val >= 1000 ? `${(val / 1000).toFixed(1)}k` : val.toString()}
-              tooltipFormatter={(val) => chartView === 'network' ? `${val}ms Latency` : chartView === 'cashback' ? `${val.toFixed(2)} GB` : `${val} Users`}
+              color={chartView === 'campaigns' ? '#3B82F6' : '#10B981'}
+              yAxisFormatter={(val) => val >= 1000 ? `${(val / 1000).toFixed(1)}k` : val.toString()}
+              tooltipFormatter={(val) => chartView === 'data' ? `${val.toFixed(2)} GB` : `${val} Users`}
             />
           )}
         </div>

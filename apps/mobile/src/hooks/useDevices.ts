@@ -126,6 +126,7 @@ export function useDevices() {
       return deviceId;
     },
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['linkable_campaigns', user?.id] }); // removing a partner's entry closes that connection
       queryClient.invalidateQueries({ queryKey: ['devices', user?.id] });
     }
   });

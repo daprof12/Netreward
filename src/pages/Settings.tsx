@@ -1,11 +1,14 @@
+import { pressOnKey } from '@/lib/pressOnKey';
+import { ModalFrame } from '@/components/ui/Modal';
+import QrImage from '@/components/ui/QrImage';
 import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   User, ShieldCheck, Globe, Bell, Moon, ChevronRight, 
-  LogOut, HelpCircle, Wallet, Banknote, CreditCard, 
+  LogOut, HelpCircle, BookOpen, Package, Wallet, Banknote, CreditCard, 
   Code, UserCog, AlertCircle, X, Lock, Check, Key, Copy, Signal, ArrowRight, Loader2,
-  History, FileText, Gift, QrCode, Info, Gamepad2
+  History, FileText, Gift, QrCode, Info, Gamepad2, Store, Megaphone
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -18,7 +21,7 @@ import { useCurrencyStore } from '@/stores/useCurrencyStore';
 import { useProfile } from '@/hooks/useProfile';
 import LogoutConfirmModal from '@/components/ui/LogoutConfirmModal';
 import { usePageTitle } from '@/hooks/usePageTitle';
-import { useGamingAccounts } from '@/hooks/useGamingAccounts';
+import { useLinkedAccounts } from '@/hooks/useLinkedAccounts';
 
 interface MenuItem {
   icon: LucideIcon;
@@ -35,7 +38,7 @@ interface MenuGroup {
   items: MenuItem[];
 }
 
-import { getRoleKycStatus } from '@/lib/kycUtils';
+import { getRoleKycStatus, type KycTargetRole } from '@/lib/kycUtils';
 
 export default function Settings() {
   usePageTitle('Settings');
@@ -44,7 +47,7 @@ export default function Settings() {
   const { services, profileLogo: spLogo, checkoutSessions, createCheckoutSession } = useSpStore();
   const { networks, profileLogo: ispLogo, initialize: initIsp } = useIspStore();
   const { profile, switchRole, isSwitchingRole } = useProfile();
-  const { gamingAccounts } = useGamingAccounts();
+  const { linkedAccounts } = useLinkedAccounts();
 
   useEffect(() => {
     if (!user?.id) return;
@@ -57,7 +60,7 @@ export default function Settings() {
     }
   }, [user?.id, role, initIsp]);
 
-  const targetRole = role === 'sp' ? 'sp' : role === 'isp' ? 'isp' : 'user';
+  const targetRole: KycTargetRole = role === 'sp' || role === 'isp' || role === 'store' ? role : 'user';
   const kycStatus = getRoleKycStatus(profile, targetRole);
   const kycLabel = kycStatus === 'verified' ? '✓ Verified' : kycStatus === 'pending' ? 'Pending Review' : kycStatus === 'rejected' ? 'Rejected' : 'Unverified';
   const kycHighlight = kycStatus !== 'verified';
@@ -70,7 +73,7 @@ export default function Settings() {
   
   // Upgrade Flow states
   const [upgradeStep, setUpgradeStep] = useState<'select' | 'details'>('select');
-  const [selectedUpgradeRole, setSelectedUpgradeRole] = useState<'user' | 'sp' | 'isp'>('sp');
+  const [selectedUpgradeRole, setSelectedUpgradeRole] = useState<'user' | 'sp' | 'isp' | 'store' | 'influencer'>('sp');
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [showServiceDetail, setShowServiceDetail] = useState(false);
   const [showNetworkDetail, setShowNetworkDetail] = useState(false);
@@ -94,7 +97,7 @@ export default function Settings() {
     }
   };
 
-  const displayRole = role === 'admin' ? 'Super Admin' : role === 'isp' ? 'ISP Account' : role === 'sp' ? 'Service Provider' : 'Standard User';
+  const displayRole = role === 'admin' ? 'Super Admin' : role === 'isp' ? 'ISP Account' : role === 'sp' ? 'Service Provider' : role === 'store' ? 'Store Partner' : role === 'influencer' ? 'Influencer' : 'Standard User';
 
   const handleWeb3Click = () => {
     showToast('Web3 Wallet coming soon!', 'warning');
@@ -110,7 +113,7 @@ export default function Settings() {
   };
 
   const CopyButton = ({ text, id }: { text: string, id: string }) => (
-    <button onClick={() => handleCopy(text, id)} className="text-accent-primary transition-all duration-300 shrink-0">
+    <button aria-label="Copy" onClick={() => handleCopy(text, id)} className="text-accent-primary transition-all duration-300 shrink-0">
       <AnimatePresence mode="wait">
         {copiedId === id ? (
           <motion.div
@@ -141,10 +144,10 @@ export default function Settings() {
       title: 'Account',
       items: [
         { icon: User, label: 'Profile Information', value: user?.email || 'demo@netreward.online', to: '/settings/profile' },
-        { icon: ShieldCheck, label: 'KYC Verification', value: kycLabel, highlight: kycHighlight, to: '/settings/kyc', onClick: () => navigate('/settings/kyc', { state: { targetRole: role === 'sp' ? 'sp' : role === 'isp' ? 'isp' : 'user' } }) },
+        { icon: ShieldCheck, label: 'KYC Verification', value: kycLabel, highlight: kycHighlight, to: '/settings/kyc', onClick: () => navigate('/settings/kyc', { state: { targetRole } }) },
         { icon: Lock, label: 'Security & 2FA', to: '/settings/security' },
         { icon: UserCog, label: 'Switch Account Type', onClick: () => setShowUpgradeSheet(true) },
-        { icon: Gamepad2, label: 'Gaming Accounts', value: gamingAccounts.length > 0 ? `${gamingAccounts.length} Linked` : 'None', highlight: gamingAccounts.length === 0, to: '/settings/gaming' },
+        { icon: Gamepad2, label: 'My Accounts', value: linkedAccounts.length > 0 ? `${linkedAccounts.length} Linked` : 'None', highlight: linkedAccounts.length === 0, to: '/settings/gaming' },
       ]
     },
     {
@@ -172,6 +175,14 @@ export default function Settings() {
         { icon: Code, label: 'Service API', value: `${services.length} Integrated`, onClick: () => setShowServiceDetail(true) },
       ]
     }] : []),
+    ...(role === 'store' ? [{
+      title: 'Store',
+      items: [
+        { icon: Package, label: 'Store Apps', to: '/store/apps' },
+        { icon: CreditCard, label: 'Payment API', to: '/documentation/payment' },
+        { icon: Code, label: 'Usage reporting', to: '/documentation/sdk' },
+      ]
+    }] : []),
     ...(role === 'isp' ? [{
       title: 'API & Integrations',
       items: [
@@ -182,6 +193,7 @@ export default function Settings() {
       title: 'Support & About',
       items: [
         { icon: Info, label: 'About NetReward NRT', to: '/about' },
+        { icon: BookOpen, label: 'Guides', to: '/guides' },
         { icon: HelpCircle, label: 'Support Center', to: '/support' },
         { icon: ShieldCheck, label: 'Privacy Policy', to: '/settings/privacy' },
       ]
@@ -198,25 +210,11 @@ export default function Settings() {
   ) => (
     <AnimatePresence>
       {show && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          className="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 backdrop-blur-sm"
-          onClick={() => setShow(false)}
-        >
-          <motion.div
-            initial={{ y: '100%' }}
-            animate={{ y: 0 }}
-            exit={{ y: '100%' }}
-            transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-            className="w-full max-w-md glass rounded-t-[24px] border-t border-glass-border flex flex-col"
-            onClick={e => e.stopPropagation()}
-          >
+        <ModalFrame onClose={() => setShow(false)} position="bottom" className="w-full max-w-md glass rounded-t-[24px] border-t border-glass-border flex flex-col overflow-y-auto max-h-[92dvh]">
             <div className="p-5 space-y-4">
               <div className="flex justify-between items-center mb-2">
                 <h3 className="font-bold text-lg">{title}</h3>
-                <button onClick={() => setShow(false)} className="p-1.5 bg-bg-secondary rounded-full">
+                <button aria-label="Close" onClick={() => setShow(false)} className="p-1.5 bg-bg-secondary rounded-full">
                   <X size={16} />
                 </button>
               </div>
@@ -235,8 +233,7 @@ export default function Settings() {
                 ))}
               </div>
             </div>
-          </motion.div>
-        </motion.div>
+          </ModalFrame>
       )}
     </AnimatePresence>
   );
@@ -316,7 +313,7 @@ export default function Settings() {
                     {content}
                   </Link>
                 ) : (
-                  <div key={i} {...commonProps}>
+                  <div key={i} {...commonProps} {...(item.onClick && { role: 'button', tabIndex: 0, onKeyDown: pressOnKey })}>
                     {content}
                   </div>
                 );
@@ -344,25 +341,11 @@ export default function Settings() {
       {/* Switch Account Type Bottom Sheet */}
       <AnimatePresence>
         {showUpgradeSheet && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 backdrop-blur-sm"
-            onClick={() => setShowUpgradeSheet(false)}
-          >
-            <motion.div
-              initial={{ y: '100%' }}
-              animate={{ y: 0 }}
-              exit={{ y: '100%' }}
-              transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-              className="w-full max-w-md glass rounded-t-[24px] border-t border-glass-border flex flex-col"
-              onClick={e => e.stopPropagation()}
-            >
+          <ModalFrame onClose={() => setShowUpgradeSheet(false)} position="bottom" className="w-full max-w-md glass rounded-t-[24px] border-t border-glass-border flex flex-col overflow-y-auto max-h-[92dvh]">
               <div className="p-5 space-y-4">
                 <div className="flex justify-between items-center mb-2">
                   <h3 className="font-bold text-lg">Switch Account Type</h3>
-                  <button onClick={() => {
+                  <button aria-label="Close" onClick={() => {
                     setShowUpgradeSheet(false);
                     setTimeout(() => {
                       setUpgradeStep('select');
@@ -427,25 +410,53 @@ export default function Settings() {
                       </button>
 
                       <button 
+                        onClick={() => setSelectedUpgradeRole('store')}
+                        className={`w-full flex items-center gap-4 p-4 rounded-xl border transition-all text-left ${selectedUpgradeRole === 'store' ? 'bg-accent-primary/10 border-accent-primary ring-1 ring-accent-primary' : 'glass border-glass-border hover:bg-glass-bg'}`}
+                      >
+                        <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${selectedUpgradeRole === 'store' ? 'bg-accent-primary text-white' : 'bg-bg-secondary text-text-secondary'}`}>
+                          <Store size={20} />
+                        </div>
+                        <div className="flex-1">
+                          <p className="font-semibold text-text-primary">Store Platform</p>
+                          <p className="text-xs text-text-secondary mt-0.5">For app stores & marketplaces</p>
+                        </div>
+                        {selectedUpgradeRole === 'store' && <Check size={18} className="text-accent-primary" />}
+                      </button>
+
+                      <button 
+                        onClick={() => setSelectedUpgradeRole('influencer')}
+                        className={`w-full flex items-center gap-4 p-4 rounded-xl border transition-all text-left ${selectedUpgradeRole === 'influencer' ? 'bg-accent-primary/10 border-accent-primary ring-1 ring-accent-primary' : 'glass border-glass-border hover:bg-glass-bg'}`}
+                      >
+                        <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${selectedUpgradeRole === 'influencer' ? 'bg-accent-primary text-white' : 'bg-bg-secondary text-text-secondary'}`}>
+                          <Megaphone size={20} />
+                        </div>
+                        <div className="flex-1">
+                          <p className="font-semibold text-text-primary">Influencer</p>
+                          <p className="text-xs text-text-secondary mt-0.5">Earn by promoting campaigns</p>
+                        </div>
+                        {selectedUpgradeRole === 'influencer' && <Check size={18} className="text-accent-primary" />}
+                      </button>
+
+                      <button 
                         onClick={async () => {
-                          if (selectedUpgradeRole === 'user') {
+                          if (selectedUpgradeRole === 'user' || selectedUpgradeRole === 'influencer') {
                             try {
-                              await switchRole('user');
-                              setUser(user, 'user');
+                              await switchRole(selectedUpgradeRole as any);
+                              setUser(user, selectedUpgradeRole as any);
                               setShowUpgradeSheet(false);
-                              showToast('Switched to Standard User', 'success');
+                              showToast(`Switched to ${selectedUpgradeRole === 'user' ? 'Standard User' : 'Influencer'} account`, 'success');
                             } catch (e: any) {
                               showToast(e.message || 'Failed to switch role', 'danger');
                             }
                           } else {
                             // Check KYC status before allowing upgrade
-                            const targetKycStatus = selectedUpgradeRole === 'sp' ? profile?.kyc_sp_status : profile?.kyc_isp_status;
+                            const targetKycStatus = getRoleKycStatus(profile, selectedUpgradeRole);
                             if (targetKycStatus !== 'verified') {
                               setUpgradeStep('details');
                             } else {
                               try {
-                                await switchRole(selectedUpgradeRole);
-                                setUser(user, selectedUpgradeRole);
+                                await switchRole(selectedUpgradeRole as any);
+                                setUser(user, selectedUpgradeRole as any);
                                 setShowUpgradeSheet(false);
                                 showToast(`Switched to ${selectedUpgradeRole.toUpperCase()} account`, 'success');
                               } catch (e: any) {
@@ -458,7 +469,7 @@ export default function Settings() {
                         className="w-full mt-6 py-3.5 bg-accent-primary text-primary-foreground font-bold rounded-xl shadow-lg shadow-accent-primary/20 flex items-center justify-center gap-2 disabled:opacity-50"
                       >
                         {isSwitchingRole && <Loader2 size={18} className="animate-spin" />}
-                        {selectedUpgradeRole === 'user' ? 'Switch to Standard User' : 'Continue'}
+                        {selectedUpgradeRole === 'user' ? 'Switch to Standard User' : selectedUpgradeRole === 'influencer' ? 'Switch to Influencer' : 'Continue'}
                       </button>
                     </motion.div>
                   ) : (
@@ -470,7 +481,7 @@ export default function Settings() {
                       className="space-y-4"
                     >
                       {(() => {
-                        const targetKycStatus = selectedUpgradeRole === 'sp' ? profile?.kyc_sp_status : profile?.kyc_isp_status;
+                        const targetKycStatus = getRoleKycStatus(profile, selectedUpgradeRole as KycTargetRole);
                         return targetKycStatus === 'pending' ? (
                         <div className="flex items-start gap-3 bg-blue-500/10 border border-blue-500/20 rounded-xl px-4 py-4">
                           <AlertCircle size={20} className="text-blue-400 mt-0.5 shrink-0" />
@@ -488,7 +499,7 @@ export default function Settings() {
                             <div className="space-y-1">
                               <p className="text-sm font-semibold text-amber-400">KYC Verification Required</p>
                               <p className="text-xs text-text-secondary leading-relaxed">
-                                To switch to <span className="font-semibold text-text-primary">{selectedUpgradeRole === 'sp' ? 'Service Provider' : 'Internet Service Provider'}</span>, submit the required documents. Your account will be upgraded upon admin approval.
+                                To switch to <span className="font-semibold text-text-primary">{selectedUpgradeRole === 'sp' ? 'Service Provider' : selectedUpgradeRole === 'store' ? 'Store Platform' : 'Internet Service Provider'}</span>, submit the required documents. Your account will be upgraded upon admin approval.
                               </p>
                             </div>
                           </div>
@@ -521,7 +532,7 @@ export default function Settings() {
                           Back
                         </button>
                         {(() => {
-                          const targetKycStatus = selectedUpgradeRole === 'sp' ? profile?.kyc_sp_status : profile?.kyc_isp_status;
+                          const targetKycStatus = getRoleKycStatus(profile, selectedUpgradeRole as KycTargetRole);
                           return targetKycStatus !== 'pending' && (
                             <button 
                               onClick={() => { 
@@ -539,8 +550,7 @@ export default function Settings() {
                   )}
                 </AnimatePresence>
               </div>
-            </motion.div>
-          </motion.div>
+            </ModalFrame>
         )}
       </AnimatePresence>
 
@@ -553,14 +563,11 @@ export default function Settings() {
       {/* SP Service Details Modal */}
       <AnimatePresence>
         {showServiceDetail && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[70] flex items-end justify-center bg-black/50 backdrop-blur-sm" onClick={() => setShowServiceDetail(false)}>
-            <motion.div initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-              className="w-full max-w-md glass rounded-t-[24px] border-t border-glass-border max-h-[80vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+          <ModalFrame onClose={() => setShowServiceDetail(false)} position="bottom" className="w-full max-w-md glass rounded-t-[24px] border-t border-glass-border max-h-[80vh] overflow-y-auto">
               <div className="p-5 space-y-4">
                 <div className="flex justify-between items-center">
                   <h3 className="font-bold text-lg">Integrated Services</h3>
-                  <button onClick={() => setShowServiceDetail(false)} className="p-1.5 bg-bg-secondary rounded-full"><X size={16} /></button>
+                  <button aria-label="Close" onClick={() => setShowServiceDetail(false)} className="p-1.5 bg-bg-secondary rounded-full"><X size={16} /></button>
                 </div>
                 {services.length === 0 ? (
                   <div className="text-center py-8 text-text-secondary text-sm">No services registered yet.</div>
@@ -586,22 +593,18 @@ export default function Settings() {
                   </div>
                 ))}
               </div>
-            </motion.div>
-          </motion.div>
+            </ModalFrame>
         )}
       </AnimatePresence>
 
       {/* ISP Network Details Modal */}
       <AnimatePresence>
         {showNetworkDetail && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[70] flex items-end justify-center bg-black/50 backdrop-blur-sm" onClick={() => setShowNetworkDetail(false)}>
-            <motion.div initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-              className="w-full max-w-md glass rounded-t-[24px] border-t border-glass-border max-h-[80vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+          <ModalFrame onClose={() => setShowNetworkDetail(false)} position="bottom" className="w-full max-w-md glass rounded-t-[24px] border-t border-glass-border max-h-[80vh] overflow-y-auto">
               <div className="p-5 space-y-4">
                 <div className="flex justify-between items-center">
                   <h3 className="font-bold text-lg">Integrated Networks</h3>
-                  <button onClick={() => setShowNetworkDetail(false)} className="p-1.5 bg-bg-secondary rounded-full"><X size={16} /></button>
+                  <button aria-label="Close" onClick={() => setShowNetworkDetail(false)} className="p-1.5 bg-bg-secondary rounded-full"><X size={16} /></button>
                 </div>
                 {networks.length === 0 ? (
                   <div className="text-center py-8 text-text-secondary text-sm">No networks registered yet.</div>
@@ -633,22 +636,18 @@ export default function Settings() {
                   </div>
                 ))}
               </div>
-            </motion.div>
-          </motion.div>
+            </ModalFrame>
         )}
       </AnimatePresence>
 
       {/* SP Payment API Hub Modal — Service-Aware */}
       <AnimatePresence>
         {showPaymentHub && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[70] flex items-end justify-center bg-black/50 backdrop-blur-sm" onClick={() => setShowPaymentHub(false)}>
-            <motion.div initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-              className="w-full max-w-md glass rounded-t-[24px] border-t border-glass-border max-h-[85vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+          <ModalFrame onClose={() => setShowPaymentHub(false)} position="bottom" className="w-full max-w-md glass rounded-t-[24px] border-t border-glass-border max-h-[85vh] overflow-y-auto">
               <div className="p-5 space-y-4">
                 <div className="flex justify-between items-center">
                   <h3 className="font-bold text-lg">Payment API</h3>
-                  <button onClick={() => setShowPaymentHub(false)} className="p-1.5 bg-bg-secondary rounded-full"><X size={16} /></button>
+                  <button aria-label="Close" onClick={() => setShowPaymentHub(false)} className="p-1.5 bg-bg-secondary rounded-full"><X size={16} /></button>
                 </div>
 
                 {services.length === 0 ? (
@@ -774,7 +773,7 @@ export default function Settings() {
                                           <p className="text-[11px] font-bold truncate">{session.description}</p>
                                           <p className="text-[10px] text-text-secondary">{session.amountNrt} NRT</p>
                                         </div>
-                                        <button onClick={() => { setActiveQrSession(session); }} className="p-1.5 bg-accent-primary/10 text-accent-primary rounded-md">
+                                        <button aria-label="Show QR code" onClick={() => { setActiveQrSession(session); }} className="p-1.5 bg-accent-primary/10 text-accent-primary rounded-md">
                                           <QrCode size={14} />
                                         </button>
                                       </div>
@@ -794,44 +793,26 @@ export default function Settings() {
                   </div>
                 )}
               </div>
-            </motion.div>
-          </motion.div>
+            </ModalFrame>
         )}
       </AnimatePresence>
 
       {/* QR Code Display Modal */}
       <AnimatePresence>
         {activeQrSession && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-md p-6"
-            onClick={() => setActiveQrSession(null)}
-          >
-            <motion.div
-              initial={{ scale: 0.9, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.9, opacity: 0 }}
-              className="w-full max-w-sm glass rounded-[32px] p-8 border border-glass-border text-center space-y-6"
-              onClick={e => e.stopPropagation()}
-            >
+          <ModalFrame onClose={() => setActiveQrSession(null)} position="center" className="w-full max-w-sm glass rounded-[32px] p-8 border border-glass-border text-center space-y-6 overflow-y-auto max-h-[92dvh]">
               <div className="flex justify-between items-center">
                 <div className="text-left">
                   <h3 className="font-bold text-lg">Test Scan2Pay</h3>
                   <p className="text-xs text-text-secondary">{activeQrSession.description}</p>
                 </div>
-                <button onClick={() => setActiveQrSession(null)} className="p-2 bg-bg-secondary rounded-full">
+                <button aria-label="Close" onClick={() => setActiveQrSession(null)} className="p-2 bg-bg-secondary rounded-full">
                   <X size={18} />
                 </button>
               </div>
 
               <div className="bg-white p-4 rounded-3xl inline-block mx-auto">
-                <img 
-                  src={`https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(activeQrSession.qrPayload)}`}
-                  alt="QR Code"
-                  className="w-48 h-48"
-                />
+                <QrImage value={activeQrSession.qrPayload} label="Payment code to scan" />
               </div>
 
               <div className="space-y-1">
@@ -852,8 +833,7 @@ export default function Settings() {
               >
                 Done
               </button>
-            </motion.div>
-          </motion.div>
+            </ModalFrame>
         )}
       </AnimatePresence>
     </motion.div>

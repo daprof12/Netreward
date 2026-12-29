@@ -1,4 +1,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { adminKey } from '../_shared/keys.ts';
+import { requireUser } from '../_shared/security.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -17,6 +20,8 @@ serve(async (req) => {
   }
 
   try {
+    await requireUser(req, createClient(Deno.env.get('SUPABASE_URL')!, adminKey()));
+
     // 1. Get IP from Supabase headers
     const ip = req.headers.get('x-real-ip') || 'Unknown';
     

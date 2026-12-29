@@ -1,21 +1,25 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useSearchParams } from 'react-router-dom';
 import { useAuthStore, type UserRole } from '@/stores/useAuthStore';
-import { useSecurityStore } from '@/stores/useSecurityStore';
 import { Mail, Lock, User as UserIcon, ArrowRight, AlertCircle, Fingerprint, Loader2, KeyRound, ChevronLeft, CheckCircle2, Eye, EyeOff } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { supabase } from '@/lib/supabase';
-import LocationSearch from '@/components/LocationSearch';
+import { useSocialSignIn } from '@/hooks/useSocialSignIn';
+import { APP_ADDRESS, isDesktopApp } from '@/lib/appAddress';
+import { signInWithSocial, takeSignInProblem, type SocialProvider } from '@/lib/socialSignIn';
+import CountrySelect from '@/components/CountrySelect';
 import { useToastStore } from '@/stores/useToastStore';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import nrtLogo from '@/assets/nrt-logo.png';
+import NrtLogo from '@/components/ui/NrtLogo';
 
 const authSchema = z.object({
   email: z.string().email('Please enter a valid email address'),
   password: z.string().min(6, 'Password must be at least 6 characters'),
   displayName: z.string().optional(),
   country: z.string().optional(),
+  accountType: z.enum(['user', 'store', 'influencer', 'sp', 'isp']).default('user'),
 });
 
 const forgotSchema = z.object({
@@ -27,10 +31,11 @@ type ForgotFormValues = z.infer<typeof forgotSchema>;
 type AuthView = 'auth' | 'forgot' | 'forgot_sent';
 
 export default function Auth() {
-  const [isLogin, setIsLogin] = useState(true);
+  const social = useSocialSignIn();
+  const [searchParams] = useSearchParams();
+  const [isLogin, setIsLogin] = useState(searchParams.get('tab') !== 'register' && !localStorage.getItem('nrt_ref'));
   const [authView, setAuthView] = useState<AuthView>('auth');
   const { setUser } = useAuthStore();
-  const { biometricsEnabled, isBiometricSetup, pin } = useSecurityStore();
   const { showToast } = useToastStore();
   const [isLoading, setIsLoading] = useState(false);
   const [isBiometricLoading, setIsBiometricLoading] = useState(false);
@@ -43,7 +48,7 @@ export default function Auth() {
 
   const { register, handleSubmit, formState: { errors }, clearErrors, setError, setValue, watch } = useForm<AuthFormValues>({
     resolver: zodResolver(authSchema),
-    defaultValues: { email: '', password: '', displayName: '', country: '' }
+    defaultValues: { email: '', password: '', displayName: '', country: '', accountType: (searchParams.get('role') as any) || 'user' }
   });
 
   const watchedDisplayName = watch('displayName');
@@ -119,7 +124,10 @@ export default function Auth() {
           options: {
             data: {
               display_name: data.displayName,
-              country: data.country
+              country: data.country,
+              account_type: data.accountType,
+              active_role: data.accountType,
+              role: data.accountType
             }
           }
         });
@@ -139,11 +147,31 @@ export default function Auth() {
     }
   };
 
+  useEffect(() => {
+    const problem = takeSignInProblem();
+    if (problem) showToast(problem, 'danger');
+  }, [showToast]);
+
+  const startSocial = async (provider: SocialProvider) => {
+    const name = provider === 'google' ? 'Google' : 'Apple';
+    if (social && !social[provider]) {
+      showToast(`${name} sign-in is not available yet. Please use your email and password.`, 'warning');
+      return;
+    }
+    const { accountType, country, displayName } = watch();
+    if (isDesktopApp) showToast('Continue in your browser, then come back here.', 'success');
+    try {
+      await signInWithSocial(provider, isLogin ? undefined : { role: accountType, country, displayName });
+    } catch (err: any) {
+      showToast(err.message || 'That did not work. Try again.', 'danger');
+    }
+  };
+
   const onForgotSubmit = async (data: ForgotFormValues) => {
     setIsLoading(true);
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(data.email, {
-        redirectTo: `${window.location.origin}/reset-password`,
+        redirectTo: `${APP_ADDRESS}/reset-password`,
       });
       if (error) throw error;
       setForgotEmail(data.email);
@@ -173,7 +201,7 @@ export default function Auth() {
       >
         <div className="text-center mb-4">
           <div className="flex items-center justify-center gap-3 mb-2">
-            <img src={nrtLogo} alt="NetReward" className="w-10 h-10 rounded-xl object-contain" />
+            <NrtLogo size={44} animate="draw" />
             <h1 className="text-2xl font-bold tracking-tight text-gradient">NetReward</h1>
           </div>
           <p className="text-text-secondary text-sm">Your Data, Your Rewards, Your Growth</p>
@@ -301,6 +329,25 @@ export default function Auth() {
                       animate={{ opacity: 1, height: 'auto' }}
                       className="relative overflow-hidden mb-4"
                     >
+                      <div className="relative mb-4">
+                        <label className="text-[10px] uppercase font-bold text-text-secondary block mb-1 ml-1">Account Type</label>
+                        <select aria-label="Account Type"
+                          {...register('accountType')}
+                          className="w-full bg-bg-secondary border border-glass-border rounded-xl py-3 px-4 text-sm font-semibold text-text-primary outline-none focus:border-accent-primary transition-colors appearance-none cursor-pointer"
+                        >
+                          <option value="user">Standard User</option>
+                          <option value="store">Store Platform</option>
+                          <option value="influencer">Content Creator / Influencer</option>
+                          <option value="sp">Service Provider</option>
+                          <option value="isp">Internet Service Provider</option>
+                        </select>
+                        <div className="absolute right-4 top-[34px] pointer-events-none text-text-secondary">
+                          <svg width="12" height="8" viewBox="0 0 12 8" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M1 1.5L6 6.5L11 1.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                          </svg>
+                        </div>
+                      </div>
+
                       <div className="relative">
                         <UserIcon className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" size={20} />
                         <input
@@ -345,13 +392,13 @@ export default function Auth() {
                       animate={{ opacity: 1, height: 'auto' }}
                       className="relative z-50 mb-4"
                     >
-                      <LocationSearch
+                      <CountrySelect
                         value={watch('country') || ''}
                         onChange={(val) => {
                           setValue('country', val, { shouldValidate: true });
                           if (val) clearErrors('country');
                         }}
-                        placeholder="Search your country or city"
+                        placeholder="Select your country"
                         hasError={!!errors.country}
                       />
                       {errors.country && (
@@ -389,7 +436,7 @@ export default function Auth() {
                       {...register('password')}
                       className={`w-full bg-bg-secondary border ${errors.password ? 'border-red-500' : 'border-glass-border'} rounded-xl py-3 pl-10 pr-12 text-text-primary outline-none focus:border-accent-primary transition-colors`}
                     />
-                    <button
+                    <button aria-label="Show or hide"
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
                       className="absolute right-3 top-1/2 -translate-y-1/2 text-text-secondary hover:text-text-primary transition-colors"
@@ -437,7 +484,7 @@ export default function Auth() {
                   {isLogin && (
                     <div className="text-center mt-4">
                       <p className="text-xs text-text-secondary">
-                        Security Notice: Biometric and PIN unlock are configured in Settings after logging in.
+                        You can lock the app with a PIN or your fingerprint in Settings.
                       </p>
                     </div>
                   )}
@@ -454,18 +501,9 @@ export default function Auth() {
                 <div className="flex gap-3 mt-4">
                   <button
                     type="button"
-                    onClick={async () => {
-                      try {
-                        const { error } = await supabase.auth.signInWithOAuth({
-                          provider: 'google',
-                          options: { redirectTo: `${window.location.origin}` }
-                        });
-                        if (error) throw error;
-                      } catch (err: any) {
-                        showToast(err.message || 'Google sign-in failed', 'danger');
-                      }
-                    }}
-                    className="flex-1 glass flex items-center justify-center py-2.5 rounded-xl border border-glass-border hover:bg-glass-bg/50 transition-colors active:scale-[0.97]"
+                    aria-label="Continue with Google"
+                    onClick={() => startSocial('google')}
+                    className="flex-1 glass flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-medium text-text-primary border border-glass-border hover:bg-glass-bg/50 transition-colors active:scale-[0.97]"
                   >
                     <svg className="w-5 h-5" viewBox="0 0 24 24">
                       <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
@@ -473,25 +511,18 @@ export default function Auth() {
                       <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
                       <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
                     </svg>
+                    Google
                   </button>
                   <button
                     type="button"
-                    onClick={async () => {
-                      try {
-                        const { error } = await supabase.auth.signInWithOAuth({
-                          provider: 'apple',
-                          options: { redirectTo: `${window.location.origin}` }
-                        });
-                        if (error) throw error;
-                      } catch (err: any) {
-                        showToast(err.message || 'Apple sign-in failed', 'danger');
-                      }
-                    }}
-                    className="flex-1 glass flex items-center justify-center py-2.5 rounded-xl border border-glass-border hover:bg-glass-bg/50 transition-colors active:scale-[0.97]"
+                    aria-label="Continue with Apple"
+                    onClick={() => startSocial('apple')}
+                    className="flex-1 glass flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-medium text-text-primary border border-glass-border hover:bg-glass-bg/50 transition-colors active:scale-[0.97]"
                   >
-                    <svg className="w-7 h-7 text-text-primary" viewBox="0 0 24 24" fill="currentColor">
+                    <svg className="w-5 h-5 text-text-primary" viewBox="0 0 24 24" fill="currentColor">
                       <path d="M17.05 20.28c-.98.95-2.05.88-3.08.4-1.09-.5-2.08-.52-3.23 0-1.44.64-2.2.52-3.06-.4C3.79 16.17 4.36 9.93 8.69 9.67c1.24.07 2.1.72 2.82.78.86-.18 1.68-.88 2.63-.85 1.13.05 1.97.52 2.53 1.34-2.32 1.4-1.77 4.45.38 5.3-.46 1.2-.98 2.38-2.01 4.04zM12.05 9.6c-.12-2.07 1.5-3.84 3.44-4 .26 2.29-2.07 3.99-3.44 4z" />
                     </svg>
+                    Apple
                   </button>
                 </div>
               </div>

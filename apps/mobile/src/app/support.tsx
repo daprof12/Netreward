@@ -1,3 +1,4 @@
+import { readableId } from '@/lib/readableId';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, ActivityIndicator } from 'react-native';;
@@ -6,8 +7,9 @@ import { ChevronLeft, HelpCircle, Plus, MessageSquare, Send, AlertCircle, Inbox 
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
+import { useToastStore } from '@/stores/useToastStore';
 import { useSupportTickets } from '@/hooks/useSupportTickets';
-import { useThemeColors } from '@/theme';
+import { useThemeColors, shadows } from '@/theme';
 import BottomSheet from '@/components/ui/BottomSheet';
 
 const supportSchema = z.object({
@@ -34,7 +36,19 @@ export default function SupportScreen() {
   const [view, setView] = useState<'list' | 'create'>('list');
   const [showCategoryPicker, setShowCategoryPicker] = useState(false);
   
-  const { tickets, isLoading, createTicket, isCreating } = useSupportTickets();
+  const { tickets, isLoading, createTicket, isCreating, replyToTicket, isReplying } = useSupportTickets();
+  const { showToast } = useToastStore();
+  const [openTicketId, setOpenTicketId] = useState<string | null>(null);
+  const [reply, setReply] = useState('');
+
+  const sendReply = async (ticketId: string) => {
+    try {
+      await replyToTicket({ ticketId, message: reply.trim() });
+      setReply('');
+    } catch (e: any) {
+      showToast(e.message || 'Could not send your reply', 'danger');
+    }
+  };
 
   const { control, handleSubmit, formState: { errors }, reset, setValue, watch } = useForm<SupportFormValues>({
     resolver: zodResolver(supportSchema),
@@ -92,13 +106,13 @@ export default function SupportScreen() {
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.header}>
         <View style={styles.headerLeft}>
-          <Pressable onPress={() => router.back()} style={styles.backBtn}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} style={styles.backBtn}>
             <ChevronLeft size={24} color={colors.textPrimary} />
           </Pressable>
           <Text style={styles.headerTitle}>Support Center</Text>
         </View>
         {view === 'list' && (
-          <Pressable onPress={() => setView('create')} style={styles.addBtn}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Add" onPress={() => setView('create')} style={styles.addBtn}>
             <Plus size={20} color="#fff" />
           </Pressable>
         )}
@@ -109,7 +123,7 @@ export default function SupportScreen() {
           <>
             <View style={styles.helpCard}>
               <View style={styles.helpIconWrapper}>
-                <HelpCircle size={24} color={colors.accentPrimary} />
+                <HelpCircle size={24} color={colors.accentText} />
               </View>
               <View style={styles.helpTextContainer}>
                 <Text style={styles.helpTitle}>Need Help?</Text>
@@ -120,7 +134,7 @@ export default function SupportScreen() {
             <Text style={styles.sectionTitle}>Your Tickets</Text>
 
             {isLoading ? (
-              <ActivityIndicator size="large" color={colors.accentPrimary} style={{ marginTop: 40 }} />
+              <ActivityIndicator size="large" color={colors.accentText} style={{ marginTop: 40 }} />
             ) : tickets.length === 0 ? (
               <View style={styles.emptyContainer}>
                 <Inbox size={48} color={colors.textTertiary} />
@@ -129,9 +143,9 @@ export default function SupportScreen() {
               </View>
             ) : (
               tickets.map((ticket) => (
-                <View key={ticket.id} style={styles.ticketCard}>
+                <Pressable key={ticket.id} style={styles.ticketCard} onPress={() => { setOpenTicketId(openTicketId === ticket.id ? null : ticket.id); setReply(''); }}>
                   <View style={styles.ticketHeader}>
-                    <Text style={styles.ticketId}>{ticket.id.slice(0, 8).toUpperCase()}</Text>
+                    <Text style={styles.ticketId}>{readableId('TKT', ticket.id)}</Text>
                     <View style={[styles.statusBadge, { backgroundColor: getStatusColor(ticket.status) + '20' }]}>
                       <Text style={[styles.statusText, { color: getStatusColor(ticket.status) }]}>
                         {getStatusLabel(ticket.status)}
@@ -146,7 +160,27 @@ export default function SupportScreen() {
                       <Text style={styles.ticketCategory}>{ticket.category}</Text>
                     </View>
                   </View>
-                </View>
+                  {openTicketId === ticket.id && (
+                    <View style={{ marginTop: 12, gap: 8 }}>
+                      {ticket.messages.map(m => (
+                        <View key={m.id} style={{ padding: 12, borderRadius: 12, backgroundColor: m.is_admin ? 'rgba(139, 92, 246, 0.1)' : colors.bgSecondary }}>
+                          <Text style={{ fontSize: 10, fontWeight: 'bold', color: colors.textSecondary, marginBottom: 4 }}>{m.is_admin ? 'Support' : 'You'}</Text>
+                          <Text style={{ fontSize: 14, color: colors.textPrimary }}>{m.message}</Text>
+                        </View>
+                      ))}
+                      {ticket.status !== 'resolved' && ticket.status !== 'closed' && (
+                        <View style={{ flexDirection: 'row', gap: 8 }}>
+                          <TextInput value={reply} onChangeText={setReply} placeholder="Write a reply..." placeholderTextColor={colors.textSecondary} maxLength={2000}
+                            style={{ flex: 1, borderWidth: 1, borderColor: colors.glassBorder, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, color: colors.textPrimary }} />
+                          <Pressable onPress={() => sendReply(ticket.id)} disabled={!reply.trim() || isReplying}
+                            style={{ backgroundColor: colors.accentFill, borderRadius: 12, paddingHorizontal: 16, justifyContent: 'center', opacity: !reply.trim() || isReplying ? 0.5 : 1 }}>
+                            <Text style={{ color: '#fff', fontWeight: 'bold' }}>Send</Text>
+                          </Pressable>
+                        </View>
+                      )}
+                    </View>
+                  )}
+                </Pressable>
               ))
             )}
           </>
@@ -268,15 +302,15 @@ export default function SupportScreen() {
 
 const createStyles = (colors: any) => StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.bgPrimary },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: colors.glassBorder },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: colors.glassBorder },
   headerLeft: { flexDirection: 'row', alignItems: 'center' },
   backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center', marginRight: 16 },
   headerTitle: { fontSize: 20, fontWeight: 'bold', color: colors.textPrimary },
-  addBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.accentPrimary, alignItems: 'center', justifyContent: 'center', shadowColor: colors.accentPrimary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 6 },
+  addBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.accentFill, alignItems: 'center', justifyContent: 'center', shadowColor: colors.accentPrimary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 6 },
   
-  container: { flex: 1, padding: 20 },
+  container: { flex: 1, padding: 16 },
   
-  helpCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.bgSecondary, borderRadius: 20, padding: 20, marginBottom: 24, borderWidth: 1, borderColor: colors.glassBorder },
+  helpCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.glass, ...shadows.glass, borderRadius: 20, padding: 20, marginBottom: 24, borderWidth: 1, borderColor: colors.glassBorder },
   helpIconWrapper: { width: 48, height: 48, borderRadius: 24, backgroundColor: 'rgba(5, 150, 105, 0.1)', alignItems: 'center', justifyContent: 'center', marginRight: 16 },
   helpTextContainer: { flex: 1 },
   helpTitle: { fontSize: 16, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 4 },
@@ -284,14 +318,14 @@ const createStyles = (colors: any) => StyleSheet.create({
 
   sectionTitle: { fontSize: 18, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 16 },
 
-  emptyContainer: { alignItems: 'center', justifyContent: 'center', paddingVertical: 60, backgroundColor: colors.bgSecondary, borderRadius: 20, borderWidth: 1, borderColor: colors.glassBorder, borderStyle: 'dashed' },
+  emptyContainer: { alignItems: 'center', justifyContent: 'center', paddingVertical: 60, backgroundColor: colors.glass, ...shadows.glass, borderRadius: 20, borderWidth: 1, borderColor: colors.glassBorder, borderStyle: 'dashed' },
   emptyTitle: { fontSize: 16, fontWeight: 'bold', color: colors.textPrimary, marginTop: 16, marginBottom: 4 },
   emptyText: { fontSize: 13, color: colors.textSecondary },
 
-  ticketCard: { backgroundColor: colors.bgSecondary, borderRadius: 16, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: colors.glassBorder },
+  ticketCard: { backgroundColor: colors.glass, ...shadows.glass, borderRadius: 16, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: colors.glassBorder },
   ticketHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
   ticketId: { fontSize: 12, fontFamily: 'monospace', color: colors.textSecondary },
-  statusBadge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
+  statusBadge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 16 },
   statusText: { fontSize: 11, fontWeight: 'bold' },
   ticketSubject: { fontSize: 15, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 16 },
   ticketFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
@@ -299,27 +333,27 @@ const createStyles = (colors: any) => StyleSheet.create({
   ticketCategoryRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   ticketCategory: { fontSize: 12, color: colors.textSecondary },
 
-  formCard: { backgroundColor: colors.bgSecondary, borderRadius: 24, padding: 24, borderWidth: 1, borderColor: colors.glassBorder },
+  formCard: { backgroundColor: colors.glass, ...shadows.glass, borderRadius: 24, padding: 24, borderWidth: 1, borderColor: colors.glassBorder },
   formTitle: { fontSize: 20, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 24 },
   inputGroup: { marginBottom: 20 },
   label: { fontSize: 14, fontWeight: '600', color: colors.textSecondary, marginBottom: 8 },
-  pickerBtn: { width: '100%', height: 50, backgroundColor: colors.bgPrimary, borderRadius: 12, borderWidth: 1, borderColor: colors.glassBorder, justifyContent: 'center', paddingHorizontal: 16 },
+  pickerBtn: { width: '100%', height: 50, backgroundColor: colors.bgSecondary, borderRadius: 20, borderWidth: 1, borderColor: colors.glassBorder, justifyContent: 'center', paddingHorizontal: 16 },
   pickerText: { color: colors.textPrimary, fontSize: 16 },
-  input: { width: '100%', height: 50, backgroundColor: colors.bgPrimary, borderRadius: 12, borderWidth: 1, borderColor: colors.glassBorder, paddingHorizontal: 16, color: colors.textPrimary, fontSize: 16 },
-  inputArea: { width: '100%', minHeight: 120, backgroundColor: colors.bgPrimary, borderRadius: 12, borderWidth: 1, borderColor: colors.glassBorder, paddingHorizontal: 16, paddingTop: 16, color: colors.textPrimary, fontSize: 16 },
+  input: { width: '100%', height: 50, backgroundColor: colors.bgSecondary, borderRadius: 20, borderWidth: 1, borderColor: colors.glassBorder, paddingHorizontal: 16, color: colors.textPrimary, fontSize: 16 },
+  inputArea: { width: '100%', minHeight: 120, backgroundColor: colors.bgPrimary, borderRadius: 20, borderWidth: 1, borderColor: colors.glassBorder, paddingHorizontal: 16, paddingTop: 16, color: colors.textPrimary, fontSize: 16 },
   inputError: { borderColor: colors.error },
   errorRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6 },
   errorText: { color: colors.error, fontSize: 12 },
 
   actionRow: { flexDirection: 'row', gap: 12, marginTop: 12 },
-  cancelBtn: { flex: 1, height: 56, backgroundColor: colors.bgPrimary, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder, alignItems: 'center', justifyContent: 'center' },
+  cancelBtn: { flex: 1, height: 56, backgroundColor: colors.bgSecondary, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder, alignItems: 'center', justifyContent: 'center' },
   cancelBtnText: { color: colors.textPrimary, fontSize: 16, fontWeight: 'bold' },
-  submitBtn: { flex: 1, height: 56, backgroundColor: colors.accentPrimary, borderRadius: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  submitBtn: { flex: 1, height: 56, backgroundColor: colors.accentFill, borderRadius: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   submitBtnText: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
 
   pickerContent: { paddingVertical: 12 },
   pickerOption: { paddingVertical: 16, paddingHorizontal: 20, borderBottomWidth: 1, borderBottomColor: colors.glassBorder },
   pickerOptionActive: { backgroundColor: 'rgba(5, 150, 105, 0.1)' },
   pickerOptionText: { fontSize: 16, color: colors.textPrimary },
-  pickerOptionTextActive: { color: colors.accentPrimary, fontWeight: 'bold' },
+  pickerOptionTextActive: { color: colors.accentText, fontWeight: 'bold' },
 });

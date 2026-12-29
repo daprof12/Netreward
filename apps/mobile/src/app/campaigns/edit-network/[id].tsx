@@ -1,11 +1,14 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TextInput, Pressable, ActivityIndicator } from 'react-native';
+import React, { useState, useEffect, useRef } from 'react';
+import { View, Text, StyleSheet, ScrollView, TextInput, Pressable, ActivityIndicator, Alert } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useThemeColors } from '@/theme';
+import { useThemeColors, shadows } from '@/theme';
 import { ChevronLeft, Image as ImageIcon, Save, Copy, Network, Signal, AlertCircle, Key } from 'lucide-react-native';
 import { useIspStore } from '@/stores/useIspStore';
 import { useToastStore } from '@/stores/useToastStore';
+import ApiKeyCard from '@/components/ApiKeyCard';
+import MerchantWebhookCard from '@/components/MerchantWebhookCard';
+import UsageReportingCard from '@/components/UsageReportingCard';
 import Slider from '@react-native-community/slider';
 
 const CATEGORIES = ['Telecommunication', 'Satellite', 'Fiber', 'Mobile Network', 'Broadband', 'Other'];
@@ -15,10 +18,11 @@ export default function EditNetworkScreen() {
   const styles = createStyles(colors);
   const router = useRouter();
   const { id } = useLocalSearchParams();
-  const { networks, updateNetwork, isLoading } = useIspStore();
+  const { networks, updateNetwork, replaceNetworkKey, isLoading } = useIspStore();
   const { showToast } = useToastStore();
 
   const [isSaving, setIsSaving] = useState(false);
+  const loadedId = useRef<unknown>(undefined);
 
   const [name, setName] = useState('');
   const [category, setCategory] = useState(CATEGORIES[0]);
@@ -36,6 +40,9 @@ export default function EditNetworkScreen() {
   useEffect(() => {
     const network = networks.find(n => n.id === id);
     if (network) {
+      setApiKey(network.apiKey || '');
+      if (loadedId.current === id) return; // keep unsaved edits
+      loadedId.current = id;
       setName(network.name);
       setCategory(network.category);
       setCountry(network.country || '');
@@ -44,7 +51,6 @@ export default function EditNetworkScreen() {
       setAsn(network.asn || '');
       setIpRanges(network.ipRanges ? network.ipRanges.join('\n') : '');
       setHandshakeUrl(network.handshakeUrl || '');
-      setApiKey(network.apiKey || '');
     } else if (!isLoading) {
       showToast('Network not found', 'danger');
       router.back();
@@ -80,7 +86,7 @@ export default function EditNetworkScreen() {
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       {/* Header */}
       <View style={styles.header}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} style={styles.backBtn}>
           <ChevronLeft size={24} color={colors.textPrimary} />
         </Pressable>
         <Text style={styles.headerTitle}>Edit Network</Text>
@@ -162,24 +168,18 @@ export default function EditNetworkScreen() {
           />
         </View>
 
-        {apiKey ? (
-          <View style={{ marginTop: 16, marginBottom: 16 }}>
-            <Text style={styles.sectionTitle}>Network Credentials</Text>
-            <View style={styles.apiKeyCard}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                <Text style={styles.label}>API KEY</Text>
-                <Copy size={16} color={colors.textSecondary} />
-              </View>
-              <View style={styles.apiKeyValueBox}>
-                <Text style={styles.apiKeyValue}>{apiKey}</Text>
-              </View>
-            </View>
+        <View style={{ marginTop: 16, marginBottom: 16 }}>
+          <Text style={styles.sectionTitle}>Network Credentials</Text>
+          <View style={{ gap: 20, marginBottom: 20 }}>
+            <ApiKeyCard apiKey={apiKey} onReplace={async () => setApiKey(await replaceNetworkKey(id as string))} />
+            <MerchantWebhookCard kind="network" id={id as string} />
           </View>
-        ) : null}
+          <UsageReportingCard kind="network" id={id as string} />
+        </View>
 
         <View style={{ marginTop: 16, borderTopWidth: 1, borderTopColor: colors.glassBorder, paddingTop: 16 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}>
-            <Network size={16} color={colors.accentPrimary} style={{ marginRight: 8 }} />
+            <Network size={16} color={colors.accentText} style={{ marginRight: 8 }} />
             <Text style={{ fontSize: 14, fontWeight: 'bold', color: colors.textPrimary, textTransform: 'uppercase' }}>Technical Configuration</Text>
           </View>
 
@@ -206,10 +206,10 @@ export default function EditNetworkScreen() {
 
 const createStyles = (colors: any) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bgPrimary },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: colors.glassBorder },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16, borderBottomWidth: 1, borderBottomColor: colors.glassBorder },
   headerTitle: { fontSize: 20, fontWeight: 'bold', color: colors.textPrimary },
   backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center' },
-  saveBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.accentPrimary, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 },
+  saveBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.accentFill, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16 },
   saveBtnText: { color: '#fff', fontSize: 12, fontWeight: 'bold', marginLeft: 4 },
   
   imageUpload: { alignSelf: 'center', width: 96, height: 96, borderRadius: 24, borderWidth: 2, borderStyle: 'dashed', borderColor: colors.glassBorder, alignItems: 'center', justifyContent: 'center', marginBottom: 24, backgroundColor: colors.bgSecondary },
@@ -217,16 +217,16 @@ const createStyles = (colors: any) => StyleSheet.create({
 
   inputGroup: { marginBottom: 20 },
   label: { fontSize: 11, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase', marginBottom: 8 },
-  input: { backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 14, color: colors.textPrimary, fontSize: 14 },
+  input: { backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 14, color: colors.textPrimary, fontSize: 14 },
   
-  categoryChip: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12, backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder },
+  categoryChip: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 20, backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder },
   categoryChipActive: { backgroundColor: 'rgba(16, 185, 129, 0.1)', borderColor: '#10b981' },
   categoryText: { fontSize: 13, fontWeight: 'bold', color: colors.textSecondary },
   categoryTextActive: { color: '#10b981' },
 
   sectionTitle: { fontSize: 16, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 16 },
   
-  apiKeyCard: { width: '100%', backgroundColor: colors.bgSecondary, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 12 },
-  apiKeyValueBox: { backgroundColor: colors.bgPrimary, padding: 12, borderRadius: 8, borderWidth: 1, borderColor: colors.glassBorder },
+  apiKeyCard: { width: '100%', backgroundColor: colors.glass, ...shadows.glass, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 12 },
+  apiKeyValueBox: { backgroundColor: colors.bgSecondary, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder },
   apiKeyValue: { color: colors.textPrimary, fontSize: 12, fontFamily: 'monospace' },
 });

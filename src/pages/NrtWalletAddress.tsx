@@ -1,3 +1,4 @@
+import QrImage from '@/components/ui/QrImage';
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
@@ -21,7 +22,6 @@ export default function NrtWalletAddress() {
   const isLoading = isFetching || isSyncing;
 
   // QR via free API (no package needed)
-  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?data=${encodeURIComponent(address)}&size=200x200&bgcolor=ffffff&color=000000&margin=10`;
 
   const handleCopy = () => {
     navigator.clipboard.writeText(address).catch(() => {});
@@ -36,12 +36,12 @@ export default function NrtWalletAddress() {
       animate={{ opacity: 1, x: 0 }}
     >
       <div className="flex items-center gap-3">
-        <button onClick={() => navigate(-1)} className="p-2 bg-bg-secondary rounded-full">
+        <button aria-label="Back" onClick={() => navigate(-1)} className="p-2 bg-bg-secondary rounded-full">
           <ChevronLeft size={20} />
         </button>
         <div>
           <h1 className="text-xl font-bold">My NRT Wallet</h1>
-          <p className="text-xs text-text-secondary">Receive NRT to this address</p>
+          <p className="text-xs text-text-secondary">Your personal Solana address</p>
         </div>
       </div>
 
@@ -53,11 +53,7 @@ export default function NrtWalletAddress() {
       >
         {/* QR code */}
         <div className="w-48 h-48 rounded-2xl overflow-hidden bg-white p-2 shadow-lg">
-          <img
-            src={qrUrl}
-            alt="NRT Wallet QR Code"
-            className="w-full h-full object-contain"
-          />
+          <QrImage value={address} label="Your NRT wallet address as a QR code" className="w-full h-full object-contain" />
         </div>
 
         {/* Address */}
@@ -65,9 +61,9 @@ export default function NrtWalletAddress() {
           <p className="text-xs text-text-secondary font-medium text-center mb-2">Wallet Address</p>
           <div className="bg-bg-secondary rounded-xl p-3 flex items-center gap-2 border border-glass-border">
             <p className="font-mono text-xs text-text-primary flex-1 break-all leading-relaxed">
-              {wallet?.solana_public_key ? `NRT-${wallet.solana_public_key}` : address}
+              {address}
             </p>
-            <button 
+            <button aria-label="Copy the wallet address"
               onClick={handleCopy}
               disabled={!wallet?.solana_public_key}
               className="text-text-secondary hover:text-accent-primary transition-all duration-300 disabled:opacity-30"
@@ -99,7 +95,10 @@ export default function NrtWalletAddress() {
         </div>
 
         {/* Share button */}
-        <button className="w-full py-3 glass rounded-xl border border-glass-border text-text-primary font-semibold flex items-center justify-center gap-2 hover:bg-glass-bg/50 transition-colors">
+        <button
+          onClick={() => (navigator.share ? navigator.share({ title: 'My NRT wallet address', text: address }).catch(() => {}) : handleCopy())}
+          disabled={!wallet?.solana_public_key}
+          className="disabled:opacity-40 w-full py-3 glass rounded-xl border border-glass-border text-text-primary font-semibold flex items-center justify-center gap-2 hover:bg-glass-bg/50 transition-colors">
           <Share2 size={16} />
           Share Address
         </button>
@@ -111,7 +110,7 @@ export default function NrtWalletAddress() {
         <div className="space-y-1">
           <p className="text-sm font-semibold text-amber-400">Important</p>
           <p className="text-xs text-text-secondary leading-relaxed">
-            Only send <span className="font-semibold text-text-primary">NRT tokens</span> to this address. Sending any other token may result in permanent loss of funds.
+            Tokens sent to this address are not added to your NetReward balance automatically yet. Do not send anything here until NetReward announces that deposits are open.
           </p>
         </div>
       </div>
@@ -126,14 +125,6 @@ export default function NrtWalletAddress() {
         <div className="flex justify-between">
           <span className="text-text-secondary">Token</span>
           <span className="font-bold text-text-primary">NRT</span>
-        </div>
-        <div className="flex justify-between">
-          <span className="text-text-secondary">Min. deposit</span>
-          <span className="font-bold text-text-primary">1 NRT</span>
-        </div>
-        <div className="flex justify-between">
-          <span className="text-text-secondary">Confirmations</span>
-          <span className="font-bold text-text-primary">32 blocks</span>
         </div>
       </div>
     </motion.div>

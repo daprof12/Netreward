@@ -6,6 +6,7 @@ import { ChevronLeft, User, Mail, Phone, Lock, Save, Camera, AlertCircle } from 
 import { useThemeColors } from '@/theme';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useToastStore } from '@/stores/useToastStore';
+import * as ImagePicker from 'expo-image-picker';
 import { useProfile } from '@/hooks/useProfile';
 import { useSpStore } from '@/stores/useSpStore';
 import { useIspStore } from '@/stores/useIspStore';
@@ -74,22 +75,36 @@ export default function ProfileSettingsScreen() {
     return () => clearTimeout(timeoutId);
   }, [displayName, profile?.display_name]);
 
+  const pickAvatar = async () => {
+    if (role === 'sp' || role === 'isp') { showToast('Change your company logo on the website', 'warning'); return; }
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.3, base64: true });
+      if (result.canceled) return;
+      const a = result.assets[0];
+      if (!a.base64 || a.base64.length > 2_000_000) { showToast('Choose a smaller picture', 'danger'); return; }
+      await updateProfile({ avatar_url: `data:${a.mimeType || 'image/jpeg'};base64,${a.base64}` });
+      showToast('Picture updated', 'success');
+    } catch (error: any) {
+      showToast(error.message || 'Could not update the picture', 'danger');
+    }
+  };
+
   const handleSaveProfile = async () => {
     if (nameError) {
-      showToast('Please fix the errors before saving', 'success');
+      showToast('Please fix the errors before saving', 'danger');
       return;
     }
     try {
       await updateProfile({ display_name: displayName, phone });
       showToast('Profile updated successfully', 'success');
     } catch (error: any) {
-      showToast(error.message || 'Failed to update profile', 'success');
+      showToast(error.message || 'Failed to update profile', 'danger');
     }
   };
 
   const handleSavePassword = async () => {
     if (newPassword !== confirmPassword) {
-      showToast('New passwords do not match', 'success');
+      showToast('New passwords do not match', 'danger');
       return;
     }
     setIsUpdatingPassword(true);
@@ -101,7 +116,7 @@ export default function ProfileSettingsScreen() {
       setNewPassword('');
       setConfirmPassword('');
     } catch (error: any) {
-      showToast(error.message || 'Failed to change password', 'success');
+      showToast(error.message || 'Failed to change password', 'danger');
     } finally {
       setIsUpdatingPassword(false);
     }
@@ -112,7 +127,7 @@ export default function ProfileSettingsScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} style={styles.backBtn}>
           <ChevronLeft size={24} color={colors.textPrimary} />
         </Pressable>
         <Text style={styles.headerTitle}>Profile Information</Text>
@@ -129,9 +144,9 @@ export default function ProfileSettingsScreen() {
                 <Text style={styles.avatarText}>{profile?.display_name?.[0]?.toUpperCase() || user?.email?.[0]?.toUpperCase() || '?'}</Text>
               )}
             </View>
-            <Pressable 
+            <Pressable accessibilityRole="button" accessibilityLabel="Choose a photo" 
               style={styles.cameraBtn}
-              onPress={() => showToast('Image picker not implemented in this demo', 'success')}
+              onPress={pickAvatar}
             >
               <Camera size={14} color={colors.textPrimary} />
             </Pressable>
@@ -296,15 +311,15 @@ const createStyles = (colors: any) => StyleSheet.create({
   
   avatarContainer: { alignItems: 'center', marginTop: 16, marginBottom: 24 },
   avatarWrapper: { position: 'relative' },
-  avatar: { width: 96, height: 96, borderRadius: 48, backgroundColor: colors.accentPrimary, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  avatar: { width: 96, height: 96, borderRadius: 48, backgroundColor: colors.accentFill, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   avatarImage: { width: '100%', height: '100%' },
   avatarText: { fontSize: 36, fontWeight: 'bold', color: '#fff' },
   cameraBtn: { position: 'absolute', bottom: 0, right: 0, width: 32, height: 32, borderRadius: 16, backgroundColor: colors.bgSecondary, borderWidth: 2, borderColor: colors.bgPrimary, alignItems: 'center', justifyContent: 'center' },
   displayName: { fontSize: 20, fontWeight: 'bold', color: colors.textPrimary, marginTop: 16, marginBottom: 4 },
   emailText: { fontSize: 14, color: colors.textSecondary },
 
-  tabsContainer: { flexDirection: 'row', backgroundColor: colors.bgSecondary, padding: 4, borderRadius: 12, marginBottom: 24 },
-  tabBtn: { flex: 1, paddingVertical: 10, alignItems: 'center', borderRadius: 8 },
+  tabsContainer: { flexDirection: 'row', backgroundColor: colors.bgSecondary, padding: 4, borderRadius: 20, marginBottom: 24 },
+  tabBtn: { flex: 1, paddingVertical: 10, alignItems: 'center', borderRadius: 16 },
   tabBtnActive: { backgroundColor: colors.bgPrimary },
   tabText: { fontSize: 14, fontWeight: '600', color: colors.textSecondary },
   tabTextActive: { color: colors.textPrimary },
@@ -316,13 +331,13 @@ const createStyles = (colors: any) => StyleSheet.create({
   inputIcon: { marginLeft: 16, marginRight: 12 },
   input: { flex: 1, paddingVertical: 14, paddingRight: 16, fontSize: 16, color: colors.textPrimary },
   helperText: { fontSize: 12, color: colors.textSecondary, marginLeft: 4, marginTop: 4 },
-  helperTextAccent: { fontSize: 12, color: colors.accentPrimary, marginLeft: 4, marginTop: 4 },
+  helperTextAccent: { fontSize: 12, color: colors.accentText, marginLeft: 4, marginTop: 4 },
   
   errorContainer: { flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: 4, marginTop: 4 },
   errorText: { fontSize: 12, color: colors.error },
   suggestionText: { fontSize: 12, color: colors.textSecondary, marginLeft: 4, marginTop: 4 },
-  suggestionHighlight: { color: colors.accentPrimary, fontWeight: 'bold' },
+  suggestionHighlight: { color: colors.accentText, fontWeight: 'bold' },
 
-  saveBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: colors.accentPrimary, padding: 16, borderRadius: 16, marginTop: 24 },
+  saveBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: colors.accentFill, padding: 16, borderRadius: 16, marginTop: 24 },
   saveBtnText: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
 });

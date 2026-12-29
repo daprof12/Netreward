@@ -1,10 +1,13 @@
+import { ModalFrame } from '@/components/ui/Modal';
+import { pressOnKey } from '@/lib/pressOnKey';
+import { readableId } from '@/lib/readableId';
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { 
   ChevronLeft, AlertCircle, CheckCircle2, 
   MessageSquare, ShieldAlert, FileText,
-  Search, ChevronRight, X, Send, Paperclip, Inbox
+  Search, ChevronRight, X, Send, Inbox
 } from 'lucide-react';
 import { useDisputes, type P2PDispute } from '@/hooks/useDisputes';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -81,7 +84,7 @@ export default function DisputeCenter() {
     >
       {/* Header */}
       <div className="flex items-center gap-3 mb-6">
-        <button onClick={() => navigate(-1)} className="p-2 bg-bg-secondary rounded-full">
+        <button aria-label="Back" onClick={() => navigate(-1)} className="p-2 bg-bg-secondary rounded-full">
           <ChevronLeft size={20} />
         </button>
         <div>
@@ -123,7 +126,7 @@ export default function DisputeCenter() {
       <div className="space-y-4">
         {filteredDisputes.length > 0 ? (
           filteredDisputes.map((dispute, i) => (
-            <motion.div
+            <motion.div role="button" tabIndex={0} onKeyDown={pressOnKey}
               key={dispute.id}
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
@@ -137,7 +140,7 @@ export default function DisputeCenter() {
                     <ShieldAlert size={20} className="text-accent-primary" />
                   </div>
                   <div>
-                    <h4 className="text-sm font-bold text-text-primary">Trade: {dispute.trade_id}</h4>
+                    <h4 className="text-sm font-bold text-text-primary">Trade {readableId('TRD', dispute.trade_id)}</h4>
                     <p className="text-[10px] text-text-secondary mt-0.5">{formatDate(dispute.created_at)}</p>
                   </div>
                 </div>
@@ -177,21 +180,7 @@ export default function DisputeCenter() {
       {/* Dispute Detail Modal */}
       <AnimatePresence>
         {selectedDispute && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[100] flex items-end justify-center bg-black/60 backdrop-blur-sm"
-            onClick={() => setSelectedDispute(null)}
-          >
-            <motion.div
-              initial={{ y: '100%' }}
-              animate={{ y: 0 }}
-              exit={{ y: '100%' }}
-              transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="fixed bottom-0 left-0 right-0 z-[160] bg-bg-card rounded-t-[32px] border-t border-glass-border flex flex-col h-[85vh] w-full max-w-md mx-auto"
-              onClick={e => e.stopPropagation()}
-            >
+          <ModalFrame onClose={() => setSelectedDispute(null)} position="bottom" className="relative bg-bg-card rounded-t-[32px] border-t border-glass-border flex flex-col h-[85vh] w-full max-w-md">
               {/* Modal Header */}
               <div className="p-6 border-b border-glass-border flex justify-between items-center bg-bg-secondary/50 shrink-0">
                 <div className="flex items-center gap-3">
@@ -199,7 +188,7 @@ export default function DisputeCenter() {
                     <ShieldAlert size={24} className="text-amber-500" />
                   </div>
                   <div>
-                    <h3 className="font-bold text-lg">Case: {selectedDispute.trade_id}</h3>
+                    <h3 className="font-bold text-lg">Trade {readableId('TRD', selectedDispute.trade_id)}</h3>
                     <div className="flex items-center gap-2 mt-0.5">
                       <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase border ${getStatusColor(selectedDispute.status)}`}>
                         {selectedDispute.status}
@@ -210,7 +199,7 @@ export default function DisputeCenter() {
                     </div>
                   </div>
                 </div>
-                <button 
+                <button aria-label="Close" 
                   onClick={() => setSelectedDispute(null)}
                   className="p-2 bg-bg-secondary rounded-full hover:bg-glass-border transition-colors"
                 >
@@ -275,9 +264,6 @@ export default function DisputeCenter() {
               {/* Chat Input */}
               <div className="p-4 border-t border-glass-border bg-bg-secondary/50 shrink-0">
                 <div className="flex items-center gap-2">
-                  <button className="p-2.5 bg-bg-card border border-glass-border rounded-xl text-text-secondary hover:text-accent-primary transition-colors">
-                    <Paperclip size={20} />
-                  </button>
                   <div className="relative flex-1">
                     <input 
                       value={reply}
@@ -287,7 +273,7 @@ export default function DisputeCenter() {
                       className="w-full bg-bg-card border border-glass-border rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-accent-primary"
                     />
                   </div>
-                  <button 
+                  <button aria-label="Send" 
                     onClick={handleSendMessage}
                     disabled={!reply.trim() || isSending}
                     className="p-2.5 bg-accent-primary text-white rounded-xl shadow-lg shadow-accent-primary/20 disabled:opacity-50 active:scale-95 transition-all"
@@ -296,8 +282,7 @@ export default function DisputeCenter() {
                   </button>
                 </div>
               </div>
-            </motion.div>
-          </motion.div>
+            </ModalFrame>
         )}
       </AnimatePresence>
     </motion.div>

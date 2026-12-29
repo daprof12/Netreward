@@ -134,7 +134,7 @@ export default function NotificationSettings() {
     >
       {/* Header */}
       <div className="p-4 pt-8 flex items-center gap-4">
-        <button 
+        <button aria-label="Back" 
           onClick={() => navigate(-1)}
           className="p-2 bg-bg-secondary rounded-full hover:bg-glass-bg transition-colors"
         >

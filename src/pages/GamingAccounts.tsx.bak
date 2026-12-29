@@ -1,0 +1,759 @@
+import { useState, useEffect } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import {
+  Gamepad2, Plus, Pencil, Trash2, X, Check, Loader2,
+  ArrowLeft, AlertTriangle, Link2, Search, ShieldCheck, ShieldAlert,
+  Lock, CheckCircle2, Eye, EyeOff
+} from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { useGamingAccounts, GAMING_PLATFORMS, PLATFORM_CATEGORIES, type GamingPlatform, type PlatformCategory } from '@/hooks/useGamingAccounts';
+import { PlatformLogoCircle } from '@/components/ui/PlatformLogos';
+import { useToastStore } from '@/stores/useToastStore';
+import { usePageTitle } from '@/hooks/usePageTitle';
+import EmptyState from '@/components/ui/EmptyState';
+
+const ALL_PLATFORMS = Object.keys(GAMING_PLATFORMS) as GamingPlatform[];
+
+// OAuth simulation config per platform
+const OAUTH_CONFIG: Record<string, { authTitle: string; loginLabel: string; loginPlaceholder: string; passLabel: string }> = {
+  playstation: { authTitle: 'Sign in to PlayStation Network', loginLabel: 'Sign-In ID (Email)', loginPlaceholder: 'example@email.com', passLabel: 'Password' },
+  xbox: { authTitle: 'Sign in to Microsoft', loginLabel: 'Email or phone', loginPlaceholder: 'example@outlook.com', passLabel: 'Password' },
+  steam: { authTitle: 'Sign in to Steam', loginLabel: 'Steam Account Name', loginPlaceholder: 'Your Steam username', passLabel: 'Password' },
+  oculus_vr: { authTitle: 'Log in to Meta', loginLabel: 'Email or phone number', loginPlaceholder: 'example@email.com', passLabel: 'Password' },
+  nintendo_switch: { authTitle: 'Sign in to Nintendo Account', loginLabel: 'Email address', loginPlaceholder: 'example@email.com', passLabel: 'Password' },
+  netflix: { authTitle: 'Sign in to Netflix', loginLabel: 'Email or phone number', loginPlaceholder: 'example@email.com', passLabel: 'Password' },
+  spotify: { authTitle: 'Log in to Spotify', loginLabel: 'Email or username', loginPlaceholder: 'Your Spotify email', passLabel: 'Password' },
+  youtube: { authTitle: 'Sign in to Google', loginLabel: 'Email or phone', loginPlaceholder: 'example@gmail.com', passLabel: 'Password' },
+  tiktok: { authTitle: 'Log in to TikTok', loginLabel: 'Email or username', loginPlaceholder: '@yourhandle', passLabel: 'Password' },
+  instagram: { authTitle: 'Log in to Instagram', loginLabel: 'Username or email', loginPlaceholder: '@yourhandle', passLabel: 'Password' },
+  facebook: { authTitle: 'Log in to Facebook', loginLabel: 'Email or phone number', loginPlaceholder: 'example@email.com', passLabel: 'Password' },
+  android: { authTitle: 'Sign in with Google', loginLabel: 'Email', loginPlaceholder: 'example@gmail.com', passLabel: 'Password' },
+  ios: { authTitle: 'Sign in with Apple ID', loginLabel: 'Apple ID', loginPlaceholder: 'example@icloud.com', passLabel: 'Password' },
+  web: { authTitle: 'Verify Web Account', loginLabel: 'Account Email', loginPlaceholder: 'example@email.com', passLabel: 'Password' },
+};
+
+export default function MyAccounts() {
+  usePageTitle('My Accounts');
+  const navigate = useNavigate();
+  const { showToast } = useToastStore();
+  const {
+    gamingAccounts, linkedPlatforms, isLoading,
+    linkAccount, isLinking,
+    unlinkAccount, isUnlinking,
+    updateAccount, isUpdating,
+    verifyAccount, isVerifying,
+  } = useGamingAccounts();
+
+  // Category filter
+  const [activeCategory, setActiveCategory] = useState<PlatformCategory>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Link sheet state
+  const [showLinkSheet, setShowLinkSheet] = useState(false);
+  const [selectedPlatform, setSelectedPlatform] = useState<GamingPlatform | null>(null);
+  const [usernameInput, setUsernameInput] = useState('');
+
+  // Edit state
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editUsername, setEditUsername] = useState('');
+
+  // Remove confirmation
+  const [removingId, setRemovingId] = useState<string | null>(null);
+
+  // OAuth Verification state
+  const [oauthTarget, setOauthTarget] = useState<{ accountId: string; platform: GamingPlatform } | null>(null);
+  const [oauthStep, setOauthStep] = useState<'login' | 'verifying' | 'success'>('login');
+  const [oauthLogin, setOauthLogin] = useState('');
+  const [oauthPass, setOauthPass] = useState('');
+  const [showOauthPass, setShowOauthPass] = useState(false);
+  const [oauthProgress, setOauthProgress] = useState(0);
+
+  // Filter platforms based on category and search
+  const filteredPlatforms = ALL_PLATFORMS.filter(p => {
+    if (activeCategory !== 'all') {
+      const catPlatforms = PLATFORM_CATEGORIES[activeCategory].platforms;
+      if (!catPlatforms.includes(p)) return false;
+    }
+    if (searchQuery) {
+      const q = searchQuery.toLowerCase();
+      const meta = GAMING_PLATFORMS[p];
+      if (!meta.label.toLowerCase().includes(q)) return false;
+    }
+    return true;
+  });
+
+  const availablePlatforms = filteredPlatforms.filter(p => !linkedPlatforms.has(p));
+
+  // Filter linked accounts
+  const filteredAccounts = gamingAccounts.filter(a => {
+    if (activeCategory !== 'all') {
+      const catPlatforms = PLATFORM_CATEGORIES[activeCategory].platforms;
+      if (!catPlatforms.includes(a.platform)) return false;
+    }
+    if (searchQuery) {
+      const q = searchQuery.toLowerCase();
+      const meta = GAMING_PLATFORMS[a.platform];
+      if (!meta.label.toLowerCase().includes(q) && !a.platform_username.toLowerCase().includes(q)) return false;
+    }
+    return true;
+  });
+
+  const handleLink = async () => {
+    if (!selectedPlatform || !usernameInput.trim()) {
+      showToast('Enter your username', 'warning');
+      return;
+    }
+    try {
+      await linkAccount({ platform: selectedPlatform, username: usernameInput });
+      showToast(`${GAMING_PLATFORMS[selectedPlatform].label} account linked!`, 'success');
+      setShowLinkSheet(false);
+      setSelectedPlatform(null);
+      setUsernameInput('');
+    } catch (err: any) {
+      if (err.code === '23505') {
+        showToast('This platform is already linked', 'warning');
+      } else {
+        showToast(err.message || 'Failed to link account', 'danger');
+      }
+    }
+  };
+
+  const handleUpdate = async (accountId: string) => {
+    if (!editUsername.trim()) return;
+    try {
+      await updateAccount({ accountId, username: editUsername });
+      showToast('Username updated', 'success');
+      setEditingId(null);
+    } catch (err: any) {
+      showToast(err.message || 'Failed to update', 'danger');
+    }
+  };
+
+  const handleUnlink = async () => {
+    if (!removingId) return;
+    try {
+      await unlinkAccount(removingId);
+      showToast('Account unlinked', 'success');
+      setRemovingId(null);
+    } catch (err: any) {
+      showToast(err.message || 'Failed to unlink', 'danger');
+    }
+  };
+
+  // OAuth handshake simulation
+  const startOAuth = (accountId: string, platform: GamingPlatform) => {
+    setOauthTarget({ accountId, platform });
+    setOauthStep('login');
+    setOauthLogin('');
+    setOauthPass('');
+    setOauthProgress(0);
+    setShowOauthPass(false);
+  };
+
+  const handleOAuthAuthorize = async () => {
+    if (!oauthLogin || !oauthPass || !oauthTarget) return;
+    setOauthStep('verifying');
+    setOauthProgress(0);
+
+    // Simulate progress steps
+    const steps = [
+      { pct: 20, delay: 600 },
+      { pct: 45, delay: 800 },
+      { pct: 70, delay: 700 },
+      { pct: 90, delay: 600 },
+      { pct: 100, delay: 500 },
+    ];
+
+    for (const step of steps) {
+      await new Promise(r => setTimeout(r, step.delay));
+      setOauthProgress(step.pct);
+    }
+
+    // Actually verify in the database
+    try {
+      await verifyAccount(oauthTarget.accountId);
+      setOauthStep('success');
+      await new Promise(r => setTimeout(r, 1500));
+      setOauthTarget(null);
+      showToast(`${GAMING_PLATFORMS[oauthTarget.platform].label} verified! ✓`, 'success');
+    } catch (err: any) {
+      showToast(err.message || 'Verification failed', 'danger');
+      setOauthTarget(null);
+    }
+  };
+
+  const oauthConfig = oauthTarget ? (OAUTH_CONFIG[oauthTarget.platform] || OAUTH_CONFIG['web']) : null;
+  const oauthColor = oauthTarget ? GAMING_PLATFORMS[oauthTarget.platform]?.color || '#6366F1' : '#6366F1';
+
+  const verifiedCount = gamingAccounts.filter(a => a.verified).length;
+  const unverifiedCount = gamingAccounts.filter(a => !a.verified).length;
+
+  return (
+    <motion.div
+      className="space-y-6 pb-24 p-4 pt-8"
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+    >
+      {/* Header */}
+      <div className="flex items-center gap-3">
+        <button
+          onClick={() => navigate(-1)}
+          className="p-2 bg-bg-secondary rounded-full hover:bg-glass-border transition-colors"
+        >
+          <ArrowLeft size={18} />
+        </button>
+        <div className="flex-1">
+          <h1 className="text-2xl font-bold tracking-tight">My Accounts</h1>
+          <p className="text-sm text-text-secondary mt-0.5">Connect & verify your platform accounts</p>
+        </div>
+        <button
+          onClick={() => {
+            setSelectedPlatform(availablePlatforms[0] || ALL_PLATFORMS[0]);
+            setUsernameInput('');
+            setShowLinkSheet(true);
+          }}
+          className="p-2 bg-accent-primary text-primary-foreground rounded-full shadow-lg shadow-accent-primary/20 active:scale-95 transition-transform"
+        >
+          <Plus size={20} />
+        </button>
+      </div>
+
+      {/* Stats Banner */}
+      <div className="glass rounded-xl border border-glass-border p-4 flex items-start gap-3">
+        <div className="w-10 h-10 rounded-full bg-accent-primary/10 flex items-center justify-center shrink-0">
+          <ShieldCheck size={20} className="text-accent-primary" />
+        </div>
+        <div className="flex-1">
+          <p className="text-sm font-semibold text-text-primary">Platform Verification</p>
+          <p className="text-xs text-text-secondary leading-relaxed mt-0.5">
+            Verify your accounts via OAuth to earn rewards on campaigns. Unverified accounts cannot receive NRT.
+          </p>
+          <div className="flex gap-3 mt-2">
+            <span className="text-xs font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md flex items-center gap-1">
+              <CheckCircle2 size={10} /> {verifiedCount} Verified
+            </span>
+            {unverifiedCount > 0 && (
+              <span className="text-xs font-bold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-md flex items-center gap-1">
+                <ShieldAlert size={10} /> {unverifiedCount} Unverified
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Search Bar */}
+      <div className="relative glass rounded-xl border border-glass-border flex items-center px-4 py-2.5">
+        <Search size={16} className="text-text-secondary mr-2 shrink-0" />
+        <input
+          type="text"
+          placeholder="Search platforms..."
+          value={searchQuery}
+          onChange={e => setSearchQuery(e.target.value)}
+          className="bg-transparent border-none outline-none text-sm text-text-primary w-full placeholder:text-text-secondary"
+        />
+        {searchQuery && (
+          <button onClick={() => setSearchQuery('')} className="p-1 text-text-secondary">
+            <X size={14} />
+          </button>
+        )}
+      </div>
+
+      {/* Category Filter */}
+      <div className="flex gap-2 overflow-x-auto pb-1">
+        {(Object.keys(PLATFORM_CATEGORIES) as PlatformCategory[]).map(cat => (
+          <button
+            key={cat}
+            onClick={() => setActiveCategory(cat)}
+            className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all active:scale-95 ${
+              activeCategory === cat
+                ? 'bg-accent-primary text-white shadow-sm shadow-accent-primary/30'
+                : 'bg-bg-card border border-glass-border text-text-secondary'
+            }`}
+          >
+            {PLATFORM_CATEGORIES[cat].label}
+          </button>
+        ))}
+      </div>
+
+      {/* Linked Accounts List */}
+      {isLoading ? (
+        <div className="space-y-3">
+          {[1, 2].map(i => (
+            <div key={i} className="glass rounded-xl border border-glass-border p-4 h-20 animate-pulse" />
+          ))}
+        </div>
+      ) : filteredAccounts.length === 0 && !searchQuery ? (
+        <EmptyState
+          icon={<Gamepad2 size={28} />}
+          title="No Accounts Linked"
+          message="Link your PlayStation, Xbox, Steam, Netflix, Spotify, or other platform accounts to earn NRT on campaigns."
+          action={{
+            label: 'Connect an Account',
+            onClick: () => {
+              setSelectedPlatform(availablePlatforms[0] || 'playstation');
+              setUsernameInput('');
+              setShowLinkSheet(true);
+            },
+          }}
+        />
+      ) : filteredAccounts.length === 0 ? (
+        <div className="py-12 text-center">
+          <Search size={32} className="mx-auto text-text-secondary/30 mb-3" />
+          <p className="text-sm text-text-secondary">No accounts match "{searchQuery}"</p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <h3 className="text-sm font-semibold text-text-secondary uppercase tracking-wider ml-1">
+            Connected ({filteredAccounts.length})
+          </h3>
+          {filteredAccounts.map(account => {
+            const meta = GAMING_PLATFORMS[account.platform];
+            const isEditing = editingId === account.id;
+
+            return (
+              <motion.div
+                layout
+                key={account.id}
+                className="glass rounded-xl border border-glass-border p-4 relative overflow-hidden"
+              >
+                <div className="flex items-center gap-3">
+                  <PlatformLogoCircle platform={account.platform} size={44} />
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <h4 className="font-bold text-text-primary text-sm">{meta.label}</h4>
+                      {account.verified ? (
+                        <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-md bg-green-500/10 text-green-500 flex items-center gap-1">
+                          <ShieldCheck size={8} /> Verified
+                        </span>
+                      ) : (
+                        <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-md bg-amber-500/10 text-amber-400 flex items-center gap-1">
+                          <ShieldAlert size={8} /> Unverified
+                        </span>
+                      )}
+                    </div>
+                    {isEditing ? (
+                      <div className="flex items-center gap-2 mt-1.5">
+                        <input
+                          type="text"
+                          value={editUsername}
+                          onChange={e => setEditUsername(e.target.value)}
+                          placeholder={meta.usernamePlaceholder}
+                          className="flex-1 bg-bg-secondary border border-glass-border rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-accent-primary"
+                          autoFocus
+                        />
+                        <button
+                          onClick={() => handleUpdate(account.id)}
+                          disabled={isUpdating}
+                          className="p-1.5 bg-accent-primary text-primary-foreground rounded-lg"
+                        >
+                          {isUpdating ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
+                        </button>
+                        <button
+                          onClick={() => setEditingId(null)}
+                          className="p-1.5 bg-bg-secondary text-text-secondary rounded-lg"
+                        >
+                          <X size={14} />
+                        </button>
+                      </div>
+                    ) : (
+                      <p className="text-xs text-text-secondary mt-0.5">
+                        <span className="font-medium text-text-primary">{meta.usernameLabel}:</span> {account.platform_username}
+                      </p>
+                    )}
+                  </div>
+                  {!isEditing && (
+                    <div className="flex flex-col items-center gap-1">
+                      {!account.verified && (
+                        <button
+                          onClick={() => startOAuth(account.id, account.platform)}
+                          className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider bg-accent-primary text-white rounded-lg active:scale-95 transition-transform shadow-sm shadow-accent-primary/20"
+                        >
+                          Verify
+                        </button>
+                      )}
+                      <div className="flex items-center gap-1">
+                        <button
+                          onClick={() => {
+                            setEditingId(account.id);
+                            setEditUsername(account.platform_username);
+                          }}
+                          className="p-1.5 text-text-secondary hover:text-accent-primary hover:bg-accent-primary/10 rounded-lg transition-colors"
+                        >
+                          <Pencil size={12} />
+                        </button>
+                        <button
+                          onClick={() => setRemovingId(account.id)}
+                          className="p-1.5 text-text-secondary hover:text-red-500 hover:bg-red-500/10 rounded-lg transition-colors"
+                        >
+                          <Trash2 size={12} />
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </motion.div>
+            );
+          })}
+
+          {/* Link more prompt */}
+          {availablePlatforms.length > 0 && (
+            <button
+              onClick={() => {
+                setSelectedPlatform(availablePlatforms[0]);
+                setUsernameInput('');
+                setShowLinkSheet(true);
+              }}
+              className="w-full glass rounded-xl border border-dashed border-glass-border p-4 flex items-center justify-center gap-2 text-sm text-text-secondary hover:text-accent-primary hover:border-accent-primary/50 transition-colors"
+            >
+              <Plus size={16} />
+              Connect another platform ({availablePlatforms.length} available)
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* ── Link Platform Bottom Sheet ──────────────────────────────────── */}
+      <AnimatePresence>
+        {showLinkSheet && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[100] flex items-end justify-center bg-black/50 backdrop-blur-sm"
+            onClick={() => setShowLinkSheet(false)}
+          >
+            <motion.div
+              initial={{ y: '100%' }}
+              animate={{ y: 0 }}
+              exit={{ y: '100%' }}
+              transition={{ type: 'spring', damping: 28, stiffness: 300 }}
+              className="w-full max-w-md glass rounded-t-[24px] border-t border-glass-border flex flex-col max-h-[85vh]"
+              onClick={e => e.stopPropagation()}
+            >
+              <div className="p-5 space-y-5 overflow-y-auto flex-1">
+                {/* Header */}
+                <div className="flex justify-between items-center">
+                  <h3 className="font-bold text-lg">Connect Account</h3>
+                  <button onClick={() => setShowLinkSheet(false)} className="p-1.5 bg-bg-secondary rounded-full">
+                    <X size={16} />
+                  </button>
+                </div>
+
+                {/* Platform search */}
+                <div className="relative glass rounded-xl border border-glass-border flex items-center px-3 py-2">
+                  <Search size={14} className="text-text-secondary mr-2 shrink-0" />
+                  <input
+                    type="text"
+                    placeholder="Search platforms..."
+                    value={searchQuery}
+                    onChange={e => setSearchQuery(e.target.value)}
+                    className="bg-transparent border-none outline-none text-sm text-text-primary w-full placeholder:text-text-secondary"
+                  />
+                </div>
+
+                {/* Platform Selector */}
+                <div>
+                  <p className="text-[10px] font-black text-text-secondary uppercase tracking-wider mb-3">Select Platform</p>
+                  <div className="grid grid-cols-2 gap-2 max-h-[30vh] overflow-y-auto">
+                    {availablePlatforms.map(platform => {
+                      const meta = GAMING_PLATFORMS[platform];
+                      const isSelected = selectedPlatform === platform;
+                      return (
+                        <button
+                          key={platform}
+                          onClick={() => {
+                            setSelectedPlatform(platform);
+                            setUsernameInput('');
+                          }}
+                          className={`flex items-center gap-3 p-3 rounded-xl border transition-all text-left ${
+                            isSelected
+                              ? 'bg-accent-primary/10 border-accent-primary ring-1 ring-accent-primary'
+                              : 'glass border-glass-border hover:bg-glass-bg'
+                          }`}
+                        >
+                          <PlatformLogoCircle platform={platform} size={32} iconSize={14} />
+                          <div className="flex-1 min-w-0">
+                            <p className="font-semibold text-sm text-text-primary truncate">{meta.label}</p>
+                            <p className="text-[10px] text-text-secondary capitalize">{meta.category}</p>
+                          </div>
+                          {isSelected && <Check size={16} className="text-accent-primary shrink-0" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Username Input */}
+                {selectedPlatform && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="space-y-2"
+                  >
+                    <label className="text-[10px] font-black text-text-secondary uppercase tracking-wider">
+                      {GAMING_PLATFORMS[selectedPlatform].usernameLabel}
+                    </label>
+                    <div className="relative">
+                      <input
+                        type="text"
+                        value={usernameInput}
+                        onChange={e => setUsernameInput(e.target.value)}
+                        placeholder={GAMING_PLATFORMS[selectedPlatform].usernamePlaceholder}
+                        className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-accent-primary transition-colors"
+                        autoFocus
+                      />
+                    </div>
+                    <p className="text-[10px] text-text-secondary">
+                      Enter your {GAMING_PLATFORMS[selectedPlatform].label} account identifier. You'll verify via OAuth after linking.
+                    </p>
+                  </motion.div>
+                )}
+              </div>
+
+              {/* Bottom CTA */}
+              <div className="px-5 pt-4 pb-10 border-t border-glass-border/50">
+                <button
+                  onClick={handleLink}
+                  disabled={isLinking || !selectedPlatform || !usernameInput.trim()}
+                  className="w-full py-3.5 bg-accent-primary text-primary-foreground font-bold rounded-xl shadow-lg shadow-accent-primary/20 flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] transition-transform"
+                >
+                  {isLinking ? (
+                    <><Loader2 size={16} className="animate-spin" /> Linking...</>
+                  ) : (
+                    <><Link2 size={16} /> Link Account</>
+                  )}
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* ── OAuth Verification Modal ───────────────────────────────────── */}
+      <AnimatePresence>
+        {oauthTarget && oauthConfig && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[110] flex items-center justify-center bg-black/70 backdrop-blur-md p-4"
+            onClick={() => oauthStep === 'login' && setOauthTarget(null)}
+          >
+            <motion.div
+              initial={{ scale: 0.9, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.9, opacity: 0 }}
+              onClick={e => e.stopPropagation()}
+              className="w-full max-w-sm rounded-2xl overflow-hidden shadow-2xl"
+              style={{ background: 'var(--bg-card)' }}
+            >
+              {/* OAuth Header - Brand Colored */}
+              <div className="p-5 text-center relative overflow-hidden" style={{ background: oauthColor }}>
+                <div className="absolute inset-0 opacity-10" style={{ background: `radial-gradient(circle at 30% 40%, white, transparent 60%)` }} />
+                <div className="relative z-10">
+                  <div className="mx-auto mb-3">
+                    <PlatformLogoCircle platform={oauthTarget.platform} size={56} iconSize={26} />
+                  </div>
+                  <p className="text-white/80 text-[10px] font-bold uppercase tracking-wider mb-1">OAuth Authorization</p>
+                  <h3 className="text-white font-bold text-base">{oauthConfig.authTitle}</h3>
+                </div>
+              </div>
+
+              <AnimatePresence mode="wait">
+                {oauthStep === 'login' && (
+                  <motion.div
+                    key="login"
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -10 }}
+                    className="p-5 space-y-4"
+                  >
+                    <div className="bg-accent-primary/5 border border-accent-primary/20 rounded-xl p-3">
+                      <p className="text-[10px] text-text-secondary leading-relaxed flex items-start gap-2">
+                        <Lock size={12} className="text-accent-primary mt-0.5 shrink-0" />
+                        <span>
+                          <strong className="text-text-primary">NetReward</strong> wants to verify your {GAMING_PLATFORMS[oauthTarget.platform].label} account. Sign in to authorize.
+                        </span>
+                      </p>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-text-secondary mb-1.5">{oauthConfig.loginLabel}</label>
+                      <input
+                        type="text"
+                        value={oauthLogin}
+                        onChange={e => setOauthLogin(e.target.value)}
+                        placeholder={oauthConfig.loginPlaceholder}
+                        className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-3 text-sm text-text-primary placeholder:text-text-secondary/50 focus:outline-none focus:border-accent-primary transition-colors"
+                        autoFocus
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-text-secondary mb-1.5">{oauthConfig.passLabel}</label>
+                      <div className="relative">
+                        <input
+                          type={showOauthPass ? 'text' : 'password'}
+                          value={oauthPass}
+                          onChange={e => setOauthPass(e.target.value)}
+                          placeholder="••••••••"
+                          className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-3 text-sm text-text-primary placeholder:text-text-secondary/50 focus:outline-none focus:border-accent-primary transition-colors pr-10"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowOauthPass(!showOauthPass)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-text-secondary"
+                        >
+                          {showOauthPass ? <EyeOff size={16} /> : <Eye size={16} />}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="flex gap-3 pt-1">
+                      <button
+                        onClick={() => setOauthTarget(null)}
+                        className="flex-1 py-3 rounded-xl font-bold text-sm bg-bg-secondary text-text-primary border border-glass-border"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        onClick={handleOAuthAuthorize}
+                        disabled={!oauthLogin || !oauthPass}
+                        className="flex-1 py-3 rounded-xl font-bold text-sm text-white shadow-lg disabled:opacity-50 flex items-center justify-center gap-2"
+                        style={{ background: oauthColor }}
+                      >
+                        <ShieldCheck size={16} /> Authorize
+                      </button>
+                    </div>
+
+                    <p className="text-[9px] text-text-secondary/60 text-center leading-relaxed">
+                      Your credentials are only used for this one-time verification and are never stored by NetReward.
+                    </p>
+                  </motion.div>
+                )}
+
+                {oauthStep === 'verifying' && (
+                  <motion.div
+                    key="verifying"
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -10 }}
+                    className="p-6 space-y-5"
+                  >
+                    <div className="text-center">
+                      <div className="w-16 h-16 mx-auto rounded-full border-4 border-glass-border flex items-center justify-center relative mb-4">
+                        <Loader2 size={28} className="animate-spin" style={{ color: oauthColor }} />
+                        <div className="absolute inset-0 rounded-full border-t-4 animate-spin" style={{ borderColor: oauthColor, animationDuration: '2s' }} />
+                      </div>
+                      <h4 className="font-bold text-text-primary mb-1">Verifying Account</h4>
+                      <p className="text-xs text-text-secondary">Exchanging OAuth tokens with {GAMING_PLATFORMS[oauthTarget.platform].label}...</p>
+                    </div>
+
+                    {/* Progress bar */}
+                    <div className="w-full bg-bg-secondary rounded-full h-2 overflow-hidden">
+                      <motion.div
+                        className="h-full rounded-full"
+                        style={{ background: oauthColor }}
+                        initial={{ width: 0 }}
+                        animate={{ width: `${oauthProgress}%` }}
+                        transition={{ duration: 0.3, ease: 'easeOut' }}
+                      />
+                    </div>
+
+                    <div className="space-y-2.5">
+                      {[
+                        { text: 'Establishing secure connection...', done: oauthProgress >= 20 },
+                        { text: 'Exchanging OAuth authorization code...', done: oauthProgress >= 45 },
+                        { text: 'Validating API access token...', done: oauthProgress >= 70 },
+                        { text: 'Confirming account ownership...', done: oauthProgress >= 90 },
+                        { text: 'Handshake completed!', done: oauthProgress >= 100 },
+                      ].map((item, i) => (
+                        <div key={i} className="flex items-center gap-3 text-xs text-left">
+                          {item.done ? (
+                            <CheckCircle2 size={14} style={{ color: oauthColor }} />
+                          ) : (
+                            <Loader2 size={14} className="text-text-secondary/40 animate-spin" />
+                          )}
+                          <span className={item.done ? 'text-text-primary' : 'text-text-secondary/40'}>{item.text}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </motion.div>
+                )}
+
+                {oauthStep === 'success' && (
+                  <motion.div
+                    key="success"
+                    initial={{ opacity: 0, scale: 0.9 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.9 }}
+                    className="p-6 text-center space-y-3"
+                  >
+                    <motion.div
+                      initial={{ scale: 0 }}
+                      animate={{ scale: 1 }}
+                      transition={{ type: 'spring', damping: 10, stiffness: 200 }}
+                      className="w-16 h-16 mx-auto rounded-full flex items-center justify-center"
+                      style={{ background: `${oauthColor}20` }}
+                    >
+                      <CheckCircle2 size={36} style={{ color: oauthColor }} />
+                    </motion.div>
+                    <h4 className="font-bold text-lg text-text-primary">Verified!</h4>
+                    <p className="text-xs text-text-secondary">
+                      Your {GAMING_PLATFORMS[oauthTarget.platform].label} account has been successfully verified via OAuth. You can now earn NRT on {GAMING_PLATFORMS[oauthTarget.platform].category} campaigns.
+                    </p>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* ── Remove Confirmation Modal ──────────────────────────────────── */}
+      <AnimatePresence>
+        {removingId && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[110] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+            onClick={() => !isUnlinking && setRemovingId(null)}
+          >
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              onClick={e => e.stopPropagation()}
+              className="glass max-w-sm w-full rounded-2xl border border-glass-border p-6 shadow-2xl"
+            >
+              <div className="w-12 h-12 rounded-full bg-red-500/20 text-red-500 flex items-center justify-center mb-4 mx-auto">
+                <AlertTriangle size={24} />
+              </div>
+              <h3 className="text-lg font-bold text-center mb-2">Disconnect Account?</h3>
+              <p className="text-text-secondary text-sm text-center mb-6">
+                This platform will no longer be available for earning rewards on campaigns. You can reconnect it later.
+              </p>
+              <div className="flex gap-3">
+                <button
+                  onClick={() => setRemovingId(null)}
+                  disabled={isUnlinking}
+                  className="flex-1 py-2.5 rounded-xl font-bold text-sm bg-bg-secondary text-text-primary"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleUnlink}
+                  disabled={isUnlinking}
+                  className="flex-1 py-2.5 rounded-xl font-bold text-sm bg-red-500 text-white shadow-lg shadow-red-500/20 flex items-center justify-center"
+                >
+                  {isUnlinking ? <Loader2 size={16} className="animate-spin" /> : 'Disconnect'}
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.div>
+  );
+}

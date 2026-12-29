@@ -4,27 +4,27 @@ import { useToastStore } from '@/stores/useToastStore';
 import { AppState, AppStateStatus } from 'react-native';
 
 /**
- * Polls network state every 10 seconds and shows toasts when
- * connectivity changes. Uses expo-network (no window.addEventListener).
+ * Polls network state every 10 seconds. Shows a toast after two offline checks in a row,
+ * and another when the connection is back. Uses expo-network (no window.addEventListener).
  */
 export default function NetworkStatusManager() {
   const { showToast } = useToastStore();
-  const prevOnline = useRef<boolean | null>(null); // null = unknown (first check)
+  const offlineChecks = useRef(0);
+  const toldOffline = useRef(false);
 
   const checkNetwork = useCallback(async () => {
     try {
       const state = await Network.getNetworkStateAsync();
-      const online = !!(state.isConnected && state.isInternetReachable);
+      const online = state.isConnected !== false && state.isInternetReachable !== false; // unknown is not offline;
 
-      if (prevOnline.current !== null) {
-        if (!online && prevOnline.current) {
-          showToast('No internet connection', 'danger');
-        } else if (online && !prevOnline.current) {
-          showToast('Connection restored', 'success');
-        }
+      offlineChecks.current = online ? 0 : offlineChecks.current + 1;
+      if (offlineChecks.current >= 2 && !toldOffline.current) {
+        toldOffline.current = true;
+        showToast('No internet connection', 'danger');
+      } else if (online && toldOffline.current) {
+        toldOffline.current = false;
+        showToast('Connection restored', 'success');
       }
-
-      prevOnline.current = online;
     } catch {
       // Silently ignore — network check isn't critical
     }

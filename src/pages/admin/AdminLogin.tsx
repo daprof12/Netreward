@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Mail, Lock, ArrowRight, AlertCircle, Loader2, ShieldCheck } from 'lucide-react';
-import { supabase } from '@/lib/supabase';
+import { Mail, Lock, ArrowRight, AlertCircle, Loader2 } from 'lucide-react';
+import { endSession, supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useToastStore } from '@/stores/useToastStore';
 import { useNavigate } from 'react-router-dom';
 import { usePageTitle } from '@/hooks/usePageTitle';
+import NrtLogo from '@/components/ui/NrtLogo';
 
 export default function AdminLogin() {
   usePageTitle('Admin Login');
@@ -36,7 +37,7 @@ export default function AdminLogin() {
           .single();
 
         if (profileError || !profile || profile.role !== 'admin') {
-          await supabase.auth.signOut();
+          await endSession();
           throw new Error('Access denied. This portal is for administrators only.');
         }
 
@@ -66,9 +67,7 @@ export default function AdminLogin() {
       >
         {/* Logo */}
         <div className="text-center mb-10">
-          <div className="w-16 h-16 bg-gradient-to-br from-blue-600 to-violet-600 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg shadow-blue-600/30">
-            <ShieldCheck size={32} className="text-white" />
-          </div>
+          <NrtLogo size={64} animate="draw" className="mx-auto mb-4" />
           <h1 className="text-3xl font-bold text-white tracking-tight mb-1">Admin Portal</h1>
           <p className="text-gray-400 text-sm">NetReward Platform Administration</p>
         </div>
@@ -82,7 +81,7 @@ export default function AdminLogin() {
               <label className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1.5 block">Email Address</label>
               <div className="relative">
                 <Mail className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" size={18} />
-                <input
+                <input aria-label="Email Address"
                   type="email"
                   value={email}
                   onChange={e => setEmail(e.target.value)}
@@ -97,7 +96,7 @@ export default function AdminLogin() {
               <label className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1.5 block">Password</label>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" size={18} />
-                <input
+                <input aria-label="Password"
                   type="password"
                   value={password}
                   onChange={e => setPassword(e.target.value)}

@@ -1,8 +1,10 @@
+import { useWallet } from '@/hooks/useWallet';
+import ToastHost from '@/components/ui/ToastHost';
 import React, { useState, useEffect, useMemo } from 'react';
 import { View, Text, StyleSheet, ScrollView, TextInput, Pressable, ActivityIndicator, Modal } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useThemeColors } from '@/theme';
+import { useThemeColors, shadows } from '@/theme';
 import { ChevronLeft, Target, Calendar as CalendarIcon, DollarSign, RefreshCw, Calculator, X, ChevronDown, Save } from 'lucide-react-native';
 import { useIspStore } from '@/stores/useIspStore';
 import { type TargetLocation } from '@/stores/useSpStore';
@@ -19,6 +21,7 @@ export default function EditIspCampaignScreen() {
   const { id } = useLocalSearchParams();
   
   const { networks, campaigns, updateCampaign, isLoading } = useIspStore();
+  useWallet(); // loads the balance shown below
   const { balanceNRT } = useWalletStore();
   const { showToast } = useToastStore();
   const { settings } = useSystemStore();
@@ -102,7 +105,7 @@ export default function EditIspCampaignScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <View style={styles.header}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} style={styles.backBtn}>
           <ChevronLeft size={24} color={colors.textPrimary} />
         </Pressable>
         <Text style={styles.headerTitle}>Edit ISP Campaign</Text>
@@ -141,12 +144,12 @@ export default function EditIspCampaignScreen() {
         {/* Target Location */}
         <View style={styles.card}>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
-            <Target size={16} color={colors.accentPrimary} style={{ marginRight: 8 }} />
+            <Target size={16} color={colors.accentText} style={{ marginRight: 8 }} />
             <Text style={styles.cardTitle}>Target Location</Text>
           </View>
 
           <Pressable onPress={() => setShowMapModal(true)} style={styles.openMapBtn}>
-            <MapPin size={16} color={colors.accentPrimary} style={{ marginRight: 8 }} />
+            <MapPin size={16} color={colors.accentText} style={{ marginRight: 8 }} />
             <Text style={styles.openMapBtnText}>Open Map to Select Audience</Text>
           </Pressable>
 
@@ -154,10 +157,10 @@ export default function EditIspCampaignScreen() {
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
               {targetLocations.map((loc: any) => (
                 <View key={loc.id} style={styles.chip}>
-                  <MapPin size={12} color={colors.accentPrimary} style={{ marginRight: 4 }} />
+                  <MapPin size={12} color={colors.accentText} style={{ marginRight: 4 }} />
                   <Text style={styles.chipText}>{loc.name.split(',')[0]}</Text>
                   <Text style={styles.chipRadius}> · {Math.round(loc.radiusKm)}km</Text>
-                  <Pressable onPress={() => removeLocation(loc.id)} style={{ marginLeft: 6 }}><X size={12} color={colors.textSecondary} /></Pressable>
+                  <Pressable accessibilityRole="button" accessibilityLabel="Remove" onPress={() => removeLocation(loc.id)} style={{ marginLeft: 6 }}><X size={12} color={colors.textSecondary} /></Pressable>
                 </View>
               ))}
             </View>
@@ -167,13 +170,13 @@ export default function EditIspCampaignScreen() {
         {/* Budget */}
         <View style={styles.card}>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
-            <DollarSign size={16} color={colors.accentPrimary} style={{ marginRight: 8 }} />
+            <DollarSign size={16} color={colors.accentText} style={{ marginRight: 8 }} />
             <Text style={styles.cardTitle}>Budget & Reach</Text>
           </View>
           
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 }}>
             <Text style={styles.label}>Total NRT Budget</Text>
-            <Text style={{ fontSize: 10, fontWeight: 'bold', color: colors.accentPrimary }}>Available: {balanceNRT.toLocaleString()} NRT</Text>
+            <Text style={{ fontSize: 10, fontWeight: 'bold', color: colors.accentText }}>Available: {balanceNRT.toLocaleString()} NRT</Text>
           </View>
 
           <View style={styles.budgetInputWrapper}>
@@ -195,10 +198,10 @@ export default function EditIspCampaignScreen() {
           </View>
 
           {additionalBudgetNeeded > balanceNRT && (
-            <Text style={{ color: '#ef4444', fontSize: 10, marginTop: 4, fontWeight: 'bold' }}>Insufficient NRT balance for increase</Text>
+            <Text style={{ color: colors.error, fontSize: 10, marginTop: 4, fontWeight: 'bold' }}>Insufficient NRT balance for increase</Text>
           )}
           {isBelowSpent && (
-            <Text style={{ color: '#ef4444', fontSize: 10, marginTop: 4, fontWeight: 'bold' }}>Cannot set budget below already spent amount ({spentNrt.toLocaleString()} NRT)</Text>
+            <Text style={{ color: colors.error, fontSize: 10, marginTop: 4, fontWeight: 'bold' }}>Cannot set budget below already spent amount ({spentNrt.toLocaleString()} NRT)</Text>
           )}
 
           {typeof budgetNrt === 'number' && budgetNrt !== initialBudget && !isBelowSpent && (
@@ -217,10 +220,10 @@ export default function EditIspCampaignScreen() {
           {budgetNrt ? (
             <View style={styles.reachBox}>
               <View>
-                <Text style={{ fontSize: 10, fontWeight: 'bold', color: colors.accentPrimary, textTransform: 'uppercase' }}>Est. Users Reached</Text>
+                <Text style={{ fontSize: 10, fontWeight: 'bold', color: colors.accentText, textTransform: 'uppercase' }}>Est. Users Reached</Text>
                 <Text style={{ fontSize: 24, fontWeight: 'bold', color: colors.textPrimary }}>{estimatedReach.toLocaleString()}</Text>
               </View>
-              <View style={styles.reachIcon}><Target size={24} color={colors.accentPrimary} /></View>
+              <View style={styles.reachIcon}><Target size={24} color={colors.accentText} /></View>
             </View>
           ) : null}
         </View>
@@ -229,12 +232,12 @@ export default function EditIspCampaignScreen() {
         <View style={styles.card}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <CalendarIcon size={16} color={colors.accentPrimary} style={{ marginRight: 8 }} />
+              <CalendarIcon size={16} color={colors.accentText} style={{ marginRight: 8 }} />
               <Text style={styles.cardTitle}>Schedule</Text>
             </View>
             <Pressable onPress={() => setIsRecurring(!isRecurring)} style={[styles.recurringBtn, isRecurring && styles.recurringBtnActive]}>
-              <RefreshCw size={12} color={isRecurring ? colors.accentPrimary : colors.textSecondary} style={{ marginRight: 4 }} />
-              <Text style={{ fontSize: 10, fontWeight: 'bold', color: isRecurring ? colors.accentPrimary : colors.textSecondary }}>Recurring</Text>
+              <RefreshCw size={12} color={isRecurring ? colors.accentText : colors.textSecondary} style={{ marginRight: 4 }} />
+              <Text style={{ fontSize: 10, fontWeight: 'bold', color: isRecurring ? colors.accentText : colors.textSecondary }}>Recurring</Text>
             </Pressable>
           </View>
 
@@ -266,7 +269,7 @@ export default function EditIspCampaignScreen() {
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
               <Text style={{ fontSize: 18, fontWeight: 'bold', color: colors.textPrimary }}>Select Network</Text>
-              <Pressable onPress={() => setShowNetworkDropdown(false)}><X size={24} color={colors.textPrimary} /></Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={() => setShowNetworkDropdown(false)}><X size={24} color={colors.textPrimary} /></Pressable>
             </View>
             <ScrollView style={{ maxHeight: 300 }}>
               {networks.map(n => (
@@ -283,6 +286,7 @@ export default function EditIspCampaignScreen() {
             </ScrollView>
           </View>
         </View>
+        <ToastHost />
       </Modal>
     </SafeAreaView>
   );
@@ -290,39 +294,39 @@ export default function EditIspCampaignScreen() {
 
 const createStyles = (colors: any) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bgPrimary },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: colors.glassBorder },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16, borderBottomWidth: 1, borderBottomColor: colors.glassBorder },
   headerTitle: { fontSize: 20, fontWeight: 'bold', color: colors.textPrimary },
   backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center' },
-  saveBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.accentPrimary, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 },
+  saveBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.accentFill, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16 },
   saveBtnText: { color: '#fff', fontSize: 12, fontWeight: 'bold', marginLeft: 4 },
   
   section: { marginBottom: 20 },
-  card: { backgroundColor: colors.bgSecondary, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 16 },
+  card: { backgroundColor: colors.glass, ...shadows.glass, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 16 },
   cardTitle: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary },
   
   label: { fontSize: 10, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase', marginBottom: 8 },
-  input: { backgroundColor: colors.bgPrimary, borderWidth: 1, borderColor: colors.glassBorder, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 12, color: colors.textPrimary, fontSize: 14, marginBottom: 12 },
+  input: { backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 12, color: colors.textPrimary, fontSize: 14, marginBottom: 12 },
   
-  dropdownBtn: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: colors.bgPrimary, borderWidth: 1, borderColor: colors.glassBorder, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 14 },
+  dropdownBtn: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 14 },
   
-  openMapBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(16, 185, 129, 0.1)', borderWidth: 1, borderColor: colors.accentPrimary, borderRadius: 12, paddingVertical: 14, paddingHorizontal: 16 },
-  openMapBtnText: { color: colors.accentPrimary, fontWeight: '600', fontSize: 14 },
-  chip: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.bgPrimary, borderWidth: 1, borderColor: colors.glassBorder, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 16 },
+  openMapBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(16, 185, 129, 0.1)', borderWidth: 1, borderColor: colors.accentPrimary, borderRadius: 20, paddingVertical: 14, paddingHorizontal: 16 },
+  openMapBtnText: { color: colors.accentText, fontWeight: '600', fontSize: 14 },
+  chip: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 16 },
   chipText: { fontSize: 12, color: colors.textPrimary, fontWeight: 'bold' },
   chipRadius: { fontSize: 11, color: colors.textSecondary },
 
-  budgetInputWrapper: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.bgPrimary, borderWidth: 1, borderColor: colors.glassBorder, borderRadius: 12, paddingHorizontal: 16 },
+  budgetInputWrapper: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder, borderRadius: 20, paddingHorizontal: 16 },
   budgetCurrency: { fontSize: 16, fontWeight: 'bold', color: colors.textSecondary, marginRight: 8 },
   budgetInput: { flex: 1, color: colors.textPrimary, fontSize: 24, fontWeight: 'bold', paddingVertical: 12 },
 
-  reachBox: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: 'rgba(167, 139, 250, 0.1)', borderWidth: 1, borderColor: 'rgba(167, 139, 250, 0.2)', padding: 16, borderRadius: 12, marginTop: 12 },
+  reachBox: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: 'rgba(167, 139, 250, 0.1)', borderWidth: 1, borderColor: 'rgba(167, 139, 250, 0.2)', padding: 16, borderRadius: 20, marginTop: 12 },
   reachIcon: { width: 48, height: 48, borderRadius: 24, backgroundColor: 'rgba(167, 139, 250, 0.2)', alignItems: 'center', justifyContent: 'center' },
 
-  recurringBtn: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12, backgroundColor: colors.bgPrimary },
+  recurringBtn: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 20, backgroundColor: colors.bgSecondary },
   recurringBtnActive: { backgroundColor: 'rgba(167, 139, 250, 0.2)' },
 
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
-  modalContent: { backgroundColor: colors.bgSecondary, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20 },
+  modalContent: { backgroundColor: colors.bgPrimary, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20 },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
   serviceOption: { paddingVertical: 16, paddingHorizontal: 12, borderBottomWidth: 1, borderBottomColor: colors.glassBorder },
 });

@@ -1,9 +1,10 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable, Image, Platform, Linking, ActivityIndicator, Alert } from 'react-native';
-import { useThemeColors } from '@/theme';
+import { useThemeColors, shadows } from '@/theme';
 import { GAMING_PLATFORMS, type GamingPlatform } from '@/hooks/useGamingAccounts';
 import NrtAmount from './NrtAmount';
 import PulseDot from './PulseDot';
+import ConnectPartner from '@/components/ConnectPartner';
 import { MinusCircle, TrendingUp, ChevronRight } from 'lucide-react-native';
 
 interface ActiveCampaignCardProps {
@@ -52,7 +53,7 @@ export default function ActiveCampaignCard({ campaign, enrollment, isRecent, onP
             )}
           </View>
           {campaign?.creator_logo && campaign.creator_logo !== campaign.logo_url && (
-            <View style={{ position: 'absolute', bottom: -4, right: -4, width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: colors.bgPrimary, backgroundColor: colors.bgSecondary, overflow: 'hidden' }}>
+            <View style={{ position: 'absolute', bottom: -4, right: -4, width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: colors.bgSecondary, backgroundColor: colors.bgSecondary, overflow: 'hidden' }}>
               <Image source={{ uri: campaign.creator_logo }} style={{ width: '100%', height: '100%' }} />
             </View>
           )}
@@ -78,7 +79,7 @@ export default function ActiveCampaignCard({ campaign, enrollment, isRecent, onP
             <View style={styles.campProgressBar}>
               <View style={[styles.campProgressFill, { width: `${budgetPct}%` }]} />
             </View>
-            <NrtAmount value={(enrollment?.nrt_earned || 0) + (enrollment?.unclaimed_nrt || 0)} showSign style={styles.campNrt} />
+            <NrtAmount value={enrollment?.nrt_earned || 0} showSign style={styles.campNrt} />
           </View>
         </View>
       </Pressable>
@@ -119,6 +120,8 @@ export default function ActiveCampaignCard({ campaign, enrollment, isRecent, onP
         </View>
       ) : null}
 
+      {campaign?.id && <ConnectPartner campaignId={campaign.id} />}
+
       {/* View Earnings + Unjoin row (Bottom Actions) */}
       {!hideActions && onLeave && (
         <View style={styles.actionRow}>
@@ -129,12 +132,12 @@ export default function ActiveCampaignCard({ campaign, enrollment, isRecent, onP
             ]}
             onPress={onPress}
           >
-            <TrendingUp size={12} color={colors.accentPrimary} style={{ marginRight: 6 }} />
+            <TrendingUp size={12} color={colors.accentText} style={{ marginRight: 6 }} />
             <Text style={styles.viewEarningsBtnText}>View Earnings</Text>
-            <ChevronRight size={12} color={colors.accentPrimary} style={{ marginLeft: 2 }} />
+            <ChevronRight size={12} color={colors.accentText} style={{ marginLeft: 2 }} />
           </Pressable>
 
-          <Pressable
+          <Pressable accessibilityRole="button" accessibilityLabel="Leave campaign"
             disabled={isLeaving}
             style={({ pressed }) => [
               styles.unjoinBtn,
@@ -155,19 +158,19 @@ export default function ActiveCampaignCard({ campaign, enrollment, isRecent, onP
 }
 
 const createStyles = (colors: any) => StyleSheet.create({
-  campaignCard: { backgroundColor: colors.bgSecondary, padding: 16, borderRadius: 20, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 12 },
-  campLogo: { width: 48, height: 48, borderRadius: 12, backgroundColor: colors.bgPrimary, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: 1, borderColor: colors.glassBorder },
+  campaignCard: { backgroundColor: colors.glass, ...shadows.glass, padding: 16, borderRadius: 20, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 12 },
+  campLogo: { width: 48, height: 48, borderRadius: 20, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: 1, borderColor: colors.glassBorder },
   campTitle: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary },
   campDesc: { fontSize: 10, color: colors.textSecondary, marginTop: 2 },
-  campConsumed: { fontSize: 12, fontWeight: 'bold', color: colors.accentPrimary },
+  campConsumed: { fontSize: 12, fontWeight: 'bold', color: colors.accentText },
   campConsumedLabel: { fontSize: 8, color: colors.textSecondary, fontWeight: 'bold', marginTop: 2 },
-  campProgressBar: { flex: 1, height: 6, backgroundColor: colors.bgPrimary, borderRadius: 3, marginRight: 16, overflow: 'hidden' },
-  campProgressFill: { height: '100%', backgroundColor: colors.accentPrimary, borderRadius: 3 },
-  campNrt: { fontSize: 10, fontWeight: '900', color: colors.accentPrimary },
-  platformLaunchBtn: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, justifyContent: 'center', alignItems: 'center' },
+  campProgressBar: { flex: 1, height: 6, backgroundColor: colors.bgSecondary, borderRadius: 3, marginRight: 16, overflow: 'hidden' },
+  campProgressFill: { height: '100%', backgroundColor: colors.accentFill, borderRadius: 3 },
+  campNrt: { fontSize: 10, fontWeight: '900', color: colors.accentText },
+  platformLaunchBtn: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 14, justifyContent: 'center', alignItems: 'center' },
   platformLaunchBtnText: { color: '#fff', fontSize: 10, fontWeight: 'bold' },
   actionRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12, borderTopWidth: 1, borderTopColor: colors.glassBorder + '20', paddingTop: 12 },
   viewEarningsBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(16, 185, 129, 0.1)', paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: 'rgba(16, 185, 129, 0.2)' },
-  viewEarningsBtnText: { color: colors.accentPrimary, fontSize: 12, fontWeight: 'bold' },
+  viewEarningsBtnText: { color: colors.accentText, fontSize: 12, fontWeight: 'bold' },
   unjoinBtn: { width: 36, height: 36, borderRadius: 10, backgroundColor: 'rgba(239, 68, 68, 0.1)', borderWidth: 1, borderColor: 'rgba(239, 68, 68, 0.2)', alignItems: 'center', justifyContent: 'center' },
 });

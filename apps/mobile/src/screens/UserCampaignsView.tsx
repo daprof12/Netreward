@@ -1,7 +1,9 @@
+import ToastHost from '@/components/ui/ToastHost';
+import { GAME_IDS, gameIdProblem, gameAccountError, gamePlatforms, isGameCategory } from '@/lib/gameIds';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { View, Text, StyleSheet, ScrollView, TextInput, Pressable, ActivityIndicator, Modal, Dimensions, Image } from 'react-native';
-import { useThemeColors } from '@/theme';
+import { useThemeColors, shadows } from '@/theme';
 import { Search, Filter, Play, CheckCircle2, X, Globe, MapPin, TrendingUp, Info, ChevronRight, Wifi, ArrowDownToLine, Clock, Gamepad2 } from 'lucide-react-native';
 import { useCampaigns } from '@/hooks/useCampaigns';
 import { useClaimRewards } from '@/hooks/useRewardEngine';
@@ -21,12 +23,6 @@ const STATUSES = ['All', 'active', 'paused', 'completed'];
 const LOCATIONS = ['All', 'Global', 'North America', 'Europe', 'Africa', 'Asia'];
 
 const { width: screenWidth } = Dimensions.get('window');
-
-const isGamingCategory = (cat?: string) => {
-  if (!cat) return false;
-  const n = cat.toLowerCase().trim();
-  return n === 'gaming' || n === 'game' || n === 'games';
-};
 
 export default function UserCampaignsView() {
   const colors = useThemeColors();
@@ -63,7 +59,8 @@ export default function UserCampaignsView() {
 
   const [showGamingPrompt, setShowGamingPrompt] = useState(false);
   const [pendingGamingCampaignId, setPendingGamingCampaignId] = useState<string | null>(null);
-  const availableGamingPlatforms = (Object.keys(GAMING_PLATFORMS) as GamingPlatform[]).filter(p => !linkedPlatforms.has(p));
+  const platformsOf = (campaignId: string | null) => gamePlatforms((activeCampaigns || []).find((c: any) => c.id === campaignId) || {}) as GamingPlatform[];
+  const availableGamingPlatforms = platformsOf(pendingGamingCampaignId).filter(p => !linkedPlatforms.has(p));
   const [gamingPlatformSelect, setGamingPlatformSelect] = useState<GamingPlatform>(availableGamingPlatforms[0] || 'playstation');
   const [gamingUsernameInput, setGamingUsernameInput] = useState('');
 
@@ -97,7 +94,7 @@ export default function UserCampaignsView() {
         .limit(20);
       return data || [];
     },
-    refetchInterval: 10000,
+    refetchInterval: 5 * 60_000, // changes arrive live
   });
 
   const isSessionRecent = (campId: string) =>
@@ -117,7 +114,7 @@ export default function UserCampaignsView() {
   const hasActiveFilters = filterCategory !== 'All' || filterStatus !== 'All' || filterLocation !== 'All' || filterRewardMin > globalMin || filterRewardMax < globalMax;
 
   const filtered = campaignsList
-    .filter(c => activeTab === 'joined' ? c.joined : !c.joined)
+    .filter(c => params.open ? c.id === params.open : activeTab === 'joined' ? c.joined : !c.joined)
     .filter(c => {
       const q = (filterSearch || searchQuery).toLowerCase();
       if (q && !c.title?.toLowerCase().includes(q) && !c.target_app?.toLowerCase().includes(q)) return false;
@@ -138,9 +135,9 @@ export default function UserCampaignsView() {
     });
 
   const handleJoin = async (id: string, category?: string) => {
-    if (isGamingCategory(category) && !isLoadingGaming && gamingAccounts.length === 0) {
+    if (isGameCategory(category) && !isLoadingGaming && !platformsOf(id).some(p => linkedPlatforms.has(p))) {
       setPendingGamingCampaignId(id);
-      setGamingPlatformSelect(availableGamingPlatforms[0] || 'playstation');
+      setGamingPlatformSelect(platformsOf(id)[0]);
       setGamingUsernameInput('');
       setShowGamingPrompt(true);
       return;
@@ -148,7 +145,7 @@ export default function UserCampaignsView() {
     setJoiningId(id);
     try {
       await joinCampaign(id);
-      showToast('Joined! Open the app to start earning NRT.', 'success');
+      showToast('Joined! Use it as you normally do to earn NRT.', 'success');
     } catch (err: any) {
       if (err.message?.includes('unique_violation') || err.code === '23505') {
         showToast('You are already in this campaign!', 'success');
@@ -181,7 +178,7 @@ export default function UserCampaignsView() {
       await joinCampaign(pendingGamingCampaignId);
       showToast('Account linked & campaign joined!', 'success');
     } catch (err: any) {
-      showToast(err.message || 'Failed', 'danger');
+      showToast(gameAccountError(err), 'danger');
     } finally {
       setJoiningId(null);
       setPendingGamingCampaignId(null);
@@ -217,8 +214,8 @@ export default function UserCampaignsView() {
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Campaigns</Text>
         <Pressable onPress={() => setShowFilters(true)} style={[styles.filterBtn, hasActiveFilters && styles.filterBtnActive]}>
-          <Filter size={16} color={hasActiveFilters ? colors.accentPrimary : colors.textSecondary} />
-          <Text style={[styles.filterBtnText, hasActiveFilters && { color: colors.accentPrimary }]}>Filter</Text>
+          <Filter size={16} color={hasActiveFilters ? colors.accentText : colors.textSecondary} />
+          <Text style={[styles.filterBtnText, hasActiveFilters && { color: colors.accentText }]}>Filter</Text>
           {hasActiveFilters && <View style={styles.filterBadge} />}
         </Pressable>
       </View>
@@ -251,7 +248,7 @@ export default function UserCampaignsView() {
       {/* List */}
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 100 }} showsVerticalScrollIndicator={false}>
         {isLoading ? (
-          <ActivityIndicator size="large" color={colors.accentPrimary} style={{ marginTop: 40 }} />
+          <ActivityIndicator size="large" color={colors.accentText} style={{ marginTop: 40 }} />
         ) : filtered.length === 0 ? (
           <Text style={styles.emptyText}>No campaigns found.</Text>
         ) : (
@@ -324,7 +321,7 @@ export default function UserCampaignsView() {
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Filters</Text>
-              <Pressable onPress={() => setShowFilters(false)} style={styles.closeBtn}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={() => setShowFilters(false)} style={styles.closeBtn}>
                 <X size={20} color={colors.textPrimary} />
               </Pressable>
             </View>
@@ -387,6 +384,7 @@ export default function UserCampaignsView() {
             </View>
           </View>
         </View>
+        <ToastHost />
       </Modal>
 
       {/* Earnings Modal */}
@@ -406,16 +404,16 @@ export default function UserCampaignsView() {
           <View style={[styles.modalContent, { height: 'auto', maxHeight: '80%' }]}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Link Gaming Account</Text>
-              <Pressable onPress={() => { setShowGamingPrompt(false); setPendingGamingCampaignId(null); }} style={styles.closeBtn}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={() => { setShowGamingPrompt(false); setPendingGamingCampaignId(null); }} style={styles.closeBtn}>
                 <X size={20} color={colors.textPrimary} />
               </Pressable>
             </View>
             <ScrollView style={{ padding: 20 }}>
               <View style={styles.instructionBox}>
-                <Gamepad2 size={20} color={colors.accentPrimary} style={{ marginRight: 12, marginTop: 2 }} />
+                <Gamepad2 size={20} color={colors.accentText} style={{ marginRight: 12, marginTop: 2 }} />
                 <View style={{ flex: 1 }}>
                   <Text style={{ fontSize: 14, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 4 }}>This is a Gaming campaign</Text>
-                  <Text style={{ fontSize: 12, color: colors.textSecondary, lineHeight: 18 }}>Link at least one gaming platform so the publisher can match your gameplay data and reward you with NRT.</Text>
+                  <Text style={{ fontSize: 12, color: colors.textSecondary, lineHeight: 18 }}>Add your ID where you play this game. The game reports play under it, so it must be yours.</Text>
                 </View>
               </View>
 
@@ -431,22 +429,26 @@ export default function UserCampaignsView() {
                 })}
               </View>
 
-              <Text style={{ fontSize: 11, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase', marginTop: 24, marginBottom: 8 }}>Username / ID</Text>
+              <Text style={{ fontSize: 11, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase', marginTop: 24, marginBottom: 8 }}>{GAME_IDS[gamingPlatformSelect].label}</Text>
               <TextInput
                 style={styles.gameInput}
-                placeholder="e.g. xKiller99"
+                placeholder={GAME_IDS[gamingPlatformSelect].example}
                 placeholderTextColor={colors.textSecondary}
                 value={gamingUsernameInput}
                 onChangeText={setGamingUsernameInput}
+                autoCapitalize="none"
+                autoCorrect={false}
               />
+              <Text style={{ fontSize: 12, marginTop: 6, color: gameIdProblem(gamingPlatformSelect, gamingUsernameInput) ? '#ef4444' : colors.textSecondary }}>{GAME_IDS[gamingPlatformSelect].help}</Text>
             </ScrollView>
             <View style={[styles.modalFooter, { borderTopWidth: 0 }]}>
-              <Pressable onPress={handleLinkAndJoin} disabled={isLinking || !gamingUsernameInput.trim()} style={[styles.applyBtn, { width: '100%', opacity: !gamingUsernameInput.trim() ? 0.5 : 1 }]}>
+              <Pressable onPress={handleLinkAndJoin} disabled={isLinking || !gamingUsernameInput.trim() || !!gameIdProblem(gamingPlatformSelect, gamingUsernameInput)} style={[styles.applyBtn, { width: '100%', opacity: !gamingUsernameInput.trim() ? 0.5 : 1 }]}>
                 {isLinking ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.applyBtnText}>Link & Join Campaign</Text>}
               </Pressable>
             </View>
           </View>
         </View>
+        <ToastHost />
       </Modal>
 
     </View>
@@ -454,44 +456,44 @@ export default function UserCampaignsView() {
 }
 
 const createStyles = (colors: any) => StyleSheet.create({
-  container: { flex: 1, padding: 20 },
+  container: { flex: 1, padding: 16 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
-  headerTitle: { fontSize: 24, fontWeight: 'bold', color: colors.textPrimary },
-  filterBtn: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20, backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder },
+  headerTitle: { fontSize: 24, letterSpacing: -0.6, fontWeight: 'bold', color: colors.textPrimary },
+  filterBtn: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20, backgroundColor: colors.glass, ...shadows.glass, borderWidth: 1, borderColor: colors.glassBorder },
   filterBtnActive: { borderColor: colors.accentPrimary },
   filterBtnText: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary, marginLeft: 6 },
-  filterBadge: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.accentPrimary, position: 'absolute', top: -2, right: -2 },
+  filterBadge: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.accentFill, position: 'absolute', top: -2, right: -2 },
   
-  searchBar: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.bgSecondary, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 12, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 16 },
+  searchBar: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.glass, ...shadows.glass, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 12, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 16 },
   searchInput: { flex: 1, color: colors.textPrimary, fontSize: 14 },
   
-  tabContainer: { flexDirection: 'row', backgroundColor: colors.bgSecondary, borderRadius: 8, padding: 4, marginBottom: 16 },
-  tabBtn: { flex: 1, paddingVertical: 8, alignItems: 'center', borderRadius: 6 },
+  tabContainer: { flexDirection: 'row', backgroundColor: colors.bgSecondary, borderRadius: 16, padding: 4, marginBottom: 16 },
+  tabBtn: { flex: 1, paddingVertical: 8, alignItems: 'center', borderRadius: 14 },
   tabBtnActive: { backgroundColor: colors.bgPrimary },
   tabText: { fontSize: 13, fontWeight: 'bold', color: colors.textSecondary },
   tabTextActive: { color: colors.textPrimary },
 
   emptyText: { textAlign: 'center', color: colors.textSecondary, marginTop: 40, fontSize: 14 },
 
-  card: { backgroundColor: colors.bgSecondary, borderRadius: 16, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: colors.glassBorder },
+  card: { backgroundColor: colors.glass, ...shadows.glass, borderRadius: 16, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: colors.glassBorder },
   cardHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 16 },
-  cardIconWrapper: { width: 48, height: 48, borderRadius: 12, backgroundColor: colors.bgPrimary, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.glassBorder, marginRight: 12 },
+  cardIconWrapper: { width: 48, height: 48, borderRadius: 20, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.glassBorder, marginRight: 12 },
   cardIconText: { fontSize: 20, fontWeight: 'bold', color: colors.textPrimary, textTransform: 'uppercase' },
   cardTitle: { fontSize: 16, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 4 },
   cardMeta: { fontSize: 12, color: colors.textSecondary },
-  cardRate: { fontSize: 16, fontWeight: '900', color: colors.accentPrimary },
+  cardRate: { fontSize: 16, fontWeight: '900', color: colors.accentText },
   cardRateLabel: { fontSize: 9, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase' },
 
-  progressTrack: { height: 6, backgroundColor: colors.bgPrimary, borderRadius: 3, overflow: 'hidden', marginBottom: 16 },
-  progressFill: { height: '100%', backgroundColor: colors.accentPrimary, borderRadius: 3 },
+  progressTrack: { height: 6, backgroundColor: colors.bgSecondary, borderRadius: 3, overflow: 'hidden', marginBottom: 16 },
+  progressFill: { height: '100%', backgroundColor: colors.accentFill, borderRadius: 3 },
 
-  joinBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentPrimary, paddingVertical: 12, borderRadius: 12 },
+  joinBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentFill, paddingVertical: 12, borderRadius: 20 },
   joinBtnText: { color: '#fff', fontSize: 14, fontWeight: 'bold' },
 
-  instructionBox: { flexDirection: 'row', backgroundColor: 'rgba(16, 185, 129, 0.1)', padding: 12, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(16, 185, 129, 0.2)' },
+  instructionBox: { flexDirection: 'row', backgroundColor: 'rgba(16, 185, 129, 0.1)', padding: 12, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(16, 185, 129, 0.2)' },
   instructionText: { flex: 1, fontSize: 12, color: colors.textSecondary, lineHeight: 18 },
-  viewEarningsBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(16, 185, 129, 0.1)', paddingVertical: 12, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(16, 185, 129, 0.2)' },
-  viewEarningsText: { color: colors.accentPrimary, fontSize: 14, fontWeight: 'bold' },
+  viewEarningsBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(16, 185, 129, 0.1)', paddingVertical: 12, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(16, 185, 129, 0.2)' },
+  viewEarningsText: { color: colors.accentText, fontSize: 14, fontWeight: 'bold' },
 
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
   modalContent: { backgroundColor: colors.bgPrimary, borderTopLeftRadius: 24, borderTopRightRadius: 24, height: '85%' },
@@ -501,24 +503,24 @@ const createStyles = (colors: any) => StyleSheet.create({
 
   filterSectionTitle: { fontSize: 13, fontWeight: 'bold', color: colors.textSecondary, marginBottom: 12, marginTop: 8 },
   chipContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 16 },
-  chip: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 12, backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder },
+  chip: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder },
   chipActive: { backgroundColor: 'rgba(16, 185, 129, 0.1)', borderColor: colors.accentPrimary },
   chipText: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary },
-  chipTextActive: { color: colors.accentPrimary },
+  chipTextActive: { color: colors.accentText },
 
   modalFooter: { flexDirection: 'row', gap: 12, padding: 20, borderTopWidth: 1, borderTopColor: colors.glassBorder, paddingBottom: 40 },
-  clearBtn: { flex: 1, paddingVertical: 14, borderRadius: 12, backgroundColor: colors.bgSecondary, alignItems: 'center', borderWidth: 1, borderColor: colors.glassBorder },
+  clearBtn: { flex: 1, paddingVertical: 14, borderRadius: 20, backgroundColor: colors.bgSecondary, alignItems: 'center', borderWidth: 1, borderColor: colors.glassBorder },
   clearBtnText: { color: colors.textPrimary, fontSize: 14, fontWeight: 'bold' },
-  applyBtn: { flex: 1, paddingVertical: 14, borderRadius: 12, backgroundColor: colors.accentPrimary, alignItems: 'center' },
+  applyBtn: { flex: 1, paddingVertical: 14, borderRadius: 20, backgroundColor: colors.accentFill, alignItems: 'center' },
   applyBtnText: { color: '#fff', fontSize: 14, fontWeight: 'bold' },
 
-  earningsAppCard: { backgroundColor: colors.bgSecondary, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder },
-  earningsAppIcon: { width: 48, height: 48, borderRadius: 12, backgroundColor: colors.bgPrimary, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.glassBorder },
-  earningsAppIconText: { fontSize: 24, fontWeight: 'bold', color: colors.accentPrimary, textTransform: 'uppercase' },
+  earningsAppCard: { backgroundColor: colors.glass, ...shadows.glass, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder },
+  earningsAppIcon: { width: 48, height: 48, borderRadius: 20, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.glassBorder },
+  earningsAppIconText: { fontSize: 24, fontWeight: 'bold', color: colors.accentText, textTransform: 'uppercase' },
 
-  platformBtn: { width: '48%', paddingVertical: 12, backgroundColor: colors.bgSecondary, borderRadius: 12, borderWidth: 1, borderColor: colors.glassBorder, alignItems: 'center' },
+  platformBtn: { width: '48%', paddingVertical: 12, backgroundColor: colors.bgSecondary, borderRadius: 20, borderWidth: 1, borderColor: colors.glassBorder, alignItems: 'center' },
   platformBtnActive: { backgroundColor: 'rgba(16, 185, 129, 0.1)', borderColor: colors.accentPrimary },
   platformText: { fontSize: 13, fontWeight: 'bold', color: colors.textSecondary },
-  platformTextActive: { color: colors.accentPrimary },
-  gameInput: { backgroundColor: colors.bgSecondary, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 14, borderWidth: 1, borderColor: colors.glassBorder, color: colors.textPrimary, fontSize: 14 },
+  platformTextActive: { color: colors.accentText },
+  gameInput: { backgroundColor: colors.bgSecondary, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 14, borderWidth: 1, borderColor: colors.glassBorder, color: colors.textPrimary, fontSize: 14 },
 });

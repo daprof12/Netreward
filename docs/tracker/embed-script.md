@@ -2,14 +2,19 @@
 
 The `tracker.js` script automatically monitors user data usage on your platform and reports it to the NetReward ecosystem. It dynamically detects the type of platform you operate (via `data-category`) and hooks into the correct browser APIs.
 
+> A user can change what their own browser reports. That is why this is off until you turn it on, and capped per user per day. Reports from your server are safer.
+
 ## Installation
 
-Add this script to the `<head>` of your HTML document:
+1. Create a signing secret, turn on "Let web pages measure usage" and set the daily limit (Edit Service; stores: dashboard).
+2. On your server, add an address that returns a pass for the signed-in user. See [Usage reporting](../usage-reporting.md).
+3. Add the script:
 
 ```html
 <script
   src="https://cdn.netreward.online/tracker.js"
-  data-api-key="nr_live_YOUR_API_KEY"
+  data-pass-url="/netreward-pass"
+  data-category="streaming"
   defer
 ></script>
 ```
@@ -18,9 +23,11 @@ Add this script to the `<head>` of your HTML document:
 
 | Attribute | Required | Description |
 |---|---|---|
-| `data-api-key` | Yes | Your SP API key from the Dashboard. |
+| `data-pass-url` | Yes, unless you call `NetRewardTracker.setPass(pass)` | Address on your own site that returns `{ "pass": "..." }`. |
+| `data-category` | No | What to measure, see below. Without it only fetch and XMLHttpRequest calls are counted. |
+| `data-gaming-platform` | Games | `steam`, `playstation`, `xbox`, `nintendo_switch`, `oculus_vr`, `android`, `ios` or `web`. |
 
-*Note: The SDK automatically fetches your Service Category and Active Campaigns securely from the NetReward backend upon initialization. You manage everything from the dashboard, no code updates required!*
+Nothing is sent for visitors without a pass.
 
 ## Supported Categories
 

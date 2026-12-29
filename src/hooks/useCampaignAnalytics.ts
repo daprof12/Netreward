@@ -58,7 +58,7 @@ export function useCampaignAnalytics(campaignId: string, days: number = 7) {
           device_type: 'phone',
           country: 'Unknown',
           data_consumed_gb: Number(en.data_consumed_gb || 0),
-          nrt_earned: Number(en.nrt_earned || 0) + Number(en.unclaimed_nrt || 0),
+          nrt_earned: Number(en.nrt_earned || 0),
           status: en.status
         })), chartData: [], totalUsers: simpleEnrollments.length };
       }
@@ -92,67 +92,19 @@ export function useCampaignAnalytics(campaignId: string, days: number = 7) {
           device_type: device.device_type,
           country: device.country,
           data_consumed_gb: Number(en.data_consumed_gb || 0),
-          nrt_earned: Number(en.nrt_earned || 0) + Number(en.unclaimed_nrt || 0),
+          nrt_earned: Number(en.nrt_earned || 0),
           status: deviceStatus
         } as CampaignParticipant;
       }));
 
-      // 2. Fetch raw sessions to build the chart
-      const startDate = new Date();
-      startDate.setDate(startDate.getDate() - days);
-      startDate.setHours(0, 0, 0, 0);
-
-      const { data: stats, error: statsError } = await supabase
-        .from('device_data_sessions')
-        .select('session_end, nrt_awarded, device_id')
-        .eq('campaign_id', campaignId)
-        .gte('session_end', startDate.toISOString());
-
-      if (statsError) {
-        console.error('Error fetching campaign stats:', statsError);
-      }
-
-      // Group and normalize for Recharts
-      const dailyMap: Record<string, ChartData> = {};
-      const uniqueUsersPerDay: Record<string, Set<string>> = {};
-      
-      // Initialize days with zeros
-      for (let i = days - 1; i >= 0; i--) {
-        const d = new Date();
-        d.setDate(d.getDate() - i);
-        const dateStr = d.toISOString().split('T')[0];
-        
-        let dateLabel = d.toLocaleDateString(undefined, { weekday: 'short' });
-        if (days > 7) {
-          dateLabel = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-        } else if (days === 1) {
-          dateLabel = d.toLocaleDateString(undefined, { weekday: 'short', hour: 'numeric' });
-        }
-
-        dailyMap[dateStr] = { 
-          date: dateLabel, 
-          nrt: 0, 
-          users: 0 
-        };
-        uniqueUsersPerDay[dateStr] = new Set();
-      }
-
-      // Fill in real data
-      stats?.forEach(s => {
-        if (!s.session_end) return;
-        const dateStr = s.session_end.split('T')[0];
-        if (dailyMap[dateStr]) {
-          dailyMap[dateStr].nrt += Number(s.nrt_awarded || 0);
-          if (s.device_id) uniqueUsersPerDay[dateStr].add(s.device_id);
-        }
-      });
-
-      // Assign unique users count
-      Object.keys(dailyMap).forEach(dateStr => {
-        dailyMap[dateStr].users = uniqueUsersPerDay[dateStr]?.size || 0;
-      });
-
-      const chartData = Object.values(dailyMap);
+      // Totals per day, added up in the database.
+      const { data: daily, error: dailyError } = await supabase.rpc('get_campaign_daily', { p_campaign_id: campaignId, p_days: days });
+      if (dailyError) throw dailyError;
+      const chartData: ChartData[] = ((daily as any[]) || []).map(d => ({
+        date: new Date(d.day + 'T00:00:00').toLocaleDateString(undefined, days > 7 ? { month: 'short', day: 'numeric' } : { weekday: 'short' }),
+        nrt: Number(d.nrt),
+        users: Number(d.users),
+      }));
 
       return {
         participants,

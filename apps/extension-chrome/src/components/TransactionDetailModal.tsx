@@ -1,17 +1,19 @@
+import { readableId, readableText } from '@/lib/readableId';
 import { X, TrendingUp, ArrowDownToLine, TrendingDown, Gift, QrCode, Repeat, Coins, Lock, RefreshCw, AlertCircle } from 'lucide-react';
-import { useSettingsStore } from '../stores/useSettingsStore';
+import { useMoney } from '@/lib/money';
+import NrtAmount from '@/components/NrtAmount';
 
 const TYPE_OPTIONS = [
-  { value: 'reward', label: 'Rewards', icon: TrendingUp, color: '#34d399', bg: 'rgba(52,211,153,0.12)' },
-  { value: 'deposit', label: 'Deposits', icon: ArrowDownToLine, color: '#60a5fa', bg: 'rgba(96,165,250,0.12)' },
-  { value: 'withdrawal', label: 'Withdrawals', icon: TrendingDown, color: '#f87171', bg: 'rgba(248,113,113,0.12)' },
-  { value: 'referral_bonus', label: 'Referrals', icon: Gift, color: '#fbbf24', bg: 'rgba(251,191,36,0.12)' },
-  { value: 'scan2pay', label: 'Scan2Pay', icon: QrCode, color: '#a78bfa', bg: 'rgba(167,139,250,0.12)' },
-  { value: 'p2p', label: 'P2P', icon: Repeat, color: '#60a5fa', bg: 'rgba(96,165,250,0.12)' },
-  { value: 'cashback', label: 'Cashback', icon: Coins, color: '#fb923c', bg: 'rgba(251,146,60,0.12)' },
-  { value: 'escrow_lock', label: 'Escrow', icon: Lock, color: '#22d3ee', bg: 'rgba(34,211,238,0.12)' },
-  { value: 'refund', label: 'Refund', icon: RefreshCw, color: '#2dd4bf', bg: 'rgba(45,212,191,0.12)' },
-  { value: 'fee', label: 'Fees', icon: AlertCircle, color: '#9ca3af', bg: 'rgba(156,163,175,0.12)' },
+  { value: 'reward', label: 'Rewards', icon: TrendingUp, color: 'var(--emerald)' },
+  { value: 'deposit', label: 'Deposits', icon: ArrowDownToLine, color: 'var(--blue)' },
+  { value: 'withdrawal', label: 'Withdrawals', icon: TrendingDown, color: 'var(--red)' },
+  { value: 'referral_bonus', label: 'Referrals', icon: Gift, color: 'var(--amber)' },
+  { value: 'scan2pay', label: 'Scan2Pay', icon: QrCode, color: 'var(--violet)' },
+  { value: 'p2p', label: 'P2P', icon: Repeat, color: 'var(--blue)' },
+  { value: 'cashback', label: 'Cashback', icon: Coins, color: 'var(--orange)' },
+  { value: 'escrow_lock', label: 'Escrow', icon: Lock, color: 'var(--blue)' },
+  { value: 'refund', label: 'Refund', icon: RefreshCw, color: 'var(--emerald)' },
+  { value: 'fee', label: 'Fees', icon: AlertCircle, color: 'var(--text-secondary)' },
 ];
 
 export function getTxMeta(type: string) {
@@ -37,12 +39,8 @@ interface Props {
 }
 
 export default function TransactionDetailModal({ receipt, onClose }: Props) {
-  const { currency, nrtPrice } = useSettingsStore();
+  const money = useMoney();
 
-  const conversionRates: Record<string, number> = { USD: 0.005, EUR: 0.0046, GBP: 0.00395, NGN: 7.5 };
-  const baseRate = conversionRates[currency] || 0.005;
-  const rate = nrtPrice * (baseRate / 0.005);
-  const currencySymbol = currency === 'USD' ? '$' : currency === 'EUR' ? '€' : currency === 'GBP' ? '£' : '₦';
 
   if (!receipt) return null;
 
@@ -51,7 +49,7 @@ export default function TransactionDetailModal({ receipt, onClose }: Props) {
   const isPositive = receipt.amount > 0;
   
   const statusColors: Record<string, string> = {
-    completed: '#10b981', pending: '#f59e0b', failed: '#ef4444',
+    completed: 'var(--emerald)', pending: 'var(--amber)', failed: 'var(--red)',
     rejected: 'var(--text-secondary)', cancelled: 'var(--text-secondary)'
   };
   const stColor = statusColors[receipt.status || 'completed'] || 'var(--text-secondary)';
@@ -64,46 +62,46 @@ export default function TransactionDetailModal({ receipt, onClose }: Props) {
       overflowY: 'auto'
     }} onClick={onClose}>
       <div 
-        className="glass fade-in" 
+        className="glass fade-in"
+        role="dialog" aria-modal="true" aria-label="Receipt"
         onClick={e => e.stopPropagation()}
         style={{
-          width: '100%', maxWidth: 340, borderRadius: 20,
+          width: '100%', maxWidth: 340, borderRadius: 24, background: 'var(--bg-card)',
           display: 'flex', flexDirection: 'column',
           maxHeight: '100%', overflowY: 'auto'
         }}
       >
         <div style={{ alignItems: 'center', padding: '20px 16px', background: 'var(--bg-card)', borderBottom: '1px solid var(--glass-border)', display: 'flex', flexDirection: 'column' }}>
-          <div style={{ width: 48, height: 48, borderRadius: 24, background: m.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
+          <div style={{ width: 48, height: 48, borderRadius: 24, background: 'var(--bg-secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
             <Icon size={24} color={m.color} />
           </div>
           
           <div style={{ textAlign: 'center', marginBottom: 24 }}>
-              <h2 style={{ fontSize: 24, fontWeight: 900, color: isPositive ? '#10b981' : 'var(--text-primary)' }}>
-                {isPositive ? '+' : ''}{Number(receipt.amount).toFixed(10)}
-                <span style={{ fontSize: 14, marginLeft: 4 }}>NRT</span>
+              <h2 style={{ fontSize: 24, fontWeight: 900, color: isPositive ? 'var(--emerald)' : 'var(--text-primary)' }}>
+                <NrtAmount value={receipt.amount} showSign />
               </h2>
             </div>
             <p style={{ fontSize: 13, color: 'var(--text-secondary)', textAlign: 'center', marginTop: -16, marginBottom: 24 }}>
-              ≈ {currencySymbol}{(Math.abs(receipt.amount) * rate).toFixed(10)} {currency}
+              {money(Math.abs(receipt.amount))}
             </p>
 
           <p style={{ fontSize: 13, color: 'var(--text-secondary)', textAlign: 'center', marginBottom: 12 }}>
-            {receipt.description}
+            {readableText(receipt.description)}
           </p>
 
           <div style={{ display: 'flex', gap: 8 }}>
-            <div style={{ padding: '3px 8px', borderRadius: 6, background: m.bg, color: m.color, fontSize: 10, fontWeight: 900, letterSpacing: 0.5 }}>
+            <div style={{ padding: '3px 10px', borderRadius: 999, background: 'var(--bg-secondary)', color: m.color, fontSize: 10, fontWeight: 900, letterSpacing: 0.5 }}>
               {m.label}
             </div>
-            <div style={{ padding: '3px 8px', borderRadius: 6, background: `${stColor}18`, color: stColor, fontSize: 10, fontWeight: 900, letterSpacing: 0.5, textTransform: 'uppercase' }}>
+            <div style={{ padding: '3px 10px', borderRadius: 999, background: 'var(--bg-secondary)', color: stColor, fontSize: 10, fontWeight: 900, letterSpacing: 0.5, textTransform: 'uppercase' }}>
               {receipt.status || 'completed'}
             </div>
           </div>
         </div>
 
-        <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12, background: 'var(--bg-elevated)' }}>
+        <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12, background: 'var(--bg-secondary)' }}>
           {[
-            { label: 'Transaction ID', value: receipt.id.slice(0, 8) + '...' },
+            { label: 'Transaction ID', value: readableId('TXN', receipt.id) },
             { label: 'Type', value: m.label },
             { label: 'Date & Time', value: formatDate(receipt.created_at) },
             { label: 'Status', value: (receipt.status || 'completed').charAt(0).toUpperCase() + (receipt.status || 'completed').slice(1) },
@@ -119,7 +117,7 @@ export default function TransactionDetailModal({ receipt, onClose }: Props) {
           onClick={onClose}
           style={{
             padding: 12, borderTop: '1px solid var(--glass-border)',
-            background: 'var(--bg-elevated)', color: 'var(--text-primary)',
+            background: 'var(--bg-secondary)', color: 'var(--text-primary)',
             fontSize: 13, fontWeight: 700, cursor: 'pointer', border: 'none',
             borderBottomLeftRadius: 20, borderBottomRightRadius: 20
           }}

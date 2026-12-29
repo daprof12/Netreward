@@ -1,3 +1,5 @@
+import ToastHost from '@/components/ui/ToastHost';
+import { confirmAction } from '@/lib/confirm';
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, Modal, KeyboardAvoidingView, Platform, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -7,7 +9,7 @@ import { useP2PStore } from '@/stores/useP2PStore';
 import type { PaymentAccount } from '@/stores/useP2PStore';
 import { useToastStore } from '@/stores/useToastStore';
 import { supabase } from '@/lib/supabase';
-import { useThemeColors } from '@/theme';
+import { useThemeColors, shadows } from '@/theme';
 import * as z from 'zod';
 
 const accountSchema = z.object({
@@ -52,9 +54,9 @@ export default function P2PPaymentAccountsScreen() {
       accountSchema.parse(newAcc);
       setErrors({});
     } catch (error: any) {
-      if (error && error.errors) {
+      if (error && error.issues) {
         const newErrors: Record<string, string> = {};
-        error.errors.forEach((e: any) => {
+        error.issues.forEach((e: any) => {
           if (e.path[0]) newErrors[e.path[0] as string] = e.message;
         });
         setErrors(newErrors);
@@ -73,7 +75,7 @@ export default function P2PPaymentAccountsScreen() {
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.header}>
         <View style={styles.headerLeft}>
-          <Pressable onPress={() => router.back()} style={styles.backBtn}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} style={styles.backBtn}>
             <ChevronLeft size={24} color={colors.textPrimary} />
           </Pressable>
           <View>
@@ -81,7 +83,7 @@ export default function P2PPaymentAccountsScreen() {
             <Text style={styles.headerSubtitle}>Used for P2P transactions</Text>
           </View>
         </View>
-        <Pressable onPress={() => setShowAddModal(true)} style={styles.addBtn}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Add" onPress={() => setShowAddModal(true)} style={styles.addBtn}>
           <Plus size={24} color="#fff" />
         </Pressable>
       </View>
@@ -113,7 +115,7 @@ export default function P2PPaymentAccountsScreen() {
                     <Text style={styles.accNumber}>{acc.accountNumber}</Text>
                   </View>
                   
-                  <Pressable onPress={() => deletePaymentAccount(acc.id)} style={styles.deleteBtn}>
+                  <Pressable accessibilityRole="button" accessibilityLabel="Delete" onPress={async () => { if (await confirmAction({ title: `Remove ${acc.provider}?`, message: 'You can no longer use this account in new trades.', confirmLabel: 'Remove', danger: true })) deletePaymentAccount(acc.id); }} style={styles.deleteBtn}>
                     <Trash2 size={18} color={colors.textSecondary} />
                   </Pressable>
 
@@ -151,7 +153,7 @@ export default function P2PPaymentAccountsScreen() {
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Add Account</Text>
-              <Pressable onPress={() => setShowAddModal(false)} style={styles.closeBtn}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={() => setShowAddModal(false)} style={styles.closeBtn}>
                 <X size={20} color={colors.textPrimary} />
               </Pressable>
             </View>
@@ -229,6 +231,7 @@ export default function P2PPaymentAccountsScreen() {
             </ScrollView>
           </View>
         </KeyboardAvoidingView>
+        <ToastHost />
       </Modal>
 
     </SafeAreaView>
@@ -238,17 +241,17 @@ export default function P2PPaymentAccountsScreen() {
 const createStyles = (colors: any) => StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.bgPrimary },
   
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 20 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 16, paddingBottom: 20 },
   headerLeft: { flexDirection: 'row', alignItems: 'center' },
   backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center', marginRight: 16 },
   headerTitle: { fontSize: 20, fontWeight: 'bold', color: colors.textPrimary },
   headerSubtitle: { fontSize: 12, color: colors.textSecondary },
-  addBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.accentPrimary, alignItems: 'center', justifyContent: 'center', shadowColor: colors.accentPrimary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 4 },
+  addBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.accentFill, alignItems: 'center', justifyContent: 'center', shadowColor: colors.accentPrimary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 4 },
 
-  container: { flex: 1, paddingHorizontal: 20 },
+  container: { flex: 1, paddingHorizontal: 16 },
   
   accountsList: { marginBottom: 24 },
-  accountCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.bgSecondary, borderRadius: 20, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: colors.glassBorder, position: 'relative', overflow: 'hidden' },
+  accountCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.glass, ...shadows.glass, borderRadius: 20, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: colors.glassBorder, position: 'relative', overflow: 'hidden' },
   accIconWrapper: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', marginRight: 16 },
   accDetails: { flex: 1 },
   accNameRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 2 },
@@ -263,12 +266,12 @@ const createStyles = (colors: any) => StyleSheet.create({
   statusPill: { paddingHorizontal: 8, paddingVertical: 4, borderBottomLeftRadius: 12 },
   statusText: { fontSize: 8, fontWeight: 'bold' },
 
-  emptyState: { alignItems: 'center', justifyContent: 'center', paddingVertical: 40, backgroundColor: colors.bgSecondary, borderRadius: 20, borderWidth: 1, borderColor: colors.glassBorder, borderStyle: 'dashed' },
+  emptyState: { alignItems: 'center', justifyContent: 'center', paddingVertical: 40, backgroundColor: colors.glass, ...shadows.glass, borderRadius: 20, borderWidth: 1, borderColor: colors.glassBorder, borderStyle: 'dashed' },
   emptyText: { fontSize: 14, color: colors.textSecondary, marginBottom: 12 },
-  emptyAddBtn: { fontSize: 14, fontWeight: 'bold', color: colors.accentPrimary },
+  emptyAddBtn: { fontSize: 14, fontWeight: 'bold', color: colors.accentText },
 
   securityTip: { backgroundColor: 'rgba(59, 130, 246, 0.05)', padding: 16, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(59, 130, 246, 0.2)' },
-  tipTitle: { fontSize: 10, fontWeight: 'bold', color: '#3b82f6', marginBottom: 8, letterSpacing: 1 },
+  tipTitle: { fontSize: 10, fontWeight: 'bold', color: colors.blue, marginBottom: 8, letterSpacing: 1 },
   tipText: { fontSize: 11, color: colors.textSecondary, lineHeight: 18 },
 
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
@@ -281,16 +284,16 @@ const createStyles = (colors: any) => StyleSheet.create({
   inputGroup: { marginBottom: 20 },
   label: { fontSize: 11, fontWeight: 'bold', color: colors.textSecondary, marginBottom: 8, letterSpacing: 0.5 },
   typeRow: { flexDirection: 'row', gap: 8 },
-  typeBtn: { flex: 1, paddingVertical: 10, borderRadius: 12, backgroundColor: colors.bgSecondary, alignItems: 'center', borderWidth: 1, borderColor: colors.glassBorder },
+  typeBtn: { flex: 1, paddingVertical: 10, borderRadius: 20, backgroundColor: colors.bgSecondary, alignItems: 'center', borderWidth: 1, borderColor: colors.glassBorder },
   typeBtnActive: { backgroundColor: 'rgba(16, 185, 129, 0.1)', borderColor: colors.accentPrimary },
   typeBtnText: { fontSize: 10, fontWeight: 'bold', color: colors.textSecondary },
-  typeBtnTextActive: { color: colors.accentPrimary },
+  typeBtnTextActive: { color: colors.accentText },
   
   input: { backgroundColor: colors.bgSecondary, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 14, fontSize: 14, color: colors.textPrimary, borderWidth: 1, borderColor: colors.glassBorder },
   inputError: { borderColor: '#ef4444' },
   monoInput: { fontFamily: 'monospace', letterSpacing: 1 },
-  errorText: { fontSize: 11, color: '#ef4444', marginTop: 6, fontWeight: '500' },
+  errorText: { fontSize: 11, color: colors.error, marginTop: 6, fontWeight: '500' },
   
-  saveBtn: { width: '100%', paddingVertical: 16, borderRadius: 16, backgroundColor: colors.accentPrimary, alignItems: 'center', marginTop: 12, marginBottom: 40 },
+  saveBtn: { width: '100%', paddingVertical: 16, borderRadius: 16, backgroundColor: colors.accentFill, alignItems: 'center', marginTop: 12, marginBottom: 40 },
   saveBtnText: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
 });

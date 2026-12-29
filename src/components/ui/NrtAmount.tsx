@@ -58,7 +58,7 @@ export default function NrtAmount({
   showSign = false,
   hideUnit = false,
   className = '',
-  unitClassName = 'text-[0.6em] ml-1 opacity-70 font-bold',
+  unitClassName = 'text-[0.6em] ml-1 opacity-90 font-bold',
 }: NrtAmountProps) {
   const result = formatNrt(value, { showSign });
 

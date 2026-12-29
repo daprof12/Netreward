@@ -1,3 +1,4 @@
+import ToastHost from '@/components/ui/ToastHost';
 import React from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, Modal, Image, ActivityIndicator } from 'react-native';
 import { useThemeColors } from '@/theme';
@@ -55,7 +56,7 @@ export default function EarningsDetailModal({
   if (!earningCampaign) return null;
 
   const totalData = enrollment?.data_consumed_gb || 0;
-  const nrtEarned = (enrollment?.nrt_earned || 0) + (enrollment?.unclaimed_nrt || 0);
+  const nrtEarned = enrollment?.nrt_earned || 0; // includes what is not claimed yet
 
   const durationFormatted =
     durationSecs >= 3600
@@ -74,7 +75,7 @@ export default function EarningsDetailModal({
             {/* Header */}
             <View style={styles.sheetHeader}>
               <Text style={styles.sheetTitle}>Earnings Detail</Text>
-              <Pressable onPress={onClose} style={styles.sheetClose}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={styles.sheetClose}>
                 <X size={16} color={colors.textPrimary} />
               </Pressable>
             </View>
@@ -95,7 +96,7 @@ export default function EarningsDetailModal({
                   <View style={{ flex: 1 }}>
                     <Text style={styles.sheetAppName}>{earningCampaign.target_app || earningCampaign.title}</Text>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}>
-                      <Globe size={10} color={colors.accentPrimary} />
+                      <Globe size={10} color={colors.accentText} />
                       <Text style={styles.sheetAppCat}>{earningCampaign.category || 'General'}</Text>
                     </View>
                   </View>
@@ -106,13 +107,13 @@ export default function EarningsDetailModal({
                 </View>
 
                 <Text style={styles.sheetDesc}>
-                  You are earning rewards by using {earningCampaign.target_app || earningCampaign.title}. Keep the app open to maximize your earnings.
+                  You are earning rewards by using {earningCampaign.target_app || earningCampaign.title}. Just use it as you normally do: downloads, updates and backups don't count.
                 </Text>
 
                 {/* Tracking + signal */}
                 <View style={styles.sheetTrackingRow}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <Wifi size={12} color={colors.accentPrimary} />
+                    <Wifi size={12} color={colors.accentText} />
                     <Text style={styles.sheetTrackingText}>Tracking Active</Text>
                   </View>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -133,7 +134,7 @@ export default function EarningsDetailModal({
                         <View key={idx} style={styles.sheetLocChip}>
                           <Text style={styles.sheetLocChipText}>
                             {loc.name?.split(',')[0]}
-                            <Text style={{ color: colors.accentPrimary }}> ({loc.radiusKm}km)</Text>
+                            <Text style={{ color: colors.accentText }}> ({loc.radiusKm}km)</Text>
                           </Text>
                         </View>
                       ))}
@@ -144,13 +145,13 @@ export default function EarningsDetailModal({
                 {/* Data & Duration */}
                 <View style={styles.sheetDataRow}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <ArrowDownToLine size={12} color={colors.accentPrimary} />
+                    <ArrowDownToLine size={12} color={colors.accentText} />
                     <Text style={styles.sheetDataText}>
                       Total Data Tracked: <Text style={{ color: colors.textPrimary, fontWeight: '600' }}>{Number(totalData).toFixed(6)} GB</Text>
                     </Text>
                   </View>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <Clock size={12} color={colors.accentPrimary} />
+                    <Clock size={12} color={colors.accentText} />
                     <Text style={styles.sheetDataText}>
                       Duration: <Text style={{ color: colors.textPrimary, fontWeight: '600' }}>{durationFormatted}</Text>
                     </Text>
@@ -167,7 +168,7 @@ export default function EarningsDetailModal({
                     <Text style={styles.sheetTotalsLabel}>NRT EARNED</Text>
                     <NrtAmount 
                       value={nrtEarned} 
-                      style={[styles.sheetTotalsValue, { color: colors.accentPrimary }]} 
+                      style={[styles.sheetTotalsValue, { color: colors.accentText }]} 
                     />
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>
@@ -202,33 +203,34 @@ export default function EarningsDetailModal({
           </View>
         </Pressable>
       </Pressable>
+      <ToastHost />
     </Modal>
   );
 }
 
 const createStyles = (colors: any) => StyleSheet.create({
   sheetOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  sheet: { backgroundColor: colors.bgSecondary, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderTopWidth: 1, borderColor: colors.glassBorder, maxHeight: '90%' },
+  sheet: { backgroundColor: colors.bgPrimary, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderTopWidth: 1, borderColor: colors.glassBorder, maxHeight: '90%' },
   sheetHandle: { width: 40, height: 4, borderRadius: 2, backgroundColor: colors.glassBorder, alignSelf: 'center', marginTop: 12, marginBottom: 4 },
   sheetHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: colors.glassBorder },
   sheetTitle: { fontSize: 18, fontWeight: 'bold', color: colors.textPrimary },
-  sheetClose: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.bgPrimary, alignItems: 'center', justifyContent: 'center' },
+  sheetClose: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center' },
   sheetBody: { paddingHorizontal: 20, paddingTop: 16 },
   sheetCard: { backgroundColor: colors.bgPrimary, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder, padding: 16, gap: 14 },
   sheetIdentityRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  sheetLogoBox: { width: 48, height: 48, borderRadius: 12, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: 1, borderColor: colors.glassBorder },
-  sheetLogoText: { fontSize: 22, fontWeight: 'bold', color: colors.accentPrimary },
+  sheetLogoBox: { width: 48, height: 48, borderRadius: 20, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: 1, borderColor: colors.glassBorder },
+  sheetLogoText: { fontSize: 22, fontWeight: 'bold', color: colors.accentText },
   sheetAppName: { fontSize: 16, fontWeight: 'bold', color: colors.textPrimary },
   sheetAppCat: { fontSize: 11, color: colors.textSecondary },
-  sheetActiveBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(16,185,129,0.1)', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, borderWidth: 1, borderColor: 'rgba(16,185,129,0.2)' },
+  sheetActiveBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(16,185,129,0.1)', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(16,185,129,0.2)' },
   sheetPulseDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#10b981' },
-  sheetActiveBadgeText: { fontSize: 10, fontWeight: '900', color: '#10b981' },
+  sheetActiveBadgeText: { fontSize: 10, fontWeight: '900', color: colors.success },
   sheetDesc: { fontSize: 12, color: colors.textSecondary, lineHeight: 18 },
   sheetTrackingRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   sheetTrackingText: { fontSize: 12, color: colors.textSecondary },
   sheetLocations: { paddingTop: 12, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.05)' },
   sheetLocationsLabel: { fontSize: 10, fontWeight: 'bold', color: colors.textSecondary, letterSpacing: 0.5 },
-  sheetLocChip: { backgroundColor: colors.bgSecondary, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, borderWidth: 1, borderColor: colors.glassBorder },
+  sheetLocChip: { backgroundColor: colors.bgSecondary, borderRadius: 16, paddingHorizontal: 8, paddingVertical: 4, borderWidth: 1, borderColor: colors.glassBorder },
   sheetLocChipText: { fontSize: 10, color: colors.textPrimary, fontWeight: '500' },
   sheetDataRow: { gap: 8, paddingTop: 4 },
   sheetDataText: { fontSize: 12, color: colors.textSecondary },
@@ -236,8 +238,8 @@ const createStyles = (colors: any) => StyleSheet.create({
   sheetTotalsLabel: { fontSize: 10, color: colors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 4 },
   sheetTotalsValue: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary },
   sheetFooter: { flexDirection: 'row', gap: 12, paddingHorizontal: 20, paddingVertical: 16, borderTopWidth: 1, borderTopColor: colors.glassBorder },
-  sheetCloseBtn: { flex: 1, paddingVertical: 14, borderRadius: 14, backgroundColor: colors.bgPrimary, alignItems: 'center', borderWidth: 1, borderColor: colors.glassBorder },
+  sheetCloseBtn: { flex: 1, paddingVertical: 14, borderRadius: 14, backgroundColor: colors.bgSecondary, alignItems: 'center', borderWidth: 1, borderColor: colors.glassBorder },
   sheetCloseBtnText: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary },
-  sheetClaimBtn: { flex: 1, flexDirection: 'row', paddingVertical: 14, borderRadius: 14, backgroundColor: colors.accentPrimary, alignItems: 'center', justifyContent: 'center', gap: 8 },
+  sheetClaimBtn: { flex: 1, flexDirection: 'row', paddingVertical: 14, borderRadius: 14, backgroundColor: colors.accentFill, alignItems: 'center', justifyContent: 'center', gap: 8 },
   sheetClaimBtnText: { fontSize: 14, fontWeight: 'bold', color: colors.bgPrimary },
 });

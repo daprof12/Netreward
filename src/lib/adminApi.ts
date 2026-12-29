@@ -4,6 +4,8 @@
  * All admin CRUD operations go through this module.
  */
 import { supabase } from '@/lib/supabase';
+import { loadAll } from '@/lib/adminList';
+import { fetchProviderKeys } from '@/lib/providerKeys';
 
 // ── Type Mappers ─────────────────────────────────────────────────────────────
 
@@ -113,15 +115,6 @@ export const adminUserApi = {
     return data;
   },
 
-  async updateUser(id: string, updates: Record<string, unknown>) {
-    const { error } = await supabase.from('users').update(updates).eq('id', id);
-    if (error) throw error;
-  },
-
-  async deleteUser(id: string) {
-    const { error } = await supabase.from('users').delete().eq('id', id);
-    if (error) throw error;
-  },
 };
 
 // ── Transactions ────────────────────────────────────────────────────────────
@@ -143,10 +136,6 @@ export const adminTransactionApi = {
     return data;
   },
 
-  async updateStatus(id: string, status: string) {
-    const { error } = await supabase.from('transactions').update({ status }).eq('id', id);
-    if (error) throw error;
-  },
 };
 
 // ── Campaigns ───────────────────────────────────────────────────────────────
@@ -160,7 +149,8 @@ export const adminCampaignApi = {
         sp_profiles!sp_id (company_name, logo_url, users (display_name)),
         isp_profiles!isp_id (isp_name, logo_url, users (display_name)),
         services!service_id (name, logo_url),
-        networks!network_id (name)
+        networks!network_id (name),
+        store_profiles!store_id (store_name)
       `)
       .order('created_at', { ascending: false });
     if (error) throw error;
@@ -172,7 +162,7 @@ export const adminCampaignApi = {
 
       return {
         ...camp,
-        creator_name: spName || ispName || 'System',
+        creator_name: spName || ispName || (camp.store_profiles as any)?.store_name || 'System',
         creator_logo: camp.sp_profiles?.logo_url || camp.isp_profiles?.logo_url || null,
         service_name: camp.services?.name || camp.networks?.name || 'N/A',
         is_combined: !!(camp.services?.name && camp.networks?.name),
@@ -182,20 +172,21 @@ export const adminCampaignApi = {
   },
 
   async updateCampaign(id: string, updates: Record<string, unknown>) {
-    const { error } = await supabase.from('campaigns').update(updates).eq('id', id);
+    const { data, error } = await supabase.from('campaigns').update(updates).eq('id', id).select('id');
     if (error) throw error;
+    if (!data?.length) throw new Error('Nothing was changed. Refresh the page and try again.');
   },
 
   async stopCampaign(id: string) {
     // Fetch campaign to find the owner
     const { data: campaign, error: fetchError } = await supabase
       .from('campaigns')
-      .select('sp_id, isp_id, sp_profiles!sp_id(user_id), isp_profiles!isp_id(user_id)')
+      .select('sp_id, isp_id, sp_profiles!sp_id(user_id), isp_profiles!isp_id(user_id), store_profiles!store_id(user_id)')
       .eq('id', id)
       .single();
     if (fetchError) throw fetchError;
 
-    const ownerId = (campaign.sp_profiles as any)?.user_id || (campaign.isp_profiles as any)?.user_id;
+    const ownerId = (campaign.sp_profiles as any)?.user_id || (campaign.isp_profiles as any)?.user_id || (campaign.store_profiles as any)?.user_id;
     if (!ownerId) throw new Error('Could not determine campaign owner');
 
     const { data, error } = await supabase.rpc('stop_campaign_with_refund', {
@@ -211,7 +202,7 @@ export const adminCampaignApi = {
     // Fetch campaign to find the owner and check if refund needed
     const { data: campaign, error: fetchError } = await supabase
       .from('campaigns')
-      .select('status, sp_id, isp_id, sp_profiles!sp_id(user_id), isp_profiles!isp_id(user_id)')
+      .select('status, sp_id, isp_id, sp_profiles!sp_id(user_id), isp_profiles!isp_id(user_id), store_profiles!store_id(user_id)')
       .eq('id', id)
       .single();
 
@@ -219,8 +210,9 @@ export const adminCampaignApi = {
 
     // Refund remaining balance to the campaign owner before deleting
     if (campaign && campaign.status !== 'completed' && campaign.status !== 'canceled') {
-      const ownerId = (campaign.sp_profiles as any)?.user_id || (campaign.isp_profiles as any)?.user_id;
-      if (ownerId) {
+      const ownerId = (campaign.sp_profiles as any)?.user_id || (campaign.isp_profiles as any)?.user_id || (campaign.store_profiles as any)?.user_id;
+      if (!ownerId) throw new Error('Could not determine who to refund');
+      {
         const { data, error: rpcError } = await supabase.rpc('cancel_campaign_with_refund', {
           p_campaign_id: id,
           p_user_id: ownerId
@@ -230,8 +222,9 @@ export const adminCampaignApi = {
       }
     }
 
-    const { error } = await supabase.from('campaigns').delete().eq('id', id);
+    const { data, error } = await supabase.from('campaigns').delete().eq('id', id).select('id');
     if (error) throw error;
+    if (!data?.length) throw new Error('Nothing was changed. Refresh the page and try again.');
   },
 };
 
@@ -239,7 +232,7 @@ export const adminCampaignApi = {
 
 export const adminServiceApi = {
   async fetchAll() {
-    const { data, error } = await supabase
+    const data = await loadAll<any>((from, to) => supabase
       .from('services')
       .select(`
         *,
@@ -249,14 +242,22 @@ export const adminServiceApi = {
           users (country, display_name)
         )
       `)
-      .order('created_at', { ascending: false });
-    if (error) throw error;
+      .order('created_at', { ascending: false }).range(from, to));
 
+    // Read store names separately: older databases have no store_id on services.
+    const storeIds = [...new Set((data || []).map(s => s.store_id).filter(Boolean))];
+    const { data: stores } = storeIds.length
+      ? await supabase.from('store_profiles').select('id, store_name').in('id', storeIds)
+      : { data: [] as { id: string; store_name: string }[] };
+    const storeNames = new Map((stores || []).map(s => [s.id, s.store_name]));
+
+    const keys = await fetchProviderKeys();
     return (data || []).map(s => {
       const spName = s.sp_profiles?.company_name === 'Alpha SP' ? (s.sp_profiles?.users as any)?.display_name : s.sp_profiles?.company_name;
       return {
         ...s,
-        provider_name: spName || 'Unknown SP',
+        api_key: keys.get(s.id) ?? null,
+        provider_name: spName || storeNames.get(s.store_id) || 'Unknown provider',
         country: s.country || (s.sp_profiles?.users as any)?.country || 'Global'
       };
     });
@@ -267,7 +268,7 @@ export const adminServiceApi = {
 
 export const adminNetworkApi = {
   async fetchAll() {
-    const { data, error } = await supabase
+    const data = await loadAll<any>((from, to) => supabase
       .from('networks')
       .select(`
         *,
@@ -277,13 +278,14 @@ export const adminNetworkApi = {
           users (country, display_name)
         )
       `)
-      .order('created_at', { ascending: false });
-    if (error) throw error;
+      .order('created_at', { ascending: false }).range(from, to));
 
+    const keys = await fetchProviderKeys();
     return (data || []).map(n => {
       const ispName = n.isp_profiles?.isp_name === 'Alpha ISP' ? (n.isp_profiles?.users as any)?.display_name : n.isp_profiles?.isp_name;
       return {
         ...n,
+        api_key: keys.get(n.id) ?? null,
         provider_name: ispName || 'Unknown ISP',
         country: n.country || (n.isp_profiles?.users as any)?.country || 'Global'
       };
@@ -332,52 +334,37 @@ export const adminSupportApi = {
 
 // ── Dashboard Aggregation ───────────────────────────────────────────────────
 
+export type MoneyKind = 'bought' | 'checkout' | 'withdrawn' | 'users' | 'partners' | 'bonuses' | 'fees';
+export interface AdminMoney {
+  rate: number; unit: 'hour' | 'day' | 'week' | 'month'; compared: boolean; noRate: string[];
+  /** Accounts per country, whatever the filter. code is null when no country is known. */
+  countries: { code: string | null; users: number }[];
+  /** `before` is the period just before, in NRT (dollars for fees). */
+  totals: Record<MoneyKind, { nrt: number; usd: number; count: number; before: number }>;
+  series: ({ at: string } & Record<'bought' | 'checkout' | 'withdrawn' | 'users' | 'partners' | 'bonuses', number>)[];
+  latest: { kind: 'bought' | 'checkout' | 'withdrawn'; id: string; at: string; nrt: number; fiat: number | null; cur: string | null; status: string; who: string | null; what: string }[];
+  topCampaigns: { id: string; title: string; nrt: number; people: number }[];
+  topMerchants: { title: string; nrt: number; people: number }[];
+  now: Record<'treasury' | 'wallets' | 'unclaimed' | 'budget' | 'spent' | 'running' | 'waitingNrt' | 'waiting' | 'subscriptions' | 'late' | 'monthlyNrt', number> & { waitingSince: string | null };
+}
+
 export const adminDashboardApi = {
-  async fetchKPIs() {
-    const [
-      { count: totalUsers },
-      { count: activeCampaigns },
-      { count: activeDevices },
-    ] = await Promise.all([
-      supabase.from('users').select('*', { count: 'exact', head: true }),
-      supabase.from('campaigns').select('*', { count: 'exact', head: true }).eq('status', 'active'),
-      supabase.from('devices').select('*', { count: 'exact', head: true }).eq('status', 'active'),
-    ]);
+  /** Payments, earnings and balances. Comes from security-fixes/30_admin_money.sql. */
+  async fetchMoney(days: number | null, country: string | null) {
+    const { data, error } = await supabase.rpc('admin_money', { p_days: days, p_country: country });
+    if (error) throw error;
+    return data as AdminMoney;
+  },
 
-    return {
-      totalUsers: totalUsers ?? 0,
-      activeCampaigns: activeCampaigns ?? 0,
-      activeDevices: activeDevices ?? 0,
-      openDisputes: 0,
+  /** Everything on the dashboard, for one country (or all) and period. days = null means all time. */
+  async fetchOverview(days: number | null, country: string | null) {
+    const { data, error } = await supabase.rpc('admin_overview', { p_days: days, p_country: country });
+    if (error) throw error;
+    return data as {
+      totalUsers: number; activeCampaigns: number; activeDevices: number; openDisputes: number; unit: 'hour' | 'day' | 'month';
+      roles: { name: string; value: number }[];
+      activity: { at: string; txns: number; nrt: number }[];
     };
-  },
-
-  async fetchUsersByRole(): Promise<{ name: string; value: number }[]> {
-    const { data, error } = await supabase.from('users').select('role');
-    if (error) throw error;
-    
-    const counts: Record<string, number> = {};
-    data.forEach(u => {
-      counts[u.role] = (counts[u.role] || 0) + 1;
-    });
-
-    return Object.entries(counts).map(([name, value]) => ({ name, value }));
-  },
-
-  async fetchUsersByCountry(): Promise<{ country: string; users: number }[]> {
-    const { data, error } = await supabase.from('users').select('country');
-    if (error) throw error;
-
-    const counts: Record<string, number> = {};
-    data.forEach(u => {
-      const c = u.country || 'Unknown';
-      counts[c] = (counts[c] || 0) + 1;
-    });
-
-    return Object.entries(counts)
-      .map(([country, users]) => ({ country, users }))
-      .sort((a, b) => b.users - a.users)
-      .slice(0, 5);
   },
 
   async fetchRecentActivity(limit = 10) {
@@ -386,87 +373,6 @@ export const adminDashboardApi = {
       .select('*')
       .order('created_at', { ascending: false })
       .limit(limit);
-    if (error) throw error;
-    return data;
-  }
-};
-
-// ── Treasury ────────────────────────────────────────────────────────────────
-
-export const adminTreasuryApi = {
-  async fetchTreasuryBalance() {
-    const { data, error } = await supabase
-      .from('admin_treasury')
-      .select('*')
-      .limit(1)
-      .single();
-    if (error) throw error;
-    return data as { id: string; nrt_balance: number; updated_at: string };
-  },
-
-  async fetchGatewayLiquidity() {
-    const { data, error } = await supabase
-      .from('gateway_liquidity')
-      .select('*')
-      .order('provider_name');
-    if (error) throw error;
-    return data as { id: string; provider_name: string; currency: string; fiat_balance: number; status: string; last_funded_at: string; updated_at: string }[];
-  },
-
-  async fetchPayoutAudits(limit = 20) {
-    const { data, error } = await supabase
-      .from('payout_audits')
-      .select(`
-        *,
-        withdrawal_requests!withdrawal_id (user_id, amount_nrt, amount_fiat, currency, status, created_at),
-        gateway_liquidity!gateway_id (provider_name, currency)
-      `)
-      .order('created_at', { ascending: false })
-      .limit(limit);
-    if (error) throw error;
-    return data || [];
-  },
-
-  async fetchRecentWithdrawals(limit = 20) {
-    const { data, error } = await supabase
-      .from('withdrawal_requests')
-      .select(`
-        *,
-        users!user_id (email, display_name)
-      `)
-      .order('created_at', { ascending: false })
-      .limit(limit);
-    if (error) throw error;
-    return data || [];
-  },
-
-  async updateGatewayLiquidity(id: string, updates: Record<string, unknown>) {
-    const { error } = await supabase
-      .from('gateway_liquidity')
-      .update({ ...updates, updated_at: new Date().toISOString() })
-      .eq('id', id);
-    if (error) throw error;
-  },
-};
-
-// ── Backups ─────────────────────────────────────────────────────────────────
-
-export const adminBackupApi = {
-  async fetchAll() {
-    const { data, error } = await supabase
-      .from('system_backups')
-      .select('*')
-      .order('created_at', { ascending: false });
-    if (error) throw error;
-    return data;
-  },
-
-  async createBackup(size_mb: number) {
-    const { data, error } = await supabase
-      .from('system_backups')
-      .insert({ backup_id: `bk_${Date.now()}`, size_mb })
-      .select()
-      .single();
     if (error) throw error;
     return data;
   }

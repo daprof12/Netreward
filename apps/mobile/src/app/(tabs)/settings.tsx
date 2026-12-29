@@ -1,11 +1,15 @@
+import QRCode from 'react-native-qrcode-svg';
+import ToastHost from '@/components/ui/ToastHost';
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, Image, TextInput, Modal, TouchableWithoutFeedback } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import {
   User, ShieldCheck, Lock, UserCog, Gamepad2, History, FileText, Gift,
-  Banknote, Globe, Moon, Bell, CreditCard, Code, Info, HelpCircle,
-  LogOut, ChevronRight, Check, AlertCircle, X, Loader2, Copy, QrCode, ArrowRight
+  Banknote, Globe, Moon, Bell, CreditCard, Code, Info, HelpCircle, BookOpen, Package,
+  LogOut, ChevronRight, Check, AlertCircle, X, Loader2, Copy, QrCode, ArrowRight,
+  Building, Camera
 } from 'lucide-react-native';
 import * as Clipboard from 'expo-clipboard';
 
@@ -39,7 +43,7 @@ export default function SettingsScreen() {
   const { theme, setTheme } = useThemeStore();
   const [language, setLanguage] = useState('English (US)');
 
-  const [selectedUpgradeRole, setSelectedUpgradeRole] = useState<'user' | 'sp' | 'isp'>('sp');
+  const [selectedUpgradeRole, setSelectedUpgradeRole] = useState<'user' | 'sp' | 'isp' | 'store' | 'influencer'>('sp');
 
   // Modal States
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
@@ -86,18 +90,18 @@ export default function SettingsScreen() {
     <Pressable onPress={() => handleCopy(text, id)} style={{ padding: 4 }}>
       {copiedId === id ? (
         <View style={{ backgroundColor: 'rgba(16, 185, 129, 0.1)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 10 }}>
-          <Text style={{ color: '#10b981', fontSize: 10, fontWeight: 'bold' }}>Copied</Text>
+          <Text style={{ color: colors.success, fontSize: 10, fontWeight: 'bold' }}>Copied</Text>
         </View>
       ) : (
-        <Copy size={16} color={colors.accentPrimary} />
+        <Copy size={16} color={colors.accentText} />
       )}
     </Pressable>
   );
 
-  const currentKycStatus = getRoleKycStatus(profile, role === 'sp' ? 'sp' : role === 'isp' ? 'isp' : 'user');
+  const currentKycStatus = getRoleKycStatus(profile, role === 'sp' ? 'sp' : role === 'isp' ? 'isp' : role === 'store' ? 'store' : role === 'influencer' ? 'influencer' : 'user');
   const upgradeKycStatus = getRoleKycStatus(profile, selectedUpgradeRole);
   const kycLabel = currentKycStatus === 'verified' ? '✓ Verified' : currentKycStatus === 'pending' ? 'Pending Review' : currentKycStatus === 'rejected' ? 'Rejected' : 'Unverified';
-  const displayRole = role === 'admin' ? 'Super Admin' : role === 'isp' ? 'ISP Account' : role === 'sp' ? 'Service Provider' : 'Standard User';
+  const displayRole = role === 'admin' ? 'Super Admin' : role === 'isp' ? 'ISP Account' : role === 'sp' ? 'Service Provider' : role === 'store' ? 'Store Partner' : role === 'influencer' ? 'Influencer' : 'Standard User';
   const avatarUrl = role === 'sp' ? spLogo : role === 'isp' ? ispLogo : profile?.avatar_url;
 
   const renderGroup = (title: string, items: any[]) => (
@@ -121,7 +125,7 @@ export default function SettingsScreen() {
             </View>
             <View style={styles.menuRight}>
               {item.value && (
-                <Text style={[styles.menuValue, item.highlight && { color: colors.accentPrimary, fontWeight: 'bold' }]}>
+                <Text numberOfLines={1} ellipsizeMode="middle" style={[styles.menuValue, item.highlight && { color: colors.accentText, fontWeight: 'bold' }]}>
                   {item.value}
                 </Text>
               )}
@@ -159,11 +163,11 @@ export default function SettingsScreen() {
 
         {/* Menu Groups */}
         {renderGroup('Account', [
-          { icon: User, label: 'Profile', value: user?.email || 'demo@netreward.online', href: '/settings/profile' },
-          { icon: ShieldCheck, label: 'KYC Verification', value: kycLabel, highlight: currentKycStatus !== 'verified', onPress: () => router.push({ pathname: '/settings/kyc', params: { targetRole: role === 'sp' ? 'sp' : role === 'isp' ? 'isp' : 'user' } } as any) },
+          { icon: User, label: 'Profile Information', value: user?.email || 'demo@netreward.online', href: '/settings/profile' },
+          { icon: ShieldCheck, label: 'KYC Verification', value: kycLabel, highlight: currentKycStatus !== 'verified', onPress: () => router.push({ pathname: '/settings/kyc', params: { targetRole: role === 'sp' ? 'sp' : role === 'isp' ? 'isp' : role === 'store' ? 'store' : role === 'influencer' ? 'influencer' : 'user' } } as any) },
           { icon: Lock, label: 'Security & 2FA', href: '/settings/security' },
           { icon: UserCog, label: 'Switch Account Type', onPress: () => { setUpgradeStep('select'); setShowUpgradeSheet(true); } },
-          { icon: Gamepad2, label: 'Gaming Accounts', value: gamingAccounts.length > 0 ? `${gamingAccounts.length} Linked` : 'None', highlight: gamingAccounts.length === 0, href: '/settings/gaming' },
+          { icon: Gamepad2, label: 'My Accounts', value: gamingAccounts.length > 0 ? `${gamingAccounts.length} Linked` : 'None', highlight: gamingAccounts.length === 0, href: '/settings/gaming' },
         ])}
 
         {renderGroup('Reports & Finances', [
@@ -185,12 +189,19 @@ export default function SettingsScreen() {
           { icon: Code, label: 'Service API', value: `${services.length} Integrated`, onPress: () => setShowServiceDetail(true) },
         ])}
 
+        {role === 'store' && renderGroup('Store', [
+          { icon: Package, label: 'Store Apps', href: '/store/apps' },
+          { icon: CreditCard, label: 'Payment API', href: '/documentation/payment' },
+          { icon: Code, label: 'Usage reporting', href: '/documentation/sdk' },
+        ])}
+
         {role === 'isp' && renderGroup('API & Integrations', [
           { icon: Code, label: 'Network API', value: `${networks.length} Integrated`, onPress: () => setShowNetworkDetail(true) },
         ])}
 
         {renderGroup('Support & About', [
           { icon: Info, label: 'About NetReward NRT', href: '/about' },
+          { icon: BookOpen, label: 'Guides', href: '/guides' },
           { icon: HelpCircle, label: 'Support Center', href: '/support' },
           { icon: ShieldCheck, label: 'Privacy Policy', href: '/settings/privacy' },
         ])}
@@ -201,7 +212,7 @@ export default function SettingsScreen() {
           <Text style={styles.logoutText}>Log Out</Text>
         </Pressable>
 
-        <Text style={styles.versionText}>NetReward v1.0.0 (Build 2026.04)</Text>
+        <Text style={styles.versionText}>NetReward v{Constants.expoConfig?.version}</Text>
 
       </ScrollView>
 
@@ -210,7 +221,7 @@ export default function SettingsScreen() {
         {['USD ($)', 'EUR (€)', 'GBP (£)', 'NGN (₦)'].map(opt => (
           <Pressable key={opt} style={[styles.sheetOption, selectedCurrency === opt && styles.sheetOptionActive]} onPress={() => { setCurrency(opt); setShowCurrencySheet(false); }}>
             <Text style={[styles.sheetOptionText, selectedCurrency === opt && styles.sheetOptionTextActive]}>{opt}</Text>
-            {selectedCurrency === opt && <Check size={18} color={colors.accentPrimary} />}
+            {selectedCurrency === opt && <Check size={18} color={colors.accentText} />}
           </Pressable>
         ))}
       </BottomSheet>
@@ -219,7 +230,7 @@ export default function SettingsScreen() {
         {['English (US)', 'English (UK)', 'Español', 'Français'].map(opt => (
           <Pressable key={opt} style={[styles.sheetOption, language === opt && styles.sheetOptionActive]} onPress={() => { setLanguage(opt); setShowLanguageSheet(false); }}>
             <Text style={[styles.sheetOptionText, language === opt && styles.sheetOptionTextActive]}>{opt}</Text>
-            {language === opt && <Check size={18} color={colors.accentPrimary} />}
+            {language === opt && <Check size={18} color={colors.accentText} />}
           </Pressable>
         ))}
       </BottomSheet>
@@ -228,7 +239,7 @@ export default function SettingsScreen() {
         {['System', 'Light', 'Dark'].map(opt => (
           <Pressable key={opt} style={[styles.sheetOption, theme === opt && styles.sheetOptionActive]} onPress={() => { setTheme(opt as Theme); setShowThemeSheet(false); }}>
             <Text style={[styles.sheetOptionText, theme === opt && styles.sheetOptionTextActive]}>{opt}</Text>
-            {theme === opt && <Check size={18} color={colors.accentPrimary} />}
+            {theme === opt && <Check size={18} color={colors.accentText} />}
           </Pressable>
         ))}
       </BottomSheet>
@@ -239,36 +250,58 @@ export default function SettingsScreen() {
             <Text style={styles.upgradeDesc}>Select the account type you wish to switch to:</Text>
 
             <Pressable style={[styles.upgradeOption, selectedUpgradeRole === 'user' && styles.upgradeOptionActive]} onPress={() => setSelectedUpgradeRole('user')}>
-              <View style={[styles.upgradeIconContainer, selectedUpgradeRole === 'user' && { backgroundColor: colors.accentPrimary }]}>
+              <View style={[styles.upgradeIconContainer, selectedUpgradeRole === 'user' && { backgroundColor: colors.accentFill }]}>
                 <User size={20} color={selectedUpgradeRole === 'user' ? '#fff' : colors.textSecondary} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.upgradeOptionTitle}>Standard User</Text>
                 <Text style={styles.upgradeOptionDesc}>Basic earning & sharing</Text>
               </View>
-              {selectedUpgradeRole === 'user' && <Check size={18} color={colors.accentPrimary} />}
+              {selectedUpgradeRole === 'user' && <Check size={18} color={colors.accentText} />}
             </Pressable>
 
             <Pressable style={[styles.upgradeOption, selectedUpgradeRole === 'sp' && styles.upgradeOptionActive]} onPress={() => setSelectedUpgradeRole('sp')}>
-              <View style={[styles.upgradeIconContainer, selectedUpgradeRole === 'sp' && { backgroundColor: colors.accentPrimary }]}>
+              <View style={[styles.upgradeIconContainer, selectedUpgradeRole === 'sp' && { backgroundColor: colors.accentFill }]}>
                 <UserCog size={20} color={selectedUpgradeRole === 'sp' ? '#fff' : colors.textSecondary} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.upgradeOptionTitle}>Service Provider (SP)</Text>
                 <Text style={styles.upgradeOptionDesc}>For businesses & organizations</Text>
               </View>
-              {selectedUpgradeRole === 'sp' && <Check size={18} color={colors.accentPrimary} />}
+              {selectedUpgradeRole === 'sp' && <Check size={18} color={colors.accentText} />}
             </Pressable>
 
             <Pressable style={[styles.upgradeOption, selectedUpgradeRole === 'isp' && styles.upgradeOptionActive]} onPress={() => setSelectedUpgradeRole('isp')}>
-              <View style={[styles.upgradeIconContainer, selectedUpgradeRole === 'isp' && { backgroundColor: colors.accentPrimary }]}>
+              <View style={[styles.upgradeIconContainer, selectedUpgradeRole === 'isp' && { backgroundColor: colors.accentFill }]}>
                 <Globe size={20} color={selectedUpgradeRole === 'isp' ? '#fff' : colors.textSecondary} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.upgradeOptionTitle}>Internet Service Provider</Text>
                 <Text style={styles.upgradeOptionDesc}>For telecom & network operators</Text>
               </View>
-              {selectedUpgradeRole === 'isp' && <Check size={18} color={colors.accentPrimary} />}
+              {selectedUpgradeRole === 'isp' && <Check size={18} color={colors.accentText} />}
+            </Pressable>
+
+            <Pressable style={[styles.upgradeOption, selectedUpgradeRole === 'store' && styles.upgradeOptionActive]} onPress={() => setSelectedUpgradeRole('store')}>
+              <View style={[styles.upgradeIconContainer, selectedUpgradeRole === 'store' && { backgroundColor: colors.accentFill }]}>
+                <Building size={20} color={selectedUpgradeRole === 'store' ? '#fff' : colors.textSecondary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.upgradeOptionTitle}>Store Partner</Text>
+                <Text style={styles.upgradeOptionDesc}>For merchants and e-commerce</Text>
+              </View>
+              {selectedUpgradeRole === 'store' && <Check size={18} color={colors.accentText} />}
+            </Pressable>
+
+            <Pressable style={[styles.upgradeOption, selectedUpgradeRole === 'influencer' && styles.upgradeOptionActive]} onPress={() => setSelectedUpgradeRole('influencer')}>
+              <View style={[styles.upgradeIconContainer, selectedUpgradeRole === 'influencer' && { backgroundColor: colors.accentFill }]}>
+                <Camera size={20} color={selectedUpgradeRole === 'influencer' ? '#fff' : colors.textSecondary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.upgradeOptionTitle}>Influencer</Text>
+                <Text style={styles.upgradeOptionDesc}>For content creators</Text>
+              </View>
+              {selectedUpgradeRole === 'influencer' && <Check size={18} color={colors.accentText} />}
             </Pressable>
 
             <Pressable
@@ -319,7 +352,7 @@ export default function SettingsScreen() {
                   <AlertCircle size={20} color="#f59e0b" />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.alertTitleWarn}>KYC Verification Required</Text>
-                    <Text style={styles.alertDesc}>To switch to {selectedUpgradeRole === 'sp' ? 'Service Provider' : 'Internet Service Provider'}, submit the required documents.</Text>
+                    <Text style={styles.alertDesc}>To switch to {selectedUpgradeRole === 'sp' ? 'Service Provider' : selectedUpgradeRole === 'isp' ? 'Internet Service Provider' : selectedUpgradeRole === 'store' ? 'Store Partner' : 'Influencer'}, submit the required documents.</Text>
                   </View>
                 </View>
                 <Text style={styles.reqTitle}>Required Documents:</Text>
@@ -363,7 +396,7 @@ export default function SettingsScreen() {
                     <Image source={{ uri: svc.logoUrl }} style={styles.detailLogo} />
                   ) : (
                     <View style={[styles.detailLogo, { backgroundColor: 'rgba(139, 92, 246, 0.1)', alignItems: 'center', justifyContent: 'center' }]}>
-                      <Code size={20} color={colors.accentPrimary} />
+                      <Code size={20} color={colors.accentText} />
                     </View>
                   )}
                   <View style={{ flex: 1, marginLeft: 12 }}>
@@ -371,7 +404,7 @@ export default function SettingsScreen() {
                     <Text style={styles.detailSubtitle}>{svc.category} • {svc.status}</Text>
                   </View>
                   <View style={[styles.verifiedBadge, svc.verified ? styles.verifiedBadgeActive : styles.verifiedBadgePending]}>
-                    <Text style={[styles.verifiedBadgeText, svc.verified ? { color: '#10B981' } : { color: '#F59E0B' }]}>
+                    <Text style={[styles.verifiedBadgeText, svc.verified ? { color: colors.amber } : { color: '#F59E0B' }]}>
                       {svc.verified ? 'Verified' : 'Pending'}
                     </Text>
                   </View>
@@ -412,7 +445,7 @@ export default function SettingsScreen() {
                     <Text style={styles.detailSubtitle}>{net.category} • {net.country || 'N/A'}</Text>
                   </View>
                   <View style={[styles.verifiedBadge, net.verified ? styles.verifiedBadgeActive : styles.verifiedBadgePending]}>
-                    <Text style={[styles.verifiedBadgeText, net.verified ? { color: '#10B981' } : { color: '#F59E0B' }]}>
+                    <Text style={[styles.verifiedBadgeText, net.verified ? { color: colors.amber } : { color: '#F59E0B' }]}>
                       {net.verified ? 'Verified' : 'Pending'}
                     </Text>
                   </View>
@@ -420,7 +453,7 @@ export default function SettingsScreen() {
                 {net.signalStrength !== undefined && (
                   <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8 }}>
                     <Text style={{ fontSize: 12, color: colors.textSecondary, marginRight: 8 }}>Signal:</Text>
-                    <View style={{ flex: 1, height: 6, backgroundColor: colors.bgPrimary, borderRadius: 3, overflow: 'hidden' }}>
+                    <View style={{ flex: 1, height: 6, backgroundColor: colors.bgSecondary, borderRadius: 3, overflow: 'hidden' }}>
                       <View style={{ height: '100%', backgroundColor: net.signalStrength >= 75 ? '#10B981' : net.signalStrength >= 40 ? '#F59E0B' : '#EF4444', width: `${net.signalStrength}%` }} />
                     </View>
                     <Text style={{ fontSize: 12, fontWeight: 'bold', color: colors.textPrimary, marginLeft: 8 }}>{net.signalStrength}%</Text>
@@ -482,10 +515,10 @@ export default function SettingsScreen() {
                           <Image source={{ uri: svc.logoUrl }} style={{ width: 20, height: 20, borderRadius: 10 }} />
                         ) : (
                           <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: 'rgba(139, 92, 246, 0.2)', alignItems: 'center', justifyContent: 'center' }}>
-                            <Text style={{ fontSize: 10, fontWeight: 'bold', color: colors.accentPrimary }}>{svc.name[0]}</Text>
+                            <Text style={{ fontSize: 10, fontWeight: 'bold', color: colors.accentText }}>{svc.name[0]}</Text>
                           </View>
                         )}
-                        <Text style={[styles.selectorBtnText, idx === selectedPaymentServiceIdx && { color: colors.accentPrimary }]}>{svc.name}</Text>
+                        <Text style={[styles.selectorBtnText, idx === selectedPaymentServiceIdx && { color: colors.accentText }]}>{svc.name}</Text>
                       </Pressable>
                     ))}
                   </ScrollView>
@@ -501,7 +534,7 @@ export default function SettingsScreen() {
                     <View style={[styles.statusBanner, svc.verified ? styles.statusBannerActive : styles.statusBannerPending]}>
                       <AlertCircle size={18} color={svc.verified ? '#10B981' : '#F59E0B'} />
                       <View style={{ flex: 1, marginLeft: 8 }}>
-                        <Text style={[styles.statusBannerTitle, svc.verified ? { color: '#10B981' } : { color: '#F59E0B' }]}>
+                        <Text style={[styles.statusBannerTitle, svc.verified ? { color: colors.amber } : { color: '#F59E0B' }]}>
                           {svc.verified ? 'Payment Ready' : 'Pending Verification'}
                         </Text>
                         <Text style={{ fontSize: 10, color: colors.textSecondary }}>{svc.name} • {svc.category}</Text>
@@ -580,8 +613,8 @@ export default function SettingsScreen() {
                                     <Text style={styles.activeSessionDesc} numberOfLines={1}>{session.description}</Text>
                                     <Text style={styles.activeSessionAmount}>{session.amountNrt} NRT</Text>
                                   </View>
-                                  <Pressable onPress={() => { setShowPaymentHub(false); setActiveQrSession(session); }} style={styles.qrIconBtn}>
-                                    <QrCode size={14} color={colors.accentPrimary} />
+                                  <Pressable accessibilityRole="button" accessibilityLabel="Show QR code" onPress={() => { setShowPaymentHub(false); setActiveQrSession(session); }} style={styles.qrIconBtn}>
+                                    <QrCode size={14} color={colors.accentText} />
                                   </Pressable>
                                 </View>
                               ))}
@@ -620,7 +653,7 @@ export default function SettingsScreen() {
                     <Text style={styles.qrModalTitle}>Test Scan2Pay</Text>
                     <Text style={styles.qrModalSubtitle} numberOfLines={1}>{activeQrSession?.description}</Text>
                   </View>
-                  <Pressable onPress={handleCloseQr} style={styles.closeBtn}>
+                  <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={handleCloseQr} style={styles.closeBtn}>
                     <X size={18} color={colors.textPrimary} />
                   </Pressable>
                 </View>
@@ -628,21 +661,18 @@ export default function SettingsScreen() {
                 {activeQrSession && (
                   <View style={{ alignItems: 'center', gap: 16 }}>
                     <View style={styles.qrCodeWrapper}>
-                      <Image
-                        source={{ uri: `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(activeQrSession.qrPayload)}` }}
-                        style={{ width: 180, height: 180 }}
-                      />
+                      <QRCode value={activeQrSession.qrPayload} size={180} />
                     </View>
 
                     <View style={{ alignItems: 'center' }}>
-                      <Text style={{ fontSize: 24, fontWeight: '900', color: colors.accentPrimary }}>{activeQrSession.amountNrt} NRT</Text>
+                      <Text style={{ fontSize: 24, fontWeight: '900', color: colors.accentText }}>{activeQrSession.amountNrt} NRT</Text>
                       <Text style={{ fontSize: 10, color: colors.textSecondary, fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: 1, marginTop: 4 }}>Pay with NetReward App</Text>
                     </View>
 
                     <View style={styles.qrInfoBox}>
-                      <Info size={16} color={colors.accentPrimary} style={{ marginTop: 2 }} />
+                      <Info size={16} color={colors.accentText} style={{ marginTop: 2 }} />
                       <Text style={styles.qrInfoText}>
-                        Open your <Text style={{ fontWeight: 'bold', color: colors.accentPrimary }}>NetReward Mobile App</Text> and scan this QR code to complete the test payment transaction.
+                        Open your <Text style={{ fontWeight: 'bold', color: colors.accentText }}>NetReward Mobile App</Text> and scan this QR code to complete the test payment transaction.
                       </Text>
                     </View>
                   </View>
@@ -651,6 +681,7 @@ export default function SettingsScreen() {
             </TouchableWithoutFeedback>
           </View>
         </TouchableWithoutFeedback>
+        <ToastHost />
       </Modal>
 
       <LogoutConfirmModal
@@ -665,100 +696,100 @@ export default function SettingsScreen() {
 const createStyles = (colors: any) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bgPrimary },
   scrollContent: { padding: 16, paddingBottom: 100 },
-  pageTitle: { fontSize: 28, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 24 },
+  pageTitle: { fontSize: 24, letterSpacing: -0.6, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 24 },
 
-  profileCard: { backgroundColor: colors.bgSecondary, borderRadius: 20, padding: 20, flexDirection: 'row', alignItems: 'center', gap: 16, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 24 },
-  avatar: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.accentPrimary, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  profileCard: { backgroundColor: colors.glass, ...shadows.glass, borderRadius: 20, padding: 20, flexDirection: 'row', alignItems: 'center', gap: 16, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 24 },
+  avatar: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.accentFill, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   avatarImage: { width: '100%', height: '100%' },
   avatarText: { fontSize: 24, fontWeight: 'bold', color: '#fff' },
   profileInfo: { flex: 1 },
   profileName: { fontSize: 18, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 4 },
   profileEmail: { fontSize: 14, color: colors.textSecondary },
   roleBadge: { backgroundColor: 'rgba(139, 92, 246, 0.1)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(139, 92, 246, 0.2)' },
-  roleText: { color: colors.accentPrimary, fontSize: 10, fontWeight: 'bold', textTransform: 'uppercase' },
+  roleText: { color: colors.accentText, fontSize: 10, fontWeight: 'bold', textTransform: 'uppercase' },
 
   groupContainer: { marginBottom: 24 },
   groupTitle: { fontSize: 12, fontWeight: '600', color: colors.textSecondary, textTransform: 'uppercase', letterSpacing: 1, marginLeft: 8, marginBottom: 12 },
-  groupCard: { backgroundColor: colors.bgSecondary, borderRadius: 20, borderWidth: 1, borderColor: colors.glassBorder, overflow: 'hidden' },
-  menuItem: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, backgroundColor: colors.bgSecondary },
+  groupCard: { backgroundColor: colors.glass, ...shadows.glass, borderRadius: 20, borderWidth: 1, borderColor: colors.glassBorder, overflow: 'hidden' },
+  menuItem: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, backgroundColor: colors.glass, ...shadows.glass },
   menuItemBorder: { borderBottomWidth: 1, borderBottomColor: colors.glassBorder },
-  menuLeft: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  iconContainer: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.bgPrimary, alignItems: 'center', justifyContent: 'center' },
-  menuLabel: { fontSize: 16, fontWeight: '500', color: colors.textPrimary },
-  menuRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  menuValue: { fontSize: 14, color: colors.textSecondary },
+  menuLeft: { flexDirection: 'row', alignItems: 'center', gap: 12, flexShrink: 1 },
+  iconContainer: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center' },
+  menuLabel: { flexShrink: 1, fontSize: 16, fontWeight: '500', color: colors.textPrimary },
+  menuRight: { flexShrink: 1, maxWidth: '55%', marginLeft: 8, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  menuValue: { flexShrink: 1, fontSize: 14, color: colors.textSecondary },
 
   logoutBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 16, borderRadius: 16, backgroundColor: 'rgba(239, 68, 68, 0.1)', borderWidth: 1, borderColor: 'rgba(239, 68, 68, 0.2)', marginTop: 8 },
-  logoutText: { color: '#ef4444', fontSize: 16, fontWeight: 'bold' },
+  logoutText: { color: colors.error, fontSize: 16, fontWeight: 'bold' },
   versionText: { textAlign: 'center', fontSize: 12, color: colors.textSecondary, marginTop: 32 },
 
   // Sheet Styles
-  sheetOption: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, borderRadius: 16, backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 8 },
+  sheetOption: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, borderRadius: 16, backgroundColor: colors.glass, ...shadows.glass, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 8 },
   sheetOptionActive: { backgroundColor: 'rgba(139, 92, 246, 0.1)', borderColor: colors.accentPrimary },
   sheetOptionText: { fontSize: 16, fontWeight: '500', color: colors.textPrimary },
-  sheetOptionTextActive: { color: colors.accentPrimary },
+  sheetOptionTextActive: { color: colors.accentText },
 
   upgradeContent: { paddingBottom: 20 },
   upgradeDesc: { fontSize: 14, color: colors.textSecondary, marginBottom: 16 },
-  upgradeOption: { flexDirection: 'row', alignItems: 'center', gap: 16, padding: 16, borderRadius: 16, backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 12 },
+  upgradeOption: { flexDirection: 'row', alignItems: 'center', gap: 16, padding: 16, borderRadius: 16, backgroundColor: colors.glass, ...shadows.glass, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 12 },
   upgradeOptionActive: { backgroundColor: 'rgba(139, 92, 246, 0.1)', borderColor: colors.accentPrimary },
-  upgradeIconContainer: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.bgPrimary, alignItems: 'center', justifyContent: 'center' },
+  upgradeIconContainer: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center' },
   upgradeOptionTitle: { fontSize: 16, fontWeight: 'bold', color: colors.textPrimary },
   upgradeOptionDesc: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
 
-  primaryBtn: { backgroundColor: colors.accentPrimary, padding: 16, borderRadius: 16, alignItems: 'center', marginTop: 24 },
+  primaryBtn: { backgroundColor: colors.accentFill, padding: 16, borderRadius: 16, alignItems: 'center', marginTop: 24 },
   primaryBtnText: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
 
   alertBoxInfo: { flexDirection: 'row', gap: 12, backgroundColor: 'rgba(96, 165, 250, 0.1)', padding: 16, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(96, 165, 250, 0.2)', marginBottom: 16 },
   alertTitleInfo: { fontSize: 14, fontWeight: 'bold', color: '#60a5fa', marginBottom: 4 },
   alertBoxWarn: { flexDirection: 'row', gap: 12, backgroundColor: 'rgba(245, 158, 11, 0.1)', padding: 16, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(245, 158, 11, 0.2)', marginBottom: 16 },
-  alertTitleWarn: { fontSize: 14, fontWeight: 'bold', color: '#f59e0b', marginBottom: 4 },
+  alertTitleWarn: { fontSize: 14, fontWeight: 'bold', color: colors.amber, marginBottom: 4 },
   alertDesc: { fontSize: 12, color: colors.textSecondary, lineHeight: 18 },
 
   reqTitle: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 8 },
-  reqCard: { backgroundColor: colors.bgSecondary, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder, overflow: 'hidden' },
+  reqCard: { backgroundColor: colors.glass, ...shadows.glass, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder, overflow: 'hidden' },
   reqRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 12, borderBottomWidth: 1, borderBottomColor: colors.glassBorder },
   reqText: { fontSize: 14, fontWeight: '500', color: colors.textPrimary },
-  reqBadge: { backgroundColor: 'rgba(249, 115, 22, 0.1)', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 },
-  reqBadgeText: { fontSize: 10, fontWeight: '900', color: '#f97316' },
+  reqBadge: { backgroundColor: 'rgba(249, 115, 22, 0.1)', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 14 },
+  reqBadgeText: { fontSize: 10, fontWeight: '900', color: colors.orange },
 
   backBtn: { flex: 1, padding: 16, borderRadius: 16, backgroundColor: colors.bgSecondary, alignItems: 'center' },
   backBtnText: { color: colors.textPrimary, fontSize: 16, fontWeight: 'bold' },
-  detailCard: { backgroundColor: colors.bgSecondary, borderRadius: 16, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: colors.glassBorder },
+  detailCard: { backgroundColor: colors.glass, ...shadows.glass, borderRadius: 16, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: colors.glassBorder },
   detailHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  detailLogo: { width: 40, height: 40, borderRadius: 12 },
+  detailLogo: { width: 40, height: 40, borderRadius: 20 },
   detailTitle: { fontSize: 15, fontWeight: 'bold', color: colors.textPrimary },
   detailSubtitle: { fontSize: 11, color: colors.textSecondary, marginTop: 2 },
-  verifiedBadge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 },
+  verifiedBadge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 14 },
   verifiedBadgeActive: { backgroundColor: 'rgba(16, 185, 129, 0.1)' },
   verifiedBadgePending: { backgroundColor: 'rgba(245, 158, 11, 0.1)' },
   verifiedBadgeText: { fontSize: 9, fontWeight: '900', letterSpacing: 0.5, textTransform: 'uppercase' },
   urlText: { fontSize: 12, color: colors.textSecondary, marginTop: 6 },
-  apiKeyCopyContainer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.bgPrimary, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, marginTop: 8 },
+  apiKeyCopyContainer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.bgSecondary, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 8, marginTop: 8 },
   apiKeyText: { fontSize: 10, fontFamily: 'monospace', color: colors.textSecondary, flex: 1, marginRight: 8 },
   sectionLabel: { fontSize: 11, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8 },
-  selectorBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 12, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.bgSecondary, paddingHorizontal: 12, paddingVertical: 8 },
+  selectorBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 20, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.bgSecondary, paddingHorizontal: 12, paddingVertical: 8 },
   selectorBtnActive: { backgroundColor: 'rgba(139, 92, 246, 0.1)', borderColor: colors.accentPrimary },
   selectorBtnText: { fontSize: 13, fontWeight: 'bold', color: colors.textSecondary },
-  statusBanner: { flexDirection: 'row', alignItems: 'center', padding: 12, borderRadius: 12, borderWidth: 1 },
+  statusBanner: { flexDirection: 'row', alignItems: 'center', padding: 12, borderRadius: 20, borderWidth: 1 },
   statusBannerActive: { backgroundColor: 'rgba(16, 185, 129, 0.1)', borderColor: 'rgba(16, 185, 129, 0.2)' },
   statusBannerPending: { backgroundColor: 'rgba(245, 158, 11, 0.1)', borderColor: 'rgba(245, 158, 11, 0.2)' },
   statusBannerTitle: { fontSize: 13, fontWeight: 'bold' },
-  apiBox: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.bgSecondary, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, borderWidth: 1, borderColor: colors.glassBorder },
+  apiBox: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.bgSecondary, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 10, borderWidth: 1, borderColor: colors.glassBorder },
   apiBoxLabel: { fontSize: 9, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 2 },
   apiBoxValue: { fontSize: 11, fontFamily: 'monospace', color: colors.textPrimary },
-  testCard: { backgroundColor: colors.bgSecondary, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: colors.glassBorder },
+  testCard: { backgroundColor: colors.glass, ...shadows.glass, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: colors.glassBorder },
   testCardTitle: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 12 },
   inputLabel: { fontSize: 10, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 4 },
-  textInput: { backgroundColor: colors.bgPrimary, borderColor: colors.glassBorder, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, fontSize: 13, color: colors.textPrimary, borderWidth: 1 },
-  testBtn: { backgroundColor: colors.accentPrimary, paddingVertical: 10, borderRadius: 10, alignItems: 'center', marginTop: 4 },
+  textInput: { backgroundColor: colors.bgSecondary, borderColor: colors.glassBorder, borderRadius: 16, paddingHorizontal: 10, paddingVertical: 8, fontSize: 13, color: colors.textPrimary, borderWidth: 1 },
+  testBtn: { backgroundColor: colors.accentFill, paddingVertical: 10, borderRadius: 10, alignItems: 'center', marginTop: 4 },
   testBtnText: { color: '#fff', fontSize: 12, fontWeight: 'bold' },
   activeSessionsLabel: { fontSize: 10, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.5 },
-  activeSessionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.bgPrimary, borderRadius: 8, padding: 10 },
+  activeSessionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.bgSecondary, borderRadius: 16, padding: 10 },
   activeSessionDesc: { fontSize: 12, fontWeight: 'bold', color: colors.textPrimary },
   activeSessionAmount: { fontSize: 11, color: colors.textSecondary, marginTop: 2 },
-  qrIconBtn: { padding: 6, backgroundColor: colors.bgSecondary, borderRadius: 6, borderWidth: 1, borderColor: colors.glassBorder },
-  docsLinkBtn: { paddingVertical: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.glassBorder, alignItems: 'center', backgroundColor: colors.bgSecondary },
+  qrIconBtn: { padding: 6, backgroundColor: colors.glass, ...shadows.glass, borderRadius: 14, borderWidth: 1, borderColor: colors.glassBorder },
+  docsLinkBtn: { paddingVertical: 12, borderRadius: 20, borderWidth: 1, borderColor: colors.glassBorder, alignItems: 'center', backgroundColor: colors.bgSecondary },
   docsLinkBtnText: { fontSize: 13, fontWeight: 'bold', color: colors.textPrimary },
   qrModalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.8)', justifyContent: 'center', alignItems: 'center', padding: 20 },
   qrModalContent: { backgroundColor: colors.bgPrimary, borderRadius: 24, padding: 20, width: '100%', maxWidth: 340, borderWidth: 1, borderColor: colors.glassBorder },
@@ -767,6 +798,6 @@ const createStyles = (colors: any) => StyleSheet.create({
   qrModalSubtitle: { fontSize: 12, color: colors.textSecondary },
   closeBtn: { padding: 4 },
   qrCodeWrapper: { backgroundColor: '#fff', padding: 16, borderRadius: 16, alignSelf: 'center', marginBottom: 16 },
-  qrInfoBox: { flexDirection: 'row', gap: 8, backgroundColor: 'rgba(139, 92, 246, 0.05)', padding: 12, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(139, 92, 246, 0.1)' },
+  qrInfoBox: { flexDirection: 'row', gap: 8, backgroundColor: 'rgba(139, 92, 246, 0.05)', padding: 12, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(139, 92, 246, 0.1)' },
   qrInfoText: { flex: 1, fontSize: 11, color: colors.textSecondary, lineHeight: 16 }
 });

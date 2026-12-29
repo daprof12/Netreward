@@ -1,3 +1,4 @@
+import { ModalFrame } from '@/components/ui/Modal';
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useParams, Link, useNavigate } from 'react-router-dom';
@@ -53,7 +54,7 @@ export default function DeviceDetail() {
   const [filterCategory, setFilterCategory] = useState<string>('All');
   const [filterISP, setFilterISP] = useState<string>('All');
   const [filterStatus, setFilterStatus] = useState<string>('All');
-  const { data: stats } = useUserDeviceStats(timeFilter);
+  const { data: stats } = useUserDeviceStats(timeFilter, deviceId);
   const currentData = stats?.chartData || [];
   const summary = stats?.summary || { totalData: 0, totalNrt: 0 };
 
@@ -69,7 +70,7 @@ export default function DeviceDetail() {
     if (n.includes('stream') || n.includes('netflix') || n.includes('spotify') || n.includes('youtube')) return 'Streaming';
     if (n.includes('game') || n.includes('play')) return 'Gaming';
     if (n.includes('social') || n.includes('chat') || n.includes('message')) return 'Social';
-    if (n.includes('ai') || n.includes('gpt') || n.includes('cloud')) return 'AI Service';
+    if (n.includes('ai') || n.includes('gpt') || n.includes('cloud')) return 'SaaS';
     if (n.includes('browse') || n.includes('web') || n.includes('chrome') || n.includes('safari')) return 'Browsing';
     return 'Other';
   };
@@ -83,12 +84,6 @@ export default function DeviceDetail() {
     if (filterCategory !== 'All' && getCategoryForApp(app.app_name || '') !== filterCategory) return false;
     return true;
   });
-
-  const [claimedIds, setClaimedIds] = useState<Set<string>>(new Set());
-
-  const handleClaim = (appId: string) => {
-    setClaimedIds(prev => new Set(prev).add(appId));
-  };
 
   const totalNrt = filteredApps.reduce((sum, a) => sum + Number(a.nrt_earned || 0), 0);
 
@@ -109,7 +104,7 @@ export default function DeviceDetail() {
     >
       {/* Header */}
       <div className="flex items-center gap-3">
-        <button
+        <button aria-label="Back"
           onClick={() => navigate(-1)}
           className="p-2 bg-bg-secondary rounded-full hover:bg-glass-bg transition-colors"
         >
@@ -255,24 +250,10 @@ export default function DeviceDetail() {
       {/* Filter Modal */}
       <AnimatePresence>
         {showFilters && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[100] flex items-end justify-center bg-black/40 backdrop-blur-sm"
-            onClick={() => setShowFilters(false)}
-          >
-            <motion.div
-              initial={{ y: 300 }}
-              animate={{ y: 0 }}
-              exit={{ y: 300 }}
-              transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="w-full max-w-md glass rounded-t-[24px] p-5 border-t border-glass-border space-y-5"
-              onClick={(e) => e.stopPropagation()}
-            >
+          <ModalFrame onClose={() => setShowFilters(false)} position="bottom" className="w-full max-w-md glass rounded-t-[24px] p-5 border-t border-glass-border space-y-5 overflow-y-auto max-h-[92dvh]">
               <div className="flex justify-between items-center">
                 <h3 className="font-bold text-lg">Filters</h3>
-                <button onClick={() => setShowFilters(false)} className="p-1.5 bg-bg-secondary rounded-full">
+                <button aria-label="Close" onClick={() => setShowFilters(false)} className="p-1.5 bg-bg-secondary rounded-full">
                   <X size={16} />
                 </button>
               </div>
@@ -353,15 +334,13 @@ export default function DeviceDetail() {
                   Apply
                 </button>
               </div>
-            </motion.div>
-          </motion.div>
+            </ModalFrame>
         )}
       </AnimatePresence>
 
       {/* App Usage List */}
       <div className="space-y-3">
         {filteredApps.map((app, i) => {
-          const isClaimed = claimedIds.has(app.campaign_id);
           const { icon: AppIcon, color: iconColor } = getAppIcon(app.app_name);
           const appStatus = (dynamicStatus === 'offline')
             ? 'offline'
@@ -428,15 +407,15 @@ export default function DeviceDetail() {
                 </div>
                 <div className="flex items-center gap-3 shrink-0">
                   <span className="flex items-center gap-1">
-                    <ArrowDownToLine size={10} className="text-accent-primary" /> {app.total_data_gb ? (app.total_data_gb * 0.8).toFixed(6) : '0.00'} GB
+                    <ArrowDownToLine size={10} className="text-accent-primary" /> {app.gb_down.toFixed(6)} GB
                   </span>
                   <span className="flex items-center gap-1">
-                    <ArrowUpFromLine size={10} className="text-[#a78bfa]" /> {app.total_data_gb ? (app.total_data_gb * 0.2).toFixed(6) : '0.00'} GB
+                    <ArrowUpFromLine size={10} className="text-[#a78bfa]" /> {app.gb_up.toFixed(6)} GB
                   </span>
                 </div>
               </div>
 
-              {/* Bottom Row: Total + NRT + Claim */}
+              {/* Total and NRT. Rewards are claimed for all campaigns at once, from Home or Campaigns. */}
               <div className="flex items-center justify-between pt-1 border-t border-glass-border/50">
                 <div className="flex items-center gap-4">
                   <div>
@@ -448,17 +427,6 @@ export default function DeviceDetail() {
                     <p className="text-sm font-bold text-accent-primary"><NrtAmount value={app.nrt_earned} /></p>
                   </div>
                 </div>
-                <motion.button
-                  whileTap={!isClaimed ? { scale: 0.95 } : {}}
-                  disabled={isClaimed}
-                  onClick={() => handleClaim(app.campaign_id)}
-                  className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${isClaimed
-                      ? 'bg-bg-secondary text-text-secondary border border-glass-border'
-                      : 'bg-accent-primary text-primary-foreground shadow-md shadow-accent-primary/20'
-                    }`}
-                >
-                  {isClaimed ? 'Claimed ✓' : 'Claim'}
-                </motion.button>
               </div>
             </motion.div>
           );

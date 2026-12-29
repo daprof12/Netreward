@@ -1,294 +1,191 @@
-import { useState, useEffect, useCallback } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import {
-  Wallet, Clock, ShieldCheck, Users, ArrowUpRight, ArrowDownLeft,
-  CheckCircle2, AlertCircle, ExternalLink, RefreshCw, Loader2,
-  Banknote, TrendingUp, XCircle, DollarSign
-} from 'lucide-react';
-import { adminTreasuryApi } from '@/lib/adminApi';
-import { useToastStore } from '@/stores/useToastStore';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { AlertTriangle, ArrowLeftRight, Banknote, CheckCircle2, LayoutDashboard, Pencil, Plus, RefreshCw, Send, Settings2 } from 'lucide-react';
+import { TimeChart, type Series } from '@/components/admin/MoneyOverview';
+import Forms, { type Dialog } from '@/components/admin/treasury/Forms';
+import Movements from '@/components/admin/treasury/Movements';
+import Payouts from '@/components/admin/treasury/Payouts';
 import { usePageTitle } from '@/hooks/usePageTitle';
+import { useLive } from '@/lib/liveSync';
+import { SOURCES, cash, daysAgo, dollars, message, nrt, treasuryApi, ui, when, type CashAccount, type Treasury } from '@/lib/treasury';
+import { useCan } from '@/stores/useAdminAccess';
 
-type Tab = 'overview' | 'liquidity' | 'audits';
+const TABS = [['overview', 'Overview', LayoutDashboard], ['accounts', 'Cash accounts', Banknote], ['movements', 'Movements', ArrowLeftRight], ['payouts', 'Payouts', Send]] as const;
+const FLOW: Series[] = [{ key: 'in', name: 'Came back', color: '#059669' }, { key: 'out', name: 'Went out', color: '#eb6834' }];
+const PERIODS = [[30, '30 days'], [90, '90 days'], [365, '1 year']] as const;
+const many = (n: number, one: string, more: string) => `${n.toLocaleString()} ${n === 1 ? one : more}`;
 
+/** The NRT reserve, the cash to pay people with, and everything that moved. */
 export default function AdminTreasury() {
-  usePageTitle('Admin — Treasury');
-  const { showToast } = useToastStore();
-  const [tab, setTab] = useState<Tab>('overview');
-  const [loading, setLoading] = useState(true);
-  const [treasury, setTreasury] = useState<any>(null);
-  const [gateways, setGateways] = useState<any[]>([]);
-  const [audits, setAudits] = useState<any[]>([]);
-  const [withdrawals, setWithdrawals] = useState<any[]>([]);
+  usePageTitle('Admin: Treasury');
+  const [q, setQ] = useSearchParams();
+  const tab = TABS.find(t => t[0] === q.get('tab'))?.[0] ?? 'overview';
+  const [days, setDays] = useState(30);
+  const [data, setData] = useState<Treasury | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(true);
+  const [version, setVersion] = useState(0);
+  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const owner = useCan('owner');
+  const turn = useRef(0);
 
-  const fetchAll = useCallback(async () => {
-    setLoading(true);
-    try {
-      const [t, g, a, w] = await Promise.all([
-        adminTreasuryApi.fetchTreasuryBalance().catch(() => null),
-        adminTreasuryApi.fetchGatewayLiquidity().catch(() => []),
-        adminTreasuryApi.fetchPayoutAudits(25).catch(() => []),
-        adminTreasuryApi.fetchRecentWithdrawals(25).catch(() => []),
-      ]);
-      setTreasury(t);
-      setGateways(g);
-      setAudits(a);
-      setWithdrawals(w);
-    } catch (e: any) {
-      showToast('Failed to load treasury data', 'error');
-    } finally {
-      setLoading(false);
-    }
-  }, [showToast]);
-
-  useEffect(() => { fetchAll(); }, [fetchAll]);
-
-  const nrtBal = treasury?.nrt_balance ?? 0;
-  const totalFiat = gateways.reduce((s, g) => s + (g.fiat_balance || 0), 0);
-  const pendingW = withdrawals.filter(w => w.status === 'pending').length;
-  const processedW = withdrawals.filter(w => w.status === 'processed').length;
-
-  const stats = [
-    { label: 'NRT Reserve', value: Number(nrtBal).toLocaleString(undefined, { maximumFractionDigits: 7 }) + ' NRT', icon: Wallet, color: 'bg-emerald-500/10 text-emerald-400' },
-    { label: 'Fiat Liquidity', value: '$' + Number(totalFiat).toLocaleString(undefined, { maximumFractionDigits: 2 }), icon: Banknote, color: 'bg-blue-500/10 text-blue-400' },
-    { label: 'Pending Payouts', value: String(pendingW), icon: Clock, color: 'bg-amber-500/10 text-amber-400' },
-    { label: 'Processed', value: String(processedW), icon: CheckCircle2, color: 'bg-purple-500/10 text-purple-400' },
-  ];
-
-  const statusBadge = (s: string) => {
-    const m: Record<string, string> = {
-      success: 'bg-emerald-500/10 text-emerald-400', processed: 'bg-emerald-500/10 text-emerald-400',
-      pending: 'bg-amber-500/10 text-amber-400', liquidity_failed: 'bg-red-500/10 text-red-400',
-      failed: 'bg-red-500/10 text-red-400', rejected: 'bg-zinc-500/10 text-zinc-400',
-      active: 'bg-emerald-500/10 text-emerald-400', inactive: 'bg-zinc-500/10 text-zinc-400',
-    };
-    return m[s] || 'bg-zinc-500/10 text-zinc-400';
-  };
-
-  const fmt = (n: number, d = 2) => Number(n).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 7 });
-  const fmtDate = (d: string) => d ? new Date(d).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
+  const load = useCallback(async () => {
+    const mine = ++turn.current;
+    setBusy(true);
+    try { const d = await treasuryApi.overview(days); if (mine === turn.current) { setData(d); setError(''); } }
+    catch (e) { if (mine === turn.current) setError(message(e)); }
+    finally { if (mine === turn.current) setBusy(false); }
+  }, [days]);
+  useEffect(() => { void load(); }, [load]);
+  const again = () => { void load(); setVersion(v => v + 1); };
+  useLive(['withdrawal_requests', 'transactions', 'waitlist_pre_purchases'], again);
+  useEffect(() => { document.getElementById(`tab-${tab}`)?.scrollIntoView({ block: 'nearest', inline: 'center' }); }, [tab]);
+  const keys = (e: React.KeyboardEvent) => { const i = TABS.findIndex(t => t[0] === tab), n = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : -1; if (TABS[n]) { setQ({ tab: TABS[n][0] }); document.getElementById(`tab-${TABS[n][0]}`)?.focus(); } };
 
   return (
-    <motion.div className="space-y-6" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-black text-text-primary flex items-center gap-2">
-            <ShieldCheck className="w-6 h-6 text-accent-primary" />
-            Treasury Management
-          </h1>
-          <p className="text-sm text-text-secondary mt-1">NRT reserves, fiat liquidity pools, and payout audits</p>
+    <div className="max-w-7xl mx-auto space-y-5">
+      <div className="flex items-start justify-between gap-4">
+        <div><h1 className="text-2xl font-black">Treasury Management</h1><p className="text-sm text-text-secondary mt-1">What NetReward holds, what it still has to pay, and everything that moved.</p></div>
+        <button className={`${ui.soft} shrink-0`} onClick={again} disabled={busy} aria-label="Load again"><RefreshCw size={16} className={busy ? 'animate-spin' : ''} /><span className="hidden sm:inline">Refresh</span></button>
+      </div>
+      <div role="tablist" aria-label="Treasury" onKeyDown={keys} className="flex gap-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none] border-b border-glass-border -mx-4 px-4 md:mx-0 md:px-0">
+        {TABS.map(([k, l, I]) => <button key={k} id={`tab-${k}`} role="tab" aria-selected={tab === k} tabIndex={tab === k ? 0 : -1} onClick={() => setQ({ tab: k })} className={`flex items-center gap-2 min-h-12 px-3 text-sm font-bold whitespace-nowrap border-b-2 ${tab === k ? 'border-accent-primary text-text-primary' : 'border-transparent text-text-secondary hover:text-text-primary'}`}><I size={16} />{l}</button>)}
+      </div>
+      {error && <div role="alert" className="flex flex-wrap items-center gap-3 p-4 rounded-xl border border-red-500/40 bg-red-500/10 text-sm"><span className="flex-1 min-w-52">{error}{data && ' The figures below are from before.'}</span><button className="font-bold underline min-h-11" onClick={again}>Try again</button></div>}
+      <div role="tabpanel" aria-labelledby={`tab-${tab}`}>
+        {tab === 'movements' ? <Movements accounts={data?.accounts ?? []} account={q.get('account') ?? ''} setAccount={v => setQ(v ? { tab: 'movements', account: v } : { tab: 'movements' })} version={version} />
+          : tab === 'payouts' ? <Payouts version={version} />
+          : !data ? !error && <div className="space-y-4" aria-label="Loading">{[0, 1, 2].map(i => <div key={i} className={`${ui.card} h-40 animate-pulse`} />)}</div>
+          : tab === 'accounts' ? <Accounts d={data} open={setDialog} /> : <Overview d={data} owner={owner} days={days} setDays={setDays} open={setDialog} />}
+      </div>
+      <Forms dialog={dialog} reserve={data?.reserve ?? null} close={() => setDialog(null)} saved={again} />
+    </div>
+  );
+}
+
+const Row = ({ label, note, value, to }: { label: string; note?: ReactNode; value: ReactNode; to?: string }) => {
+  const body = <><span className="text-sm min-w-0">{label}{note && <span className="block text-xs text-text-secondary">{note}</span>}</span><span className="font-bold text-sm text-right tabular-nums">{value}</span></>;
+  const look = 'flex items-start justify-between gap-4 py-3 border-t border-glass-border first:border-0 first:pt-0 last:pb-0';
+  return to ? <Link to={to} className={`${look} hover:underline`}>{body}</Link> : <div className={look}>{body}</div>;
+};
+
+/** What an admin should act on, most serious first. */
+function alerts(d: Treasury) {
+  const list: { text: string; more: string; to: string; go: string; bad: boolean }[] = [];
+  const due = d.due.waitlist + d.due.prizes + d.due.creators, r = d.reserve;
+  if (!r) list.push({ bad: true, text: 'There is no NRT reserve', more: 'Purchases and rewards cannot be paid out.', to: '/admin/config/token', go: 'Token Config' });
+  else if (due > r.nrt) list.push({ bad: true, text: 'The reserve is too small', more: `It still has to pay ${nrt(due)}, and holds ${nrt(r.nrt)}.`, to: '?tab=movements&account=nrt', go: 'See what moved' });
+  else if (r.lowAt && r.nrt < r.lowAt) list.push({ bad: false, text: 'The NRT reserve runs low', more: `${nrt(r.nrt)} left. Your limit is ${nrt(r.lowAt)}.`, to: '?tab=movements&account=nrt', go: 'See what moved' });
+  for (const c of d.cash) if (c.waiting > c.have) list.push({ bad: true, text: `Not enough ${c.currency} for the waiting withdrawals`, more: `${cash(c.waiting - c.have, c.currency)} is missing for ${many(c.requests, 'request', 'requests')}.`, to: '?tab=accounts', go: 'Cash accounts' });
+  for (const a of d.accounts) if (a.counted && a.lowAt && a.balance < a.lowAt) list.push({ bad: false, text: `${a.name} in ${a.currency} runs low`, more: `${cash(a.balance, a.currency)} left. Your limit is ${cash(a.lowAt, a.currency)}.`, to: '?tab=accounts', go: 'Cash accounts' });
+  if (d.waiting.since && Date.now() - +new Date(d.waiting.since) > 3 * 864e5) list.push({ bad: false, text: 'A withdrawal waits for more than 3 days', more: `Asked ${daysAgo(d.waiting.since)}.`, to: '/admin/withdrawals', go: 'Decide it' });
+  return list.sort((a, b) => +b.bad - +a.bad);
+}
+
+function lasts(d: Treasury, free: number) {
+  if (!(d.spent30 > 0)) return 'Nothing was paid from it in the last 30 days.';
+  const n = free / (d.spent30 / 30);
+  return n > 3650 ? 'At the pace of the last 30 days it lasts for more than 10 years.' : `At the pace of the last 30 days it lasts for about ${n >= 730 ? `${Math.round(n / 365)} years` : n >= 60 ? `${Math.round(n / 30)} months` : many(Math.max(0, Math.round(n)), 'day', 'days')}.`;
+}
+
+function Overview({ d, owner, days, setDays, open }: { d: Treasury; owner: boolean; days: number; setDays: (n: number) => void; open: (x: Dialog) => void }) {
+  const r = d.reserve, due = d.due.waitlist + d.due.prizes + d.due.creators, free = Math.max(0, (r?.nrt ?? 0) - due), list = alerts(d);
+  const people = d.held.wallets + d.held.unclaimed + d.held.campaigns + d.held.trades + d.held.withdrawals;
+  const part = r?.nrt ? Math.min(100, (due / r.nrt) * 100) : 0;
+  const known = d.cash.filter(c => c.usd != null), total = known.reduce((s, c) => s + Number(c.usd), 0), unknown = d.cash.filter(c => c.usd == null && c.have > 0).map(c => c.currency);
+  const time = (at: string) => new Date(at).toLocaleDateString([], d.unit === 'month' ? { month: 'short', year: '2-digit' } : { day: 'numeric', month: 'short' });
+  return (
+    <div className="space-y-5">
+      {list.length ? (
+        <ul className="space-y-2" aria-label="Needs attention">{list.map(a => (
+          <li key={a.text} className={`flex flex-wrap items-center gap-x-3 gap-y-1 p-4 rounded-xl border text-sm ${a.bad ? 'border-red-500/40 bg-red-500/10' : 'border-amber-500/40 bg-amber-500/10'}`}>
+            <AlertTriangle size={18} className={`shrink-0 ${a.bad ? ui.bad : ui.warn}`} /><span className="flex-1 min-w-52"><b>{a.text}</b><span className="block">{a.more}</span></span><Link to={a.to} className="font-bold underline py-2">{a.go}</Link>
+          </li>))}</ul>
+      ) : <p className={`flex items-center gap-2 text-sm font-bold ${ui.good}`}><CheckCircle2 size={18} />Everything that has to be paid is covered.</p>}
+
+      <div className="grid lg:grid-cols-3 gap-5">
+        <section className={`${ui.card} p-5 lg:col-span-2`} aria-label="NRT reserve">
+          <h2 className="text-sm text-text-secondary">NRT reserve</h2>
+          <p className="text-3xl md:text-4xl font-black mt-1 tabular-nums break-words">{r ? nrt(r.nrt) : 'None'}</p>
+          <p className="text-sm text-text-secondary mt-1">{r && d.rate > 0 && <>About {dollars(r.nrt * d.rate)} at the price in the app. </>}{r && <>Last changed {when(r.updated)}.</>}</p>
+          <div className="mt-5 h-2.5 rounded-full bg-emerald-600 overflow-hidden flex" role="img" aria-label={`${part.toFixed(part < 1 ? 2 : 0)}% of the reserve still has to be paid`}>{due > 0 && <span className="h-full bg-orange-500 border-r-2 border-bg-card min-w-1.5" style={{ width: `${part}%` }} />}</div>
+          <div className="grid sm:grid-cols-2 gap-4 mt-4 text-sm">
+            <div><p className="flex items-center gap-2 text-text-secondary"><span className="w-2.5 h-2.5 rounded-sm bg-orange-500" />Still to pay</p><p className="font-bold tabular-nums">{nrt(due)}</p><p className="text-xs text-text-secondary">{due ? ([['waitlist purchases', d.due.waitlist], ['leaderboard prizes', d.due.prizes], ['creators', d.due.creators]] as const).filter(x => x[1] > 0).map(x => `${x[0]} ${nrt(x[1])}`).join(', ') : 'No open waitlist purchases, prizes or creator payments.'}</p></div>
+            <div><p className="flex items-center gap-2 text-text-secondary"><span className="w-2.5 h-2.5 rounded-sm bg-emerald-600" />Free</p><p className="font-bold tabular-nums">{nrt(free)}</p><p className="text-xs text-text-secondary">{lasts(d, free)}</p></div>
+          </div>
+          <div className="flex flex-wrap gap-2 mt-5">
+            {owner && r && <button className={ui.soft} onClick={() => open({ kind: 'reserve' })}><Pencil size={16} />Correct balance</button>}
+            {r && <button className={ui.soft} onClick={() => open({ kind: 'limit', account: null })}><Settings2 size={16} />{r.lowAt ? `Warns below ${nrt(r.lowAt)}` : 'Set a warning'}</button>}
+          </div>
+          <p className="text-xs text-text-secondary mt-4">This is the count that the app keeps. It is not read from the Solana wallet, so compare the two now and then.{d.mint && <> <a className="underline font-bold" href={`https://explorer.solana.com/address/${encodeURIComponent(d.mint)}`} target="_blank" rel="noopener noreferrer">See the token on Solana</a></>}</p>
+        </section>
+
+        <section className={`${ui.card} p-5`} aria-label="NRT that belongs to people">
+          <h2 className="font-bold">NRT that belongs to people</h2>
+          <p className="text-2xl font-black mt-1 mb-4 tabular-nums break-words">{nrt(people)}</p>
+          <Row label="In wallets" value={nrt(d.held.wallets)} to="/admin/wallets" />
+          <Row label="In campaign budgets" value={nrt(d.held.campaigns)} to="/admin/campaigns" />
+          <Row label="Held for P2P trades" value={nrt(d.held.trades)} to="/admin/p2p" />
+          <Row label="Waiting withdrawals" note={d.waiting.since ? `${many(d.waiting.count, 'request', 'requests')}, oldest asked ${daysAgo(d.waiting.since)}` : 'None'} value={nrt(d.held.withdrawals)} to="/admin/withdrawals" />
+          <Row label="Earned, not collected" value={nrt(d.held.unclaimed)} />
+        </section>
+      </div>
+
+      <section className={`${ui.card} p-5`} aria-label="Cash">
+        <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
+          <div><h2 className="font-bold">Cash for payouts</h2><p className="text-sm text-text-secondary">{known.length > 0 && <>Together about {dollars(total)}. </>}{unknown.length > 0 && `Without ${unknown.join(', ')}, which has no exchange rate.`}</p></div>
+          <Link to="?tab=accounts" className={ui.soft}>Cash accounts</Link>
         </div>
-        <button onClick={fetchAll} className="p-2 bg-bg-secondary rounded-lg hover:bg-glass-border transition-colors text-text-secondary" title="Refresh">
-          {loading ? <Loader2 size={20} className="animate-spin" /> : <RefreshCw size={20} />}
-        </button>
+        {d.cash.length ? <ul className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">{d.cash.map(c => {
+          const short = c.waiting > c.have;
+          return <li key={c.currency} className={`p-4 rounded-xl border ${short ? 'border-red-500/40 bg-red-500/5' : 'border-glass-border bg-bg-secondary/50'}`}>
+            <p className="text-xl font-black tabular-nums break-words">{cash(c.have, c.currency)}</p>
+            <p className="text-xs text-text-secondary">{many(c.accounts, 'account', 'accounts')}{c.usd != null && c.currency !== 'USD' && `, about ${dollars(c.usd)}`}</p>
+            <p className={`mt-3 flex items-start gap-1.5 text-sm ${short ? `font-bold ${ui.bad}` : 'text-text-secondary'}`}>{short ? <AlertTriangle size={16} className="mt-0.5 shrink-0" /> : <CheckCircle2 size={16} className={`mt-0.5 shrink-0 ${ui.good}`} />}{!c.requests ? 'No withdrawals wait' : short ? `${cash(c.waiting - c.have, c.currency)} missing` : `${cash(c.waiting, c.currency)} waits, and is covered`}</p>
+          </li>;
+        })}</ul> : <p className="text-sm text-text-secondary">No cash account yet. One is made by itself with the first payment, or you add one.</p>}
+      </section>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+        <h2 className="text-lg font-bold">What moved</h2>
+        <div className="flex gap-1 p-1 rounded-xl bg-bg-secondary border border-glass-border" role="group" aria-label="Period">{PERIODS.map(([n, l]) => <button key={n} aria-pressed={days === n} onClick={() => setDays(n)} className={`min-h-9 px-3 rounded-lg text-sm font-bold ${days === n ? 'bg-accent-primary text-white' : 'text-text-secondary hover:text-text-primary'}`}>{l}</button>)}</div>
       </div>
-
-      {/* Stats */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {stats.map((s, i) => (
-          <motion.div key={s.label} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.08 }}
-            className="glass p-5 rounded-2xl border border-glass-border">
-            <div className={`w-10 h-10 rounded-full ${s.color} flex items-center justify-center mb-3`}>
-              <s.icon size={20} />
-            </div>
-            <p className="text-[10px] text-text-secondary font-bold uppercase tracking-wider">{s.label}</p>
-            <h3 className="text-xl font-black text-text-primary mt-1">{loading ? '—' : s.value}</h3>
-          </motion.div>
-        ))}
+      <div className="grid lg:grid-cols-3 gap-5">
+        <div className="lg:col-span-2 min-w-0"><TimeChart title="NRT in and out of the reserve" note="Without corrections by hand" to="?tab=movements&account=nrt" series={FLOW} data={d.series.map(s => ({ ...s, time: time(s.at) }))} kind="line" empty="Nothing moved in this period" /></div>
+        <div className="space-y-5 min-w-0">
+          <section className={`${ui.card} p-5`} aria-label="Why the reserve changed">
+            <h2 className="font-bold mb-3">Why the reserve changed</h2>
+            {d.sources.length ? d.sources.map(s => <Row key={s.source} label={SOURCES[s.source] ?? s.source} note={many(s.count, 'time', 'times')} value={(s.nrt > 0 ? '+' : '−') + nrt(Math.abs(s.nrt))} />) : <p className="text-sm text-text-secondary">Nothing in this period.</p>}
+          </section>
+          <section className={`${ui.card} p-5`} aria-label="Who can approve payouts">
+            <h2 className="font-bold">Who can approve payouts</h2>
+            <p className="text-sm text-text-secondary mt-1">{d.approvers.length === 1 ? 'One admin, for any amount.' : `${d.approvers.length} admins, each alone and for any amount.`}</p>
+            <p className="text-sm mt-2 break-words">{d.approvers.slice(0, 8).join(', ')}{d.approvers.length > 8 && ` and ${d.approvers.length - 8} more`}</p>
+            {owner && <Link to="/admin/roles" className="inline-block mt-2 text-sm font-bold underline">Admin Roles</Link>}
+          </section>
+        </div>
       </div>
+    </div>
+  );
+}
 
-      {/* Tabs */}
-      <div className="flex gap-1 p-1 bg-bg-secondary rounded-xl w-fit border border-glass-border">
-        {(['overview', 'liquidity', 'audits'] as Tab[]).map(t => (
-          <button key={t} onClick={() => setTab(t)}
-            className={`px-5 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition-all ${tab === t ? 'bg-accent-primary text-white shadow-sm' : 'text-text-secondary hover:text-text-primary'}`}>
-            {t}
-          </button>
-        ))}
-      </div>
-
-      {/* Tab Content */}
-      {loading ? (
-        <div className="flex items-center justify-center py-20"><Loader2 className="animate-spin text-text-secondary" size={32} /></div>
-      ) : (
-        <AnimatePresence mode="wait">
-          {tab === 'overview' && (
-            <motion.div key="overview" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              {/* Recent Withdrawals */}
-              <div className="lg:col-span-2 bg-bg-card border border-glass-border rounded-xl overflow-hidden">
-                <div className="px-4 py-3 border-b border-glass-border flex items-center justify-between">
-                  <h2 className="text-xs font-bold text-text-primary uppercase tracking-wider">Recent Withdrawal Requests</h2>
-                  <span className="text-[10px] text-text-secondary">{withdrawals.length} total</span>
-                </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead><tr className="bg-bg-secondary border-b border-glass-border">
-                      {['User', 'NRT', 'Fiat', 'Status', 'Date'].map(h => (
-                        <th key={h} className="text-left px-4 py-2.5 text-[10px] font-bold text-text-secondary uppercase tracking-wider">{h}</th>
-                      ))}
-                    </tr></thead>
-                    <tbody className="divide-y divide-glass-border">
-                      {withdrawals.length === 0 ? (
-                        <tr><td colSpan={5} className="text-center py-10 text-text-secondary">No withdrawal requests yet</td></tr>
-                      ) : withdrawals.map(w => (
-                        <tr key={w.id} className="hover:bg-bg-secondary/50 transition-colors">
-                          <td className="px-4 py-3">
-                            <p className="text-text-primary font-medium text-xs">{w.users?.display_name || w.users?.email || '—'}</p>
-                          </td>
-                          <td className="px-4 py-3 font-bold text-text-primary">{fmt(w.amount_nrt)}</td>
-                          <td className="px-4 py-3 text-text-secondary">{w.currency} {fmt(w.amount_fiat)}</td>
-                          <td className="px-4 py-3">
-                            <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${statusBadge(w.status)}`}>{w.status}</span>
-                          </td>
-                          <td className="px-4 py-3 text-text-secondary text-xs">{fmtDate(w.created_at)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-
-              {/* Sidebar cards */}
-              <div className="space-y-4">
-                <div className="glass p-5 rounded-2xl border border-glass-border bg-gradient-to-br from-accent-primary/5 to-transparent">
-                  <h3 className="text-sm font-black text-text-primary flex items-center gap-2 mb-4">
-                    <TrendingUp className="w-4 h-4 text-accent-primary" /> Reserve Health
-                  </h3>
-                  <div className="space-y-3">
-                    <div className="flex justify-between text-xs">
-                      <span className="text-text-secondary">NRT Balance</span>
-                      <span className="text-text-primary font-bold">{fmt(nrtBal, 0)} NRT</span>
-                    </div>
-                    <div className="flex justify-between text-xs">
-                      <span className="text-text-secondary">Last Updated</span>
-                      <span className="text-text-primary font-medium">{fmtDate(treasury?.updated_at)}</span>
-                    </div>
-                    <div className="flex justify-between text-xs">
-                      <span className="text-text-secondary">Status</span>
-                      <span className={`font-bold ${nrtBal > 100000 ? 'text-emerald-400' : nrtBal > 10000 ? 'text-amber-400' : 'text-red-400'}`}>
-                        {nrtBal > 100000 ? 'OPTIMAL' : nrtBal > 10000 ? 'LOW' : 'CRITICAL'}
-                      </span>
-                    </div>
-                    <div className="pt-3 border-t border-glass-border">
-                      <p className="text-[10px] text-text-secondary uppercase font-bold mb-2">Network</p>
-                      <div className="flex items-center justify-between p-2.5 bg-bg-secondary rounded-xl">
-                        <span className="text-xs font-mono text-text-secondary">Solana Mainnet-Beta</span>
-                        <ExternalLink className="w-3 h-3 text-text-secondary" />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="glass p-5 rounded-2xl border border-glass-border">
-                  <h3 className="text-sm font-black text-text-primary flex items-center gap-2 mb-3">
-                    <AlertCircle className="w-4 h-4 text-amber-400" /> Governance
-                  </h3>
-                  <p className="text-xs text-text-secondary leading-relaxed">
-                    All treasury movements above <span className="text-text-primary font-bold">10,000 NRT</span> require multi-sig approval. Automated payouts route through the gateway liquidity pool.
-                  </p>
-                </div>
-              </div>
-            </motion.div>
-          )}
-
-          {tab === 'liquidity' && (
-            <motion.div key="liquidity" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-              <div className="bg-bg-card border border-glass-border rounded-xl overflow-hidden">
-                <div className="px-4 py-3 border-b border-glass-border">
-                  <h2 className="text-xs font-bold text-text-primary uppercase tracking-wider">Gateway Liquidity Pools</h2>
-                </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead><tr className="bg-bg-secondary border-b border-glass-border">
-                      {['Provider', 'Currency', 'Fiat Balance', 'Status', 'Last Funded', 'Actions'].map(h => (
-                        <th key={h} className="text-left px-4 py-2.5 text-[10px] font-bold text-text-secondary uppercase tracking-wider">{h}</th>
-                      ))}
-                    </tr></thead>
-                    <tbody className="divide-y divide-glass-border">
-                      {gateways.length === 0 ? (
-                        <tr><td colSpan={6} className="text-center py-10 text-text-secondary">No gateways configured</td></tr>
-                      ) : gateways.map(g => (
-                        <tr key={g.id} className="hover:bg-bg-secondary/50 transition-colors">
-                          <td className="px-4 py-3">
-                            <div className="flex items-center gap-2">
-                              <div className="w-8 h-8 rounded-full bg-bg-secondary flex items-center justify-center border border-glass-border">
-                                <DollarSign size={14} className="text-text-secondary" />
-                              </div>
-                              <span className="font-bold text-text-primary">{g.provider_name}</span>
-                            </div>
-                          </td>
-                          <td className="px-4 py-3 font-mono text-text-secondary">{g.currency}</td>
-                          <td className="px-4 py-3 font-bold text-text-primary">{fmt(g.fiat_balance)}</td>
-                          <td className="px-4 py-3">
-                            <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${statusBadge(g.status)}`}>{g.status}</span>
-                          </td>
-                          <td className="px-4 py-3 text-text-secondary text-xs">{fmtDate(g.last_funded_at)}</td>
-                          <td className="px-4 py-3">
-                            <button
-                              onClick={async () => {
-                                const newStatus = g.status === 'active' ? 'inactive' : 'active';
-                                try {
-                                  await adminTreasuryApi.updateGatewayLiquidity(g.id, { status: newStatus });
-                                  setGateways(prev => prev.map(x => x.id === g.id ? { ...x, status: newStatus } : x));
-                                  showToast(`${g.provider_name} ${newStatus}`, 'success');
-                                } catch { showToast('Update failed', 'error'); }
-                              }}
-                              className={`px-3 py-1 rounded-lg text-[10px] font-bold uppercase ${g.status === 'active' ? 'bg-red-500/10 text-red-400 hover:bg-red-500/20' : 'bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20'} transition-colors`}
-                            >
-                              {g.status === 'active' ? 'Disable' : 'Enable'}
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </motion.div>
-          )}
-
-          {tab === 'audits' && (
-            <motion.div key="audits" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-              <div className="bg-bg-card border border-glass-border rounded-xl overflow-hidden">
-                <div className="px-4 py-3 border-b border-glass-border">
-                  <h2 className="text-xs font-bold text-text-primary uppercase tracking-wider">Payout Audit Trail</h2>
-                </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead><tr className="bg-bg-secondary border-b border-glass-border">
-                      {['Reference', 'Gateway', 'Fiat Amount', 'Fee', 'Result', 'Date'].map(h => (
-                        <th key={h} className="text-left px-4 py-2.5 text-[10px] font-bold text-text-secondary uppercase tracking-wider">{h}</th>
-                      ))}
-                    </tr></thead>
-                    <tbody className="divide-y divide-glass-border">
-                      {audits.length === 0 ? (
-                        <tr><td colSpan={6} className="text-center py-10 text-text-secondary">No payout audits recorded yet</td></tr>
-                      ) : audits.map(a => (
-                        <tr key={a.id} className="hover:bg-bg-secondary/50 transition-colors">
-                          <td className="px-4 py-3 font-mono text-xs text-text-primary">{a.provider_reference || a.id.slice(0, 8)}</td>
-                          <td className="px-4 py-3 text-text-secondary">{a.gateway_liquidity?.provider_name || '—'}</td>
-                          <td className="px-4 py-3 font-bold text-text-primary">{fmt(a.amount_fiat)}</td>
-                          <td className="px-4 py-3 text-text-secondary">{fmt(a.fee_incurred)}</td>
-                          <td className="px-4 py-3">
-                            <div className="flex items-center gap-1.5">
-                              {a.status === 'success' ? <CheckCircle2 size={12} className="text-emerald-400" /> :
-                               a.status === 'liquidity_failed' ? <XCircle size={12} className="text-red-400" /> :
-                               <AlertCircle size={12} className="text-amber-400" />}
-                              <span className={`text-[10px] font-bold uppercase ${statusBadge(a.status)}`}>{a.status?.replace('_', ' ')}</span>
-                            </div>
-                          </td>
-                          <td className="px-4 py-3 text-text-secondary text-xs">{fmtDate(a.created_at)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      )}
-    </motion.div>
+function Accounts({ d, open }: { d: Treasury; open: (x: Dialog) => void }) {
+  const on = d.accounts.filter(a => a.counted), off = d.accounts.filter(a => !a.counted);
+  const Card = ({ a }: { a: CashAccount }) => {
+    const low = a.counted && !!a.lowAt && a.balance < a.lowAt;
+    return <li className={`${ui.card} p-5 flex flex-col ${low ? '!border-amber-500/50' : ''}`}>
+      <p className="font-bold break-words">{a.name}</p>
+      <p className="text-2xl font-black mt-1 tabular-nums break-words">{cash(a.balance, a.currency)}</p>
+      <p className={`text-xs mt-1 ${low ? `font-bold ${ui.warn}` : 'text-text-secondary'}`}>{low ? `Below your limit of ${cash(a.lowAt!, a.currency)}` : a.lowAt ? `Warns below ${cash(a.lowAt, a.currency)}` : 'No warning set'}</p>
+      <p className="text-xs text-text-secondary">{a.last ? <>Last changed {when(a.last)}. <Link className="underline" to={`?tab=movements&account=${a.id}`}>See movements</Link></> : 'No movement written down yet'}</p>
+      <div className="flex gap-2 pt-4 mt-auto"><button className={`${ui.soft} flex-1`} onClick={() => open({ kind: 'change', account: a })}><Pencil size={16} />Write a change</button><button className={`${ui.soft} !px-3`} aria-label={`Settings for ${a.name}, ${a.currency}`} title="Settings" onClick={() => open({ kind: 'limit', account: a })}><Settings2 size={16} /></button></div>
+    </li>;
+  };
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-sm text-text-secondary max-w-2xl">The app adds every purchase to the account that took it. It does not know about money you pay out or move yourself, so write that down here.</p><button className={ui.strong} onClick={() => open({ kind: 'add' })}><Plus size={16} />Add account</button></div>
+      {on.length ? <ul className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">{on.map(a => <Card key={a.id} a={a} />)}</ul> : <div className={`${ui.card} p-10 text-center text-sm text-text-secondary`}>No cash account is counted yet.</div>}
+      {off.length > 0 && <><h2 className="font-bold pt-2">Not counted in the totals</h2><ul className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4 opacity-80">{off.map(a => <Card key={a.id} a={a} />)}</ul></>}
+    </div>
   );
 }

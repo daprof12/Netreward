@@ -4,9 +4,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ChevronLeft, Bell, Mail, Smartphone, CreditCard, Package, MessageCircle, ShieldAlert } from 'lucide-react-native';
 
-import { useThemeColors } from '@/theme';
+import { useThemeColors, shadows } from '@/theme';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/stores/useAuthStore';
+import { registerPush } from '@/lib/push';
 import { useToastStore } from '@/stores/useToastStore';
 
 interface Preferences {
@@ -76,7 +77,10 @@ export default function NotificationSettingsScreen() {
         .eq('id', user.id);
 
       if (error) throw error;
-      showToast('Preferences updated', 'success');
+      const push = path === 'push' && value ? await registerPush() : 'ok';
+      if (push === 'denied') showToast('Saved, but this phone blocks NetReward messages. Allow notifications for NetReward in the phone settings.', 'warning');
+      else if (push === 'unavailable') showToast('Saved. This device can’t get push messages yet.', 'warning');
+      else showToast('Preferences updated', 'success');
     } catch (err: any) {
       showToast(err.message || 'Error updating preferences', 'danger');
     } finally {
@@ -114,7 +118,7 @@ export default function NotificationSettingsScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} style={styles.backBtn}>
           <ChevronLeft size={24} color={colors.textPrimary} />
         </Pressable>
         <Text style={styles.headerTitle}>Notifications</Text>
@@ -123,7 +127,7 @@ export default function NotificationSettingsScreen() {
 
       {isLoading ? (
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={colors.accentPrimary} />
+          <ActivityIndicator size="large" color={colors.accentText} />
         </View>
       ) : (
         <ScrollView contentContainerStyle={styles.content}>
@@ -164,11 +168,11 @@ const createStyles = (colors: any) => StyleSheet.create({
   sectionTitle: { fontSize: 18, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 4 },
   sectionDesc: { fontSize: 12, color: colors.textSecondary, marginBottom: 16 },
 
-  card: { backgroundColor: colors.bgSecondary, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder, overflow: 'hidden' },
+  card: { backgroundColor: colors.glass, ...shadows.glass, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16 },
   borderBottom: { borderBottomWidth: 1, borderBottomColor: colors.glassBorder },
   rowLeft: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  iconContainer: { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.bgPrimary, alignItems: 'center', justifyContent: 'center' },
+  iconContainer: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center' },
   rowLabel: { fontSize: 14, fontWeight: '500', color: colors.textPrimary },
 
   noticeBox: { backgroundColor: 'rgba(139, 92, 246, 0.05)', padding: 16, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(139, 92, 246, 0.1)' },

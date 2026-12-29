@@ -1,3 +1,4 @@
+import ToastHost from '@/components/ui/ToastHost';
 import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, TextInput, Pressable, StyleSheet, ActivityIndicator, Modal, Dimensions, SafeAreaView, ScrollView, Platform } from 'react-native';
 import { Search, MapPin, X, CheckCircle2, Map as MapIcon, Crosshair } from 'lucide-react-native';
@@ -232,10 +233,10 @@ export default function MapSelectionModal({ isVisible, onClose, onSave, initialL
         {/* Header */}
         <View style={styles.header}>
           <View style={styles.headerTitleContainer}>
-            <MapIcon size={20} color={colors.accentPrimary} />
+            <MapIcon size={20} color={colors.accentText} />
             <Text style={styles.headerTitle}>Audience Map</Text>
           </View>
-          <Pressable onPress={onClose} style={styles.closeBtn}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={styles.closeBtn}>
             <X size={20} color={colors.textPrimary} />
           </Pressable>
         </View>
@@ -330,7 +331,7 @@ export default function MapSelectionModal({ isVisible, onClose, onSave, initialL
                           <Text style={styles.locationItemRadius}>Radius: {Math.round(loc.radiusKm)}km</Text>
                         </View>
                       </View>
-                      <Pressable onPress={() => removeLocation(loc.id ?? '')} style={styles.removeBtn}>
+                      <Pressable accessibilityRole="button" accessibilityLabel="Remove" onPress={() => removeLocation(loc.id ?? '')} style={styles.removeBtn}>
                         <X size={16} color={colors.textSecondary} />
                       </Pressable>
                     </Pressable>
@@ -367,6 +368,7 @@ export default function MapSelectionModal({ isVisible, onClose, onSave, initialL
           </Pressable>
         </View>
       </SafeAreaView>
+      <ToastHost />
     </Modal>
   );
 }
@@ -415,8 +417,8 @@ const createStyles = (colors: any) => StyleSheet.create({
   searchContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.bgPrimary,
-    borderRadius: 12,
+    backgroundColor: colors.bgSecondary,
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: colors.glassBorder,
     paddingHorizontal: 12,
@@ -471,9 +473,9 @@ const createStyles = (colors: any) => StyleSheet.create({
     fontSize: 14,
   },
   radiusContainer: {
-    backgroundColor: colors.bgPrimary,
+    backgroundColor: colors.bgSecondary,
     padding: 12,
-    borderRadius: 12,
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: colors.glassBorder,
     marginBottom: 16,
@@ -494,10 +496,10 @@ const createStyles = (colors: any) => StyleSheet.create({
     backgroundColor: 'rgba(16, 185, 129, 0.1)',
     paddingHorizontal: 8,
     paddingVertical: 2,
-    borderRadius: 12,
+    borderRadius: 20,
   },
   radiusBadgeText: {
-    color: colors.accentPrimary,
+    color: colors.accentText,
     fontSize: 10,
     fontWeight: 'bold',
   },
@@ -529,8 +531,8 @@ const createStyles = (colors: any) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
-    backgroundColor: colors.bgPrimary,
-    borderRadius: 12,
+    backgroundColor: colors.bgSecondary,
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: colors.glassBorder,
     borderStyle: 'dashed',
@@ -547,8 +549,8 @@ const createStyles = (colors: any) => StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     padding: 12,
-    backgroundColor: colors.bgPrimary,
-    borderRadius: 12,
+    backgroundColor: colors.bgSecondary,
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: colors.glassBorder,
     marginBottom: 8,
@@ -579,7 +581,7 @@ const createStyles = (colors: any) => StyleSheet.create({
     marginTop: 2,
   },
   locationItemRadius: {
-    color: colors.accentPrimary,
+    color: colors.accentText,
     fontSize: 10,
     marginTop: 2,
   },
@@ -616,9 +618,9 @@ const createStyles = (colors: any) => StyleSheet.create({
   },
   saveBtn: {
     flexDirection: 'row',
-    backgroundColor: colors.accentPrimary,
+    backgroundColor: colors.accentFill,
     paddingVertical: 16,
-    borderRadius: 12,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -11,6 +11,8 @@ interface FormDrafts {
     endDate: string;
     isRecurring: boolean;
     targetLocations: any[];
+    isFeatured: boolean;
+    customTargetIncentiveUsd: number | '';
   };
   service: {
     name: string;
@@ -45,6 +47,8 @@ const initialDrafts: FormDrafts = {
     endDate: '',
     isRecurring: false,
     targetLocations: [],
+    isFeatured: false,
+    customTargetIncentiveUsd: '',
   },
   service: {
     name: '',

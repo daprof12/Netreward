@@ -26,10 +26,10 @@ jobs:
         run: npm ci
 
       - name: Build web app (Renderer)
-        run: npm run build
+        run: npm run build:desktop
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
 
       - name: Install desktop dependencies
         run: npm ci
@@ -39,6 +39,9 @@ jobs:
         run: npm run build -- --publish always
         working-directory: apps/desktop
         env:
+          # The desktop build makes the web app again, so it needs these too.
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Environment variables to skip code signing for MVP
           CSC_IDENTITY_AUTO_DISCOVERY: false

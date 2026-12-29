@@ -1,11 +1,14 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TextInput, Pressable, ActivityIndicator } from 'react-native';
+import React, { useState, useEffect, useRef } from 'react';
+import { View, Text, StyleSheet, ScrollView, TextInput, Pressable, ActivityIndicator, Alert } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useThemeColors } from '@/theme';
+import { useThemeColors, shadows } from '@/theme';
 import { ChevronLeft, Image as ImageIcon, Globe, Smartphone, Play, Gamepad2, Save, Copy } from 'lucide-react-native';
 import { useSpStore } from '@/stores/useSpStore';
 import { useToastStore } from '@/stores/useToastStore';
+import ApiKeyCard from '@/components/ApiKeyCard';
+import MerchantWebhookCard from '@/components/MerchantWebhookCard';
+import UsageReportingCard from '@/components/UsageReportingCard';
 
 const CATEGORIES = ['Streaming', 'AI Service', 'Gaming', 'Social', 'Browsing', 'Cloud', 'Other'];
 
@@ -14,10 +17,11 @@ export default function EditServiceScreen() {
   const styles = createStyles(colors);
   const router = useRouter();
   const { id } = useLocalSearchParams();
-  const { services, updateService, isLoading } = useSpStore();
+  const { services, updateService, replaceServiceKey, isLoading } = useSpStore();
   const { showToast } = useToastStore();
 
   const [isSaving, setIsSaving] = useState(false);
+  const loadedId = useRef<unknown>(undefined);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState(CATEGORIES[0]);
@@ -35,13 +39,15 @@ export default function EditServiceScreen() {
   useEffect(() => {
     const service = services.find(s => s.id === id);
     if (service) {
+      setApiKey(service.apiKey || '');
+      if (loadedId.current === id) return; // keep unsaved edits
+      loadedId.current = id;
       setName(service.name);
       setDescription(service.description || '');
       setCategory(service.category);
       setWebUrl(service.webUrl || '');
       setAndroidUrl(service.androidUrl || '');
       setIosUrl(service.iosUrl || '');
-      setApiKey(service.apiKey || '');
       setPlaystationUrl(service.playstationUrl || '');
       setXboxUrl(service.xboxUrl || '');
       setSteamUrl(service.steamUrl || '');
@@ -86,7 +92,7 @@ export default function EditServiceScreen() {
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       {/* Header */}
       <View style={styles.header}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} style={styles.backBtn}>
           <ChevronLeft size={24} color={colors.textPrimary} />
         </Pressable>
         <Text style={styles.headerTitle}>Edit Service</Text>
@@ -145,22 +151,16 @@ export default function EditServiceScreen() {
           </ScrollView>
         </View>
 
-        {apiKey ? (
-          <View style={styles.apiKeyCard}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-              <Text style={styles.label}>API KEY</Text>
-              <Copy size={16} color={colors.accentPrimary} />
-            </View>
-            <View style={styles.apiKeyValueBox}>
-              <Text style={styles.apiKeyValue}>{apiKey}</Text>
-            </View>
+        <View style={{ gap: 20, marginBottom: 20 }}>
+            <ApiKeyCard apiKey={apiKey} onReplace={async () => setApiKey(await replaceServiceKey(id as string))} />
+            <MerchantWebhookCard kind="service" id={id as string} />
           </View>
-        ) : null}
+          <UsageReportingCard kind="service" id={id as string} />
 
         <Text style={styles.sectionTitle}>Platform URLs</Text>
         
         <View style={styles.urlGroup}>
-          <View style={styles.urlHeader}><Globe size={14} color={colors.accentPrimary} /><Text style={styles.urlLabel}>Web Platform</Text></View>
+          <View style={styles.urlHeader}><Globe size={14} color={colors.accentText} /><Text style={styles.urlLabel}>Web Platform</Text></View>
           <TextInput style={styles.input} placeholder="https://..." placeholderTextColor={colors.textSecondary} value={webUrl} onChangeText={setWebUrl} keyboardType="url" autoCapitalize="none" />
         </View>
 
@@ -177,7 +177,7 @@ export default function EditServiceScreen() {
         {isGaming && (
           <View style={{ marginTop: 16, borderTopWidth: 1, borderTopColor: colors.glassBorder, paddingTop: 16 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
-              <Gamepad2 size={16} color={colors.accentPrimary} style={{ marginRight: 8 }} />
+              <Gamepad2 size={16} color={colors.accentText} style={{ marginRight: 8 }} />
               <Text style={styles.sectionTitle}>Console & Platform URLs</Text>
             </View>
 
@@ -205,10 +205,10 @@ export default function EditServiceScreen() {
 
 const createStyles = (colors: any) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bgPrimary },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: colors.glassBorder },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16, borderBottomWidth: 1, borderBottomColor: colors.glassBorder },
   headerTitle: { fontSize: 20, fontWeight: 'bold', color: colors.textPrimary },
   backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center' },
-  saveBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.accentPrimary, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 },
+  saveBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.accentFill, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16 },
   saveBtnText: { color: '#fff', fontSize: 12, fontWeight: 'bold', marginLeft: 4 },
   
   imageUpload: { alignSelf: 'center', width: 96, height: 96, borderRadius: 24, borderWidth: 2, borderStyle: 'dashed', borderColor: colors.glassBorder, alignItems: 'center', justifyContent: 'center', marginBottom: 24, backgroundColor: colors.bgSecondary },
@@ -216,19 +216,19 @@ const createStyles = (colors: any) => StyleSheet.create({
 
   inputGroup: { marginBottom: 20 },
   label: { fontSize: 11, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase', marginBottom: 8 },
-  input: { backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 14, color: colors.textPrimary, fontSize: 14 },
+  input: { backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 14, color: colors.textPrimary, fontSize: 14 },
   
-  categoryChip: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12, backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder },
+  categoryChip: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 20, backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder },
   categoryChipActive: { backgroundColor: 'rgba(167, 139, 250, 0.1)', borderColor: colors.accentPrimary },
   categoryText: { fontSize: 13, fontWeight: 'bold', color: colors.textSecondary },
-  categoryTextActive: { color: colors.accentPrimary },
+  categoryTextActive: { color: colors.accentText },
 
   sectionTitle: { fontSize: 16, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 16 },
   urlGroup: { marginBottom: 16 },
   urlHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 8 },
   urlLabel: { fontSize: 11, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase', marginLeft: 6 },
   
-  apiKeyCard: { backgroundColor: colors.bgSecondary, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 20 },
-  apiKeyValueBox: { backgroundColor: colors.bgPrimary, padding: 12, borderRadius: 8, borderWidth: 1, borderColor: colors.glassBorder },
+  apiKeyCard: { backgroundColor: colors.glass, ...shadows.glass, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 20 },
+  apiKeyValueBox: { backgroundColor: colors.bgSecondary, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder },
   apiKeyValue: { color: colors.textPrimary, fontSize: 12, fontFamily: 'monospace' },
 });

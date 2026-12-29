@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Clock, XCircle, Loader2, ArrowLeft, Wallet } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useWalletStore } from '@/stores/useWalletStore';
@@ -8,10 +8,20 @@ import { useAuthStore } from '@/stores/useAuthStore';
 
 type PaymentStatus = 'loading' | 'SUCCESS' | 'PENDING' | 'FAIL' | 'CLOSE' | 'not_found';
 
+const PROVIDERS: Record<string, { name: string; table: string; idField: string }> = {
+  opay: { name: 'OPay', table: 'opay_payments', idField: 'opay_transaction_id' },
+  paystack: { name: 'Paystack', table: 'paystack_payments', idField: 'paystack_transaction_id' },
+  flutterwave: { name: 'Flutterwave', table: 'flutterwave_payments', idField: 'flutterwave_transaction_id' },
+};
+
+/** Where a buyer lands after paying. It only reports what our server recorded, never what the address says. */
 export default function OPayReturn() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const reference = searchParams.get('ref');
+  const provider = PROVIDERS[useParams().gateway ?? 'opay'];
+  // Each provider sends our reference back under its own name.
+  const reference = searchParams.get('ref') || searchParams.get('reference') || searchParams.get('trxref') || searchParams.get('tx_ref');
+  const cancelled = searchParams.get('status') === 'cancelled';
   const { fetchBalance } = useWalletStore();
   const { user } = useAuthStore();
 
@@ -20,14 +30,14 @@ export default function OPayReturn() {
   const [pollCount, setPollCount] = useState(0);
 
   useEffect(() => {
-    if (!reference) {
+    if (!reference || !provider) {
       setStatus('not_found');
       return;
     }
 
     const checkStatus = async () => {
       const { data, error } = await supabase
-        .from('opay_payments')
+        .from(provider.table)
         .select('*')
         .eq('reference', reference)
         .single();
@@ -46,7 +56,7 @@ export default function OPayReturn() {
         if (user?.id) fetchBalance(user.id);
       } else if (data.status === 'FAIL') {
         setStatus('FAIL');
-      } else if (data.status === 'CLOSE') {
+      } else if (data.status === 'CLOSE' || cancelled) {
         setStatus('CLOSE');
       } else {
         setStatus('PENDING');
@@ -65,13 +75,13 @@ export default function OPayReturn() {
       const timeout = setTimeout(() => clearInterval(interval), 30000);
       return () => { clearInterval(interval); clearTimeout(timeout); };
     }
-  }, [reference, pollCount, status, user?.id, fetchBalance]);
+  }, [reference, provider, cancelled, pollCount, status, user?.id, fetchBalance]);
 
   const statusConfig = {
     loading: {
       icon: <Loader2 size={48} className="text-accent-primary animate-spin" />,
       title: 'Verifying Payment...',
-      subtitle: 'Please wait while we confirm your payment with OPay.',
+      subtitle: `Please wait while we confirm your payment with ${provider?.name ?? 'the provider'}.`,
       color: 'from-accent-primary/20 to-purple-500/20',
     },
     SUCCESS: {
@@ -141,7 +151,7 @@ export default function OPayReturn() {
                 { label: 'Reference', value: paymentData.reference },
                 { label: 'Amount', value: `${paymentData.currency} ${paymentData.amount_fiat?.toLocaleString()}` },
                 { label: 'NRT Amount', value: `${paymentData.amount_nrt?.toLocaleString(undefined, { maximumFractionDigits: 7 })} NRT` },
-                ...(paymentData.opay_transaction_id ? [{ label: 'OPay ID', value: paymentData.opay_transaction_id }] : []),
+                ...(provider && paymentData[provider.idField] ? [{ label: `${provider.name} ID`, value: paymentData[provider.idField] }] : []),
               ].map(({ label, value }) => (
                 <div key={label} className="flex justify-between text-sm">
                   <span className="text-text-secondary">{label}</span>
@@ -164,7 +174,7 @@ export default function OPayReturn() {
 
             {(status === 'FAIL' || status === 'CLOSE') && (
               <button
-                onClick={() => navigate('/wallet/deposit/instant-purchase')}
+                onClick={() => navigate('/wallet/deposit/instant')}
                 className="w-full py-3.5 bg-accent-primary hover:bg-accent-primary/80 text-white font-bold rounded-2xl transition-colors"
               >
                 Try Again
