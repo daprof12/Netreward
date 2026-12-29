@@ -3,6 +3,9 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { adminKey } from '../_shared/keys.ts';
 import { findKeyOwner, nrtPrice } from '../_shared/security.ts';
 
+// Where the web app with the payment page runs.
+const APP_URL = (Deno.env.get('APP_URL') || 'https://netreward.online').replace(/\/$/, '');
+
 serve(async (req) => {
   console.log(`[checkout-sessions] Request: ${req.method} ${req.url}`);
 
@@ -209,7 +212,7 @@ serve(async (req) => {
     let nrtAmount = Number(amount);
     if (currency !== 'NRT') {
       try {
-        nrtAmount = Number(amount) / await nrtPrice(supabase, String(currency).toUpperCase());
+        nrtAmount = Number((Number(amount) / await nrtPrice(supabase, String(currency).toUpperCase())).toFixed(6));
       } catch (e: any) {
         return new Response(JSON.stringify({ error: e.message }), {
           status: 400,
@@ -259,7 +262,7 @@ serve(async (req) => {
 
     return new Response(JSON.stringify({
       id: session.id,
-      checkout_url: `https://netreward.online/pay?session=${session.id}`,
+      checkout_url: `${APP_URL}/pay?session=${session.id}`,
       status: 'pending',
       amount_nrt: nrtAmount,
       expires_at: expiresAt,

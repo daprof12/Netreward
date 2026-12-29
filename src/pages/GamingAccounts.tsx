@@ -227,6 +227,7 @@ export default function MyAccounts() {
                       <div>
                         <div className="flex items-center gap-2">
                           <p className="font-bold text-base text-text-primary">{pName}</p>
+                          {account.verified && <span className="inline-flex items-center gap-1 text-[10px] font-bold text-accent-primary bg-accent-primary/10 px-2 py-0.5 rounded-full" title="A game has reported this ID"><Check size={10} /> Confirmed</span>}
                         </div>
                         <p className="text-xs text-text-secondary">{info?.category || 'Service'}</p>
                       </div>
