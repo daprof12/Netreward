@@ -57,8 +57,8 @@ export default function AboutPage() {
       <div className="p-4 space-y-6 mt-4">
         {/* Header Hero */}
         <div className="glass rounded-[2rem] p-8 text-center border border-accent-primary/20 relative overflow-hidden">
-          <div className="absolute top-[-20%] left-[-10%] w-[50%] h-[50%] bg-accent-primary/20 blur-[60px] pointer-events-none rounded-full" />
-          <div className="absolute bottom-[-20%] right-[-10%] w-[50%] h-[50%] bg-blue-500/20 blur-[60px] pointer-events-none rounded-full" />
+          <div className="absolute top-[-20%] start-[-10%] w-[50%] h-[50%] bg-accent-primary/20 blur-[60px] pointer-events-none rounded-full" />
+          <div className="absolute bottom-[-20%] end-[-10%] w-[50%] h-[50%] bg-blue-500/20 blur-[60px] pointer-events-none rounded-full" />
           
           <NrtLogo size={80} animate="draw" className="mx-auto mb-6 relative z-10" />
           <h2 className="text-3xl font-black tracking-tight text-text-primary mb-3 relative z-10">NetReward</h2>

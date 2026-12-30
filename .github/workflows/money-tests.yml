@@ -20,4 +20,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
+      # The structure of the live database is not in this public repository. Without it nothing can be tested, so nothing is released from here.
+      - name: Is the database structure here?
+        run: test -s tests/money/setup/structure.sql || { echo "::error::tests/money/setup/structure.sql is missing, so the money tests cannot run and this release stops. Release from the owner's computer with 'npm run release'."; exit 1; }
       - run: npm run test:money

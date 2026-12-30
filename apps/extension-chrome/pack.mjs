@@ -2,7 +2,9 @@
 import { cpSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { deflateRawSync, crc32 } from 'node:zlib';
 import { join } from 'node:path';
+import { requirePass } from '../../tests/money/gate.mjs';
 
+requirePass(); // no store files without the money tests
 const here = import.meta.dirname;
 for (const [store, source] of [['chrome', 'manifest.json'], ['edge', 'manifest-edge.json']]) {
   const out = join(here, `${store}-dist`);

@@ -16,7 +16,7 @@ function Snippet({ code }: { code: string }) {
   return (
     <div className="relative bg-[#0f172a] rounded-xl p-4 border border-glass-border/30 overflow-x-auto">
       <button title="Copy code" onClick={() => { navigator.clipboard.writeText(code); setCopied(true); setTimeout(() => setCopied(false), 1800); }}
-        className="absolute top-2 right-2 p-1.5 rounded-lg bg-white/10 text-gray-300">{copied ? <Check size={14} /> : <Copy size={14} />}</button>
+        className="absolute top-2 end-2 p-1.5 rounded-lg bg-white/10 text-gray-300">{copied ? <Check size={14} /> : <Copy size={14} />}</button>
       <pre className="text-xs font-mono text-gray-300 leading-relaxed">{code}</pre>
     </div>
   );
@@ -135,7 +135,7 @@ export default function SdkDocumentation() {
           <div className="space-y-6">
             <div>
               <h2 className="text-xl font-bold">How users earn from your service</h2>
-              <ol className="list-decimal pl-5 mt-3 space-y-2 text-sm text-text-secondary leading-relaxed">
+              <ol className="list-decimal ps-5 mt-3 space-y-2 text-sm text-text-secondary leading-relaxed">
                 <li>You create a signing secret on the {isp ? 'Edit Network page' : 'Edit Service page (stores: on the dashboard)'}. It is shown once and stays on your server.</li>
                 <li>A user joins your campaign and gets a code in NetReward. They enter it on your site while signed in there.</li>
                 <li>Your server swaps the code for a member ID and saves it with that user's account.</li>

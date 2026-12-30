@@ -1,6 +1,9 @@
-import { useState, useEffect } from 'react';
+import { Fragment, useState, useEffect } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
+import CountryFilter from '@/components/admin/CountryFilter';
+import { isGlobalPage, useAdminCountry } from '@/stores/useAdminCountry';
+import { countryName } from '@/lib/countryName';
 import AdminTodoBell from '@/components/admin/AdminTodoBell';
 import {
   LayoutDashboard, Users, ShieldCheck, FileCheck, FileText,
@@ -82,6 +85,7 @@ export default function AdminLayout() {
   const { theme, setTheme } = useThemeStore();
   const { areas, names, failed, load, step } = useAdminAccess();
   const { pathname } = useLocation();
+  const { country, choose: chooseCountry } = useAdminCountry();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth >= 1024);
   // A window that gets narrow, or a tablet that is turned, closes the menu: it would cover the page.
@@ -232,6 +236,7 @@ export default function AdminLayout() {
             {sidebarOpen ? <X size={18} /> : <Menu size={18} />}
           </button>
           <div className="flex-1" />
+          <CountryFilter />
           <AdminTodoBell />
           {/* Avatar dropdown */}
           <div className="relative">
@@ -305,7 +310,8 @@ export default function AdminLayout() {
 
         {/* Content */}
         <main className="relative flex-1 overflow-y-auto p-4 md:p-6 bg-bg-primary">
-          {page()}
+          {country && <p role="status" className="mb-4 flex flex-wrap items-center gap-x-3 rounded-xl border border-glass-border bg-bg-card px-4 text-sm"><span className="py-2.5">{isGlobalPage(pathname) ? 'This page is the same for every country.' : <>Only <b>{country === 'XX' ? 'people without a known country' : countryName(country)}</b> is shown.</>}</span><button className="min-h-11 font-bold underline" onClick={() => chooseCountry(null)}>Show all countries</button></p>}
+          <Fragment key={country ?? ''}>{page()}</Fragment>
         </main>
       </div>
 

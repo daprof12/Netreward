@@ -180,8 +180,8 @@ function BottomNav() {
   const navItems = active_role === 'influencer' ? influencerNavItems : defaultNavItems;
 
   return (
-    <nav aria-label="Main" className="fixed bottom-0 left-0 right-0 glass border-t border-glass-border pb-safe z-40">
-      <div className="flex justify-around items-center p-2 max-w-md mx-auto w-full">
+    <nav aria-label="Main" className="fixed bottom-0 start-0 end-0 glass border-t border-glass-border pb-safe z-40">
+      <div className="flex justify-around items-center px-1 py-2 max-w-md mx-auto w-full">
         {navItems.map(({ icon: Icon, label, to }) => {
           const isActive = location.pathname === to || (to !== '/' && location.pathname.startsWith(to) && !location.pathname.includes('/create-'));
           return (
@@ -190,12 +190,12 @@ function BottomNav() {
               aria-current={isActive ? 'page' : undefined}
 
               to={to} 
-              className={`flex flex-col items-center gap-1 p-2 rounded-lg transition-colors active:scale-95 ${
+              className={`flex flex-col items-center gap-1 px-1 py-2 min-w-11 rounded-lg transition-colors active:scale-95 ${
                 isActive ? 'text-accent-primary' : 'text-text-secondary hover:text-accent-primary'
               }`}
             >
               <Icon size={22} strokeWidth={isActive ? 2.5 : 2} />
-              <span className={`text-xs tracking-wide ${isActive ? 'font-bold' : 'font-medium'}`}>{label}</span>
+              <span className={`text-xs whitespace-nowrap ${isActive ? 'font-bold' : 'font-medium'}`}>{label}</span>
             </Link>
           );
         })}

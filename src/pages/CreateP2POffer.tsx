@@ -235,7 +235,7 @@ export default function CreateP2POffer() {
                   <p className="text-xs text-text-secondary">Market Price</p>
                   <p className="text-lg font-bold text-text-primary">${NRT_LIVE_PRICE.toLocaleString(undefined, { maximumFractionDigits: 7 })}</p>
                 </div>
-                <div className="text-right">
+                <div className="text-end">
                   <p className="text-xs text-text-secondary">Your Price</p>
                   <p className="text-lg font-bold text-accent-primary">${calculatedPrice.toLocaleString(undefined, { maximumFractionDigits: 7 })}</p>
                 </div>
@@ -272,12 +272,12 @@ export default function CreateP2POffer() {
                 </button>
               </div>
               <div className="relative">
-                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-text-secondary font-bold">$</span>
+                <span className="absolute start-4 top-1/2 -translate-y-1/2 text-text-secondary font-bold">$</span>
                 <Input id="create-p2poffer-set-fixed-price-usd" aria-label="Price in US dollars"
                   type="number"
                   value={fixedPrice}
                   onChange={(e) => setFixedPrice(e.target.value)}
-                  className="pl-8 pr-4 text-lg font-bold"
+                  className="ps-8 pe-4 text-lg font-bold"
                 />
               </div>
             </div>
@@ -342,7 +342,7 @@ export default function CreateP2POffer() {
                     <div className="w-8 h-8 rounded-full bg-bg-secondary flex items-center justify-center">
                       <DollarSign size={14} />
                     </div>
-                    <div className="text-left">
+                    <div className="text-start">
                       <p className="text-xs font-bold text-text-primary">{acc.provider}</p>
                       <p className="text-xs text-text-secondary">{acc.accountNumber}</p>
                     </div>

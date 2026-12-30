@@ -58,7 +58,7 @@ export default function NrtAmount({
   showSign = false,
   hideUnit = false,
   className = '',
-  unitClassName = 'text-[max(0.6em,12px)] ml-1 opacity-90 font-bold',
+  unitClassName = 'text-[max(0.6em,12px)] ms-1 opacity-90 font-bold',
 }: NrtAmountProps) {
   const result = formatNrt(value, { showSign });
 
@@ -68,7 +68,7 @@ export default function NrtAmount({
 
   if (result.type === 'plain') {
     return (
-      <span className={className}>
+      <span dir="ltr" className={className}>
         {result.text}
         {unitLabel}
       </span>
@@ -77,7 +77,7 @@ export default function NrtAmount({
 
   // Subscript compact form: prefix + subscript-zeros + suffix
   return (
-    <span className={className} title={`${value} NRT`}>
+    <span dir="ltr" className={className} title={`${value} NRT`}>
       {result.prefix}
       <SubZeros count={result.zeros} />
       {result.suffix}

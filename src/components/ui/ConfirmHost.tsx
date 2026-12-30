@@ -19,7 +19,7 @@ function Question({ q }: { q: ConfirmOptions & { answer: (v: string | null) => v
       {q.details && (
         <dl className="bg-bg-secondary rounded-xl px-4 py-3 space-y-2 text-sm">
           {q.details.map(([k, v]) => (
-            <div key={k} className="flex justify-between gap-4"><dt className="text-text-secondary">{k}</dt><dd className="font-semibold text-right break-all">{v}</dd></div>
+            <div key={k} className="flex justify-between gap-4"><dt className="text-text-secondary">{k}</dt><dd className="font-semibold text-end break-all">{v}</dd></div>
           ))}
         </dl>
       )}

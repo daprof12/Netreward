@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'supabase/**'
+      - 'supabase/functions/**'
 
 jobs:
   money-tests:
@@ -19,14 +19,10 @@ jobs:
         uses: supabase/setup-cli@v1
         with:
           version: latest
-      - name: Deploy Database Changes
-        run: supabase db push --linked
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
-          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      # Database scripts are never pushed from here: run them one at a time with "npm run release -- sql FILE".
+      # Some functions stay offline on purpose, so only the ones that are online already are updated.
       - name: Deploy Edge Functions
-        run: supabase functions deploy --all
+        run: supabase functions deploy account-emails auto-generate-wallet checkout-sessions create-payment-intent crm-ai crm-connect crm-worker dispatch-merchant-webhook dispense-nrt flutterwave-webhook get-location opay-callback opay-create-payment opay-query-status paystack-webhook tracking validate-bank-account --project-ref "$SUPABASE_PROJECT_ID"
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}

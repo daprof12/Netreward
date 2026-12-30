@@ -22,8 +22,8 @@ export default function InstantPurchase() {
   const [fxRates, setFxRates] = useState<Record<string, number>>({ USD: 1 });
   const { user, profile } = useAuthStore();
   const { showToast } = useToastStore();
-  const { getCurrencyDetails } = useCurrencyStore();
-  const { symbol, code: currencyCode } = getCurrencyDetails();
+  const { payCurrency } = useCurrencyStore();
+  const { symbol, code: currencyCode } = payCurrency();
   // Price in the currency being paid. 0 means this currency has no exchange rate yet, so it can't be used.
   const NRT_RATE = NRT_USD * (fxRates[currencyCode] || 0);
 
@@ -253,12 +253,12 @@ export default function InstantPurchase() {
                         '--gw-bg': method === g.id ? `${g.color}15` : 'transparent'
                       } as React.CSSProperties}
                     >
-                      <div className={`w-10 h-10 rounded-lg flex items-center justify-center text-xl shrink-0 mr-3`} style={{ backgroundColor: `${g.color}15`, color: g.color }}>
+                      <div className={`w-10 h-10 rounded-lg flex items-center justify-center text-xl shrink-0 me-3`} style={{ backgroundColor: `${g.color}15`, color: g.color }}>
                         {g.logoUrl ? (
                           <img src={g.logoUrl} alt={g.name} className="w-6 h-6 object-contain" onError={(e) => e.currentTarget.style.display = 'none'} />
                         ) : g.flag}
                       </div>
-                      <div className="flex-1 text-left">
+                      <div className="flex-1 text-start">
                         <div className="flex items-center gap-2">
                           <span className={`text-sm font-bold ${method === g.id ? 'text-text-primary' : 'text-text-primary'}`}>{g.name}</span>
                         </div>
@@ -266,7 +266,7 @@ export default function InstantPurchase() {
                           <Globe size={10} /> {g.region}
                         </p>
                       </div>
-                      <div className="text-right shrink-0 ml-2">
+                      <div className="text-end shrink-0 ms-2">
                         <p className="text-xs font-medium text-text-secondary">Fee: {g.fees}</p>
                         <p className="text-xs text-text-secondary capitalize mt-0.5">{g.method} checkout</p>
                       </div>
@@ -364,7 +364,7 @@ export default function InstantPurchase() {
             </motion.div>
             <div className="space-y-2">
               <h2 className="text-2xl font-bold">Confirm it on your phone</h2>
-              <NrtAmount value={nrt} className="text-4xl font-black text-accent-primary" unitClassName="text-lg ml-1 font-normal" />
+              <NrtAmount value={nrt} className="text-4xl font-black text-accent-primary" unitClassName="text-lg ms-1 font-normal" />
               <p className="text-sm text-text-secondary">Your NRT appears in your wallet once the provider confirms the payment.</p>
             </div>
             <Button onClick={() => navigate('/wallet')} className="w-full">

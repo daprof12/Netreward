@@ -237,7 +237,7 @@ export default function IspDashboard() {
 
       {/* SDK Integration Status Card */}
       <div className="bg-bg-card border border-glass-border rounded-[20px] p-5 mt-6 relative overflow-hidden group">
-        <div className="absolute top-0 right-0 w-32 h-32 bg-accent-primary/5 rounded-full blur-2xl -mr-10 -mt-10 pointer-events-none" />
+        <div className="absolute top-0 end-0 w-32 h-32 bg-accent-primary/5 rounded-full blur-2xl -me-10 -mt-10 pointer-events-none" />
 
         {getRoleKycStatus(profile, 'isp') !== 'verified' ? (
           <div className="flex flex-col text-center items-center py-4">
@@ -591,7 +591,7 @@ export default function IspDashboard() {
             <button
               key={camp.id}
               onClick={() => setViewingCampaignDetails(camp)}
-              className="w-full text-left glass p-4 rounded-xl border border-glass-border flex justify-between items-center active:scale-[0.98] transition-transform hover:bg-glass-bg"
+              className="w-full text-start glass p-4 rounded-xl border border-glass-border flex justify-between items-center active:scale-[0.98] transition-transform hover:bg-glass-bg"
             >
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-lg bg-bg-primary border border-glass-border flex items-center justify-center overflow-hidden shrink-0">
@@ -609,7 +609,7 @@ export default function IspDashboard() {
                   </p>
                 </div>
               </div>
-              <div className="text-right">
+              <div className="text-end">
                 <p className="font-semibold text-accent-primary text-sm">{camp.spentNrt} NRT</p>
                 <p className="text-xs text-text-secondary">budget spent</p>
               </div>

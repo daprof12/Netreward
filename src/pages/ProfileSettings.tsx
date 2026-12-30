@@ -233,7 +233,7 @@ export default function ProfileSettings() {
             </div>
             <label 
               htmlFor="logo-upload"
-              className="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-bg-secondary border-2 border-bg-primary flex items-center justify-center text-text-primary shadow-sm active:scale-95 transition-transform cursor-pointer hover:bg-glass-bg"
+              className="absolute bottom-0 end-0 w-8 h-8 rounded-full bg-bg-secondary border-2 border-bg-primary flex items-center justify-center text-text-primary shadow-sm active:scale-95 transition-transform cursor-pointer hover:bg-glass-bg"
             >
               <Camera size={14} />
             </label>
@@ -274,7 +274,7 @@ export default function ProfileSettings() {
                   {role === 'sp' || role === 'isp' ? 'Company / Merchant Name' : 'Display Name'}
                 </label>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                  <div className="absolute inset-y-0 start-0 ps-4 flex items-center pointer-events-none">
                     <User size={18} className="text-text-secondary" />
                   </div>
                   <input id="profile-settings" 
@@ -282,16 +282,16 @@ export default function ProfileSettings() {
                     value={displayName}
                     onChange={e => setDisplayName(e.target.value)}
                     placeholder={role === 'sp' || role === 'isp' ? 'Enter company or brand name' : 'Enter your display name'}
-                    className={`w-full bg-bg-secondary border ${nameError ? 'border-red-500' : 'border-glass-border'} rounded-xl py-3.5 pl-11 pr-10 text-text-primary placeholder:text-text-secondary/50 focus:outline-none focus:ring-2 focus:ring-accent-primary/50`}
+                    className={`w-full bg-bg-secondary border ${nameError ? 'border-red-500' : 'border-glass-border'} rounded-xl py-3.5 ps-11 pe-10 text-text-primary placeholder:text-text-secondary/50 focus:outline-none focus:ring-2 focus:ring-accent-primary/50`}
                   />
                   {isCheckingName && (
-                    <div className="absolute right-4 top-1/2 -translate-y-1/2">
+                    <div className="absolute end-4 top-1/2 -translate-y-1/2">
                       <Loader2 size={16} className="animate-spin text-text-secondary" />
                     </div>
                   )}
                 </div>
                 {nameError && (
-                  <div className="mt-1 ml-1">
+                  <div className="mt-1 ms-1">
                     <p className="text-red-500 text-xs flex items-center gap-1">
                       <AlertCircle size={12} /> {nameError}
                     </p>
@@ -313,7 +313,7 @@ export default function ProfileSettings() {
                     )}
                   </div>
                 )}
-                <p className="text-xs text-text-secondary ml-1">
+                <p className="text-xs text-text-secondary ms-1">
                   {role === 'sp' || role === 'isp' 
                     ? 'This is your company name shown to users, on payments, and across the platform.' 
                     : 'This is how your name will appear publicly.'}
@@ -323,23 +323,23 @@ export default function ProfileSettings() {
               <div className="space-y-1.5">
                 <label htmlFor="profile-settings-email-address" className="field-label">Email Address</label>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                  <div className="absolute inset-y-0 start-0 ps-4 flex items-center pointer-events-none">
                     <Mail size={18} className="text-text-secondary" />
                   </div>
                   <Input id="profile-settings-email-address" aria-label="Email Address" 
                     type="email" 
                     value={user?.email || ''}
                     readOnly
-                    className="bg-bg-secondary/50 pl-11 pr-4 text-text-secondary cursor-not-allowed"
+                    className="bg-bg-secondary/50 ps-11 pe-4 text-text-secondary cursor-not-allowed"
                   />
                 </div>
-                <p className="text-xs text-accent-primary ml-1">Contact support to change email</p>
+                <p className="text-xs text-accent-primary ms-1">Contact support to change email</p>
               </div>
 
               <div className="space-y-1.5">
                 <label htmlFor="profile-settings-phone-number" className="field-label">Phone Number</label>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                  <div className="absolute inset-y-0 start-0 ps-4 flex items-center pointer-events-none">
                     <Phone size={18} className="text-text-secondary" />
                   </div>
                   <Input id="profile-settings-phone-number" aria-label="Phone Number" 
@@ -347,7 +347,7 @@ export default function ProfileSettings() {
                     value={phone}
                     onChange={e => setPhone(e.target.value)}
                     placeholder="+1 (555) 000-0000"
-                    className="pl-11 pr-4"
+                    className="ps-11 pe-4"
                   />
                 </div>
               </div>
@@ -366,7 +366,7 @@ export default function ProfileSettings() {
               <div className="space-y-1.5">
                 <label htmlFor="profile-settings-current-password" className="field-label">Current Password</label>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                  <div className="absolute inset-y-0 start-0 ps-4 flex items-center pointer-events-none">
                     <Lock size={18} className="text-text-secondary" />
                   </div>
                   <Input id="profile-settings-current-password" aria-label="Current Password" 
@@ -374,7 +374,7 @@ export default function ProfileSettings() {
                     value={currentPassword}
                     onChange={e => setCurrentPassword(e.target.value)}
                     placeholder="Enter current password"
-                    className="pl-11 pr-4"
+                    className="ps-11 pe-4"
                   />
                 </div>
               </div>
@@ -382,7 +382,7 @@ export default function ProfileSettings() {
               <div className="space-y-1.5">
                 <label htmlFor="profile-settings-new-password" className="field-label">New Password</label>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                  <div className="absolute inset-y-0 start-0 ps-4 flex items-center pointer-events-none">
                     <Lock size={18} className="text-text-secondary" />
                   </div>
                   <Input id="profile-settings-new-password" aria-label="New Password" 
@@ -390,7 +390,7 @@ export default function ProfileSettings() {
                     value={newPassword}
                     onChange={e => setNewPassword(e.target.value)}
                     placeholder="Enter new password"
-                    className="pl-11 pr-4"
+                    className="ps-11 pe-4"
                   />
                 </div>
               </div>
@@ -398,7 +398,7 @@ export default function ProfileSettings() {
               <div className="space-y-1.5">
                 <label htmlFor="profile-settings-confirm-new-password" className="field-label">Confirm New Password</label>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                  <div className="absolute inset-y-0 start-0 ps-4 flex items-center pointer-events-none">
                     <Lock size={18} className="text-text-secondary" />
                   </div>
                   <Input id="profile-settings-confirm-new-password" aria-label="Confirm New Password" 
@@ -406,7 +406,7 @@ export default function ProfileSettings() {
                     value={confirmPassword}
                     onChange={e => setConfirmPassword(e.target.value)}
                     placeholder="Confirm new password"
-                    className="pl-11 pr-4"
+                    className="ps-11 pe-4"
                   />
                 </div>
               </div>

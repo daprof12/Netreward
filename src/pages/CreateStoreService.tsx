@@ -39,7 +39,7 @@ function LinkField({ icon, label, value, onChange, placeholder }: { icon: ReactN
         {icon}
         <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">{label}</span>
       </div>
-      <div className="pl-4 border-l border-glass-border">
+      <div className="ps-4 border-s border-glass-border">
         <input
           type="url"
           aria-label={label}

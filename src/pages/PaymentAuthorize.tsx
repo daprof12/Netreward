@@ -293,7 +293,7 @@ export default function PaymentAuthorize() {
         <div className="flex items-center justify-center gap-2 mb-8">
           <NrtLogo size={32} animate="draw" />
           <span className="font-black text-lg text-text-primary">NetReward</span>
-          <span className="text-xs font-bold bg-accent-primary/10 text-accent-primary px-2 py-0.5 rounded-full ml-1">
+          <span className="text-xs font-bold bg-accent-primary/10 text-accent-primary px-2 py-0.5 rounded-full ms-1">
             Secure Pay
           </span>
         </div>
@@ -378,7 +378,7 @@ export default function PaymentAuthorize() {
             >
               {/* Payment card */}
               <div className="glass rounded-3xl border border-glass-border p-6 space-y-5 relative overflow-hidden shadow-xl">
-                <div className="absolute top-0 right-0 opacity-5 pointer-events-none -mt-2 -mr-2">
+                <div className="absolute top-0 end-0 opacity-5 pointer-events-none -mt-2 -me-2">
                   <ShoppingCart size={120} />
                 </div>
 
@@ -398,7 +398,7 @@ export default function PaymentAuthorize() {
                 <div className="bg-bg-secondary rounded-2xl p-4 border border-glass-border space-y-3 relative z-10">
                   <div className="flex justify-between items-center">
                     <span className="text-sm text-text-secondary">Amount Due</span>
-                    <div className="text-right">
+                    <div className="text-end">
                       <p className="text-2xl font-black text-text-primary">
                         <NrtAmount value={session.amountNrt} />
                       </p>

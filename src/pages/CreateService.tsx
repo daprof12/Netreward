@@ -256,7 +256,7 @@ export default function CreateService() {
                           key={cat}
                           type="button"
                           onClick={() => { setCategory(cat); setShowCategoryDropdown(false); }}
-                          className={`w-full text-left px-4 py-3 hover:bg-bg-secondary transition-colors ${category === cat ? 'text-accent-primary font-bold bg-accent-primary/5' : 'text-text-primary'}`}
+                          className={`w-full text-start px-4 py-3 hover:bg-bg-secondary transition-colors ${category === cat ? 'text-accent-primary font-bold bg-accent-primary/5' : 'text-text-primary'}`}
                         >
                           {cat}
                         </button>
@@ -280,7 +280,7 @@ export default function CreateService() {
                   <Globe size={14} className="text-accent-primary" />
                   <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">Web Platform</span>
                 </div>
-                <div className="pl-4 border-l border-glass-border">
+                <div className="ps-4 border-s border-glass-border">
                   <Input
                     type="url"
                     value={webUrl}
@@ -296,7 +296,7 @@ export default function CreateService() {
                   <Smartphone size={14} className="text-[#3DDC84]" />
                   <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">Android Platform</span>
                 </div>
-                <div className="pl-4 border-l border-glass-border">
+                <div className="ps-4 border-s border-glass-border">
                   <Input
                     type="url"
                     value={androidUrl}
@@ -312,7 +312,7 @@ export default function CreateService() {
                   <Play size={14} className="text-[#007AFF]" />
                   <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">iOS Platform</span>
                 </div>
-                <div className="pl-4 border-l border-glass-border">
+                <div className="ps-4 border-s border-glass-border">
                   <Input
                     type="url"
                     value={iosUrl}
@@ -345,7 +345,7 @@ export default function CreateService() {
                     <PlatformLogoCircle platform="playstation" size={22} iconSize={10} />
                     <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">PlayStation Store</span>
                   </div>
-                  <div className="pl-4 border-l-2" style={{ borderColor: '#003791' }}>
+                  <div className="ps-4 border-s-2" style={{ borderColor: '#003791' }}>
                     <Input
                       type="url"
                       value={playstationUrl}
@@ -361,7 +361,7 @@ export default function CreateService() {
                     <PlatformLogoCircle platform="xbox" size={22} iconSize={10} />
                     <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">Xbox / Microsoft Store</span>
                   </div>
-                  <div className="pl-4 border-l-2" style={{ borderColor: '#107C10' }}>
+                  <div className="ps-4 border-s-2" style={{ borderColor: '#107C10' }}>
                     <Input
                       type="url"
                       value={xboxUrl}
@@ -377,7 +377,7 @@ export default function CreateService() {
                     <PlatformLogoCircle platform="steam" size={22} iconSize={10} />
                     <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">Steam Store</span>
                   </div>
-                  <div className="pl-4 border-l-2" style={{ borderColor: '#1B2838' }}>
+                  <div className="ps-4 border-s-2" style={{ borderColor: '#1B2838' }}>
                     <Input
                       type="url"
                       value={steamUrl}
@@ -393,7 +393,7 @@ export default function CreateService() {
                     <PlatformLogoCircle platform="oculus_vr" size={22} iconSize={10} />
                     <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">Meta Quest / Oculus</span>
                   </div>
-                  <div className="pl-4 border-l-2" style={{ borderColor: '#8B5CF6' }}>
+                  <div className="ps-4 border-s-2" style={{ borderColor: '#8B5CF6' }}>
                     <Input
                       type="url"
                       value={oculusUrl}
@@ -409,7 +409,7 @@ export default function CreateService() {
                     <PlatformLogoCircle platform="nintendo_switch" size={22} iconSize={10} />
                     <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">Nintendo eShop</span>
                   </div>
-                  <div className="pl-4 border-l-2" style={{ borderColor: '#E60012' }}>
+                  <div className="ps-4 border-s-2" style={{ borderColor: '#E60012' }}>
                     <Input
                       type="url"
                       value={nintendoUrl}
@@ -456,7 +456,7 @@ export default function CreateService() {
                 {text: 'Generating API key...', done: true},
                 {text: 'Submitting for review...', done: false},
               ].map((item, i) => (
-                <div key={i} className="flex items-center gap-3 text-sm text-left">
+                <div key={i} className="flex items-center gap-3 text-sm text-start">
                   {item.done ? <CheckCircle2 size={14} className="text-green-500" /> : <Loader2 size={14} className="text-text-secondary animate-spin" />}
                   <span className={item.done ? 'text-text-primary' : 'text-text-secondary'}>{item.text}</span>
                 </div>
@@ -484,8 +484,8 @@ export default function CreateService() {
             {/* Credentials Card */}
             {credentials && (
               <div className="w-full space-y-4 pt-4">
-                <div className="glass rounded-2xl border border-glass-border p-5 space-y-4 text-left relative overflow-hidden bg-bg-secondary/50">
-                  <div className="absolute top-0 right-0 p-4 opacity-10 pointer-events-none">
+                <div className="glass rounded-2xl border border-glass-border p-5 space-y-4 text-start relative overflow-hidden bg-bg-secondary/50">
+                  <div className="absolute top-0 end-0 p-4 opacity-10 pointer-events-none">
                     <Lock size={100} />
                   </div>
                   
@@ -502,7 +502,7 @@ export default function CreateService() {
                   </div>
                 </div>
 
-                <div className="p-4 bg-accent-primary/5 border border-accent-primary/20 rounded-xl flex items-start gap-3 text-left">
+                <div className="p-4 bg-accent-primary/5 border border-accent-primary/20 rounded-xl flex items-start gap-3 text-start">
                   <ShieldCheck size={20} className="text-accent-primary shrink-0" />
                   <p className="text-xs text-text-secondary leading-relaxed">
                     This key names your service in usage reports and payment checkout. You can view it later from your Service Settings.

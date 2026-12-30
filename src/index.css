@@ -263,3 +263,13 @@
 .animate-marquee {
   animation: marquee 10s linear infinite;
 }
+
+/* Right-to-left languages: arrows turn around. Codes, addresses and charts keep their direction. */
+[dir='rtl'] :is(.lucide-chevron-right, .lucide-chevron-left, .lucide-arrow-right, .lucide-arrow-left, .lucide-log-out, .lucide-send, .lucide-move-right, .lucide-circle-arrow-right):not(.keep-direction) { transform: scaleX(-1); }
+[dir='rtl'] :is(code, pre, kbd, .font-mono, input[type='tel'], input[type='email'], input[type='url'], input[type='password'], .recharts-wrapper, [data-ltr]) { direction: ltr; unicode-bidi: isolate; }
+[dir='rtl'] :is(input[type='tel'], input[type='email'], input[type='url'], input[type='password']) { text-align: right; }
+
+/* An example such as https://… or a typed English name keeps its own order. */
+[dir='rtl'] :is(input:not([type]), input[type='text'], input[type='search'], textarea) { unicode-bidi: plaintext; text-align: right; }
+/* Drawings are laid out from left to right. Arabic words inside them still read correctly. */
+[dir='rtl'] svg { direction: ltr; }

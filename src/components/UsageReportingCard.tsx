@@ -150,7 +150,7 @@ export default function UsageReportingCard({ kind, id }: { kind: ProviderKeyKind
                     className="w-28" />
                   <span className="text-xs text-text-secondary">MB per user per day</span>
                   <Button type="button" onClick={saveBrowser} disabled={busy || (enabled === settings.browser_enabled && Number(dailyMb) === settings.browser_daily_mb)}
-                    className="ml-auto">Save limit</Button>
+                    className="ms-auto">Save limit</Button>
                 </div>
               </div>
             )}

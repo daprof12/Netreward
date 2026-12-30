@@ -23,8 +23,8 @@ export default function NotFound() {
   return (
     <div className="min-h-screen bg-bg-primary flex flex-col items-center justify-center p-4">
       <div className="max-w-md w-full glass p-10 rounded-[24px] text-center relative overflow-hidden">
-        <div className="absolute -top-20 -left-20 w-40 h-40 bg-accent-primary/20 rounded-full blur-3xl"></div>
-        <div className="absolute -bottom-20 -right-20 w-40 h-40 bg-purple-500/20 rounded-full blur-3xl"></div>
+        <div className="absolute -top-20 -start-20 w-40 h-40 bg-accent-primary/20 rounded-full blur-3xl"></div>
+        <div className="absolute -bottom-20 -end-20 w-40 h-40 bg-purple-500/20 rounded-full blur-3xl"></div>
         
         <h1 className="text-9xl font-black text-transparent bg-clip-text bg-gradient-to-br from-accent-primary to-purple-400 mb-2 animate-pulse">
           404

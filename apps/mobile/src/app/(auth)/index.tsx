@@ -1,3 +1,4 @@
+import LanguagePick from '@/components/ui/LanguagePick';
 import { useSocialSignIn } from '@/hooks/useSocialSignIn';
 import { forgetSignupChoices, signInWith, signupChoices } from '@/lib/socialLogin';
 import { useToastStore } from '@/stores/useToastStore';
@@ -140,6 +141,7 @@ export default function AuthScreen() {
       >
         <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
 
+          <LanguagePick />
           {/* Logo + Title — matching web layout */}
           <View style={styles.header}>
             <View style={styles.logoRow}>

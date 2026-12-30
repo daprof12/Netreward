@@ -155,7 +155,7 @@ export default function Leaderboard() {
               <h1 className="mt-2 text-3xl font-black leading-tight [overflow-wrap:anywhere]">{event.title}</h1>
               <p className="mt-2 text-sm leading-relaxed text-white/85">{event.description || HOW_TO_RANK[event.event_type]}</p>
             </div>
-            <Trophy3D className="-my-5 -mr-3 h-44 w-36 shrink-0 sm:-my-10 sm:h-72 sm:w-64" />
+            <Trophy3D className="-my-5 -me-3 h-44 w-36 shrink-0 sm:-my-10 sm:h-72 sm:w-64" />
           </div>
           <div className="mt-5 flex flex-wrap items-end justify-between gap-4">
             <div>
@@ -194,7 +194,7 @@ export default function Leaderboard() {
                     : event.status === 'ended' ? 'The next event is a new chance.' : HOW_TO_RANK[event.event_type]}
                 </p>
               </div>
-              {myPrize > 0 && <div className="shrink-0 text-right"><p className="text-xl font-black tabular-nums text-accent-primary">{formatScore(myPrize)} NRT</p><p className="text-xs text-text-secondary">{me?.reward_amount != null || event.is_distributed ? 'paid' : event.status === 'ended' ? 'your prize' : 'if you stay here'}</p></div>}
+              {myPrize > 0 && <div className="shrink-0 text-end"><p className="text-xl font-black tabular-nums text-accent-primary">{formatScore(myPrize)} NRT</p><p className="text-xs text-text-secondary">{me?.reward_amount != null || event.is_distributed ? 'paid' : event.status === 'ended' ? 'your prize' : 'if you stay here'}</p></div>}
             </div>
             {me && ahead && event.status !== 'ended' && ahead.score > 0 && (
               <div className="mt-3 h-2 overflow-hidden rounded-full bg-bg-secondary" aria-hidden="true"><div className="h-full rounded-full bg-accent-primary" style={{ width: `${Math.min(100, (me.score / ahead.score) * 100)}%` }} /></div>

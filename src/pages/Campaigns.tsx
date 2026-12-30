@@ -352,7 +352,7 @@ export default function Campaigns() {
       ) : <>
       {/* Search bar */}
       <div className="relative glass rounded-xl border border-glass-border flex items-center px-4 py-px">
-        <Search size={16} className="text-text-secondary mr-2 shrink-0" />
+        <Search size={16} className="text-text-secondary me-2 shrink-0" />
         <input
           type="text"
           placeholder="Search campaigns..."
@@ -419,7 +419,7 @@ export default function Campaigns() {
                         </div>
                         {/* Creator Overlay Logo */}
                         {campaign.creator_logo && campaign.creator_logo !== campaign.logo_url && (
-                          <div className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full border-2 border-bg-primary overflow-hidden bg-bg-secondary shadow-sm">
+                          <div className="absolute -bottom-1 -end-1 w-5 h-5 rounded-full border-2 border-bg-primary overflow-hidden bg-bg-secondary shadow-sm">
                             <img src={campaign.creator_logo} className="w-full h-full object-cover" />
                           </div>
                         )}
@@ -600,7 +600,7 @@ export default function Campaigns() {
               <div>
                 <p className="text-sm font-medium text-text-secondary mb-2">Search</p>
                 <div className="relative glass rounded-xl border border-glass-border flex items-center px-3 py-2">
-                  <Search size={14} className="text-text-secondary mr-2 shrink-0" />
+                  <Search size={14} className="text-text-secondary me-2 shrink-0" />
                   <input
                     type="text"
                     placeholder="Campaign or service name..."
@@ -782,7 +782,7 @@ export default function Campaigns() {
                           {earningCampaign.category || 'General'}
                         </p>
                       </div>
-                      <span className="ml-auto text-xs font-bold uppercase px-2 py-0.5 rounded-md bg-green-500/10 text-green-400 flex items-center gap-1.5">
+                      <span className="ms-auto text-xs font-bold uppercase px-2 py-0.5 rounded-md bg-green-500/10 text-green-400 flex items-center gap-1.5">
                         {recentActivity?.some((s: any) => s.campaign_id === earningCampaign.id && (new Date().getTime() - new Date(s.session_end).getTime() < 5 * 60 * 1000)) && (
                           <span className="relative flex h-1.5 w-1.5">
                             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>

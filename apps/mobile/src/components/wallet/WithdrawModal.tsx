@@ -27,7 +27,7 @@ export default function WithdrawModal({ isOpen, onClose }: WithdrawModalProps) {
   const { wallet } = useWallet();
   const { balanceNRT } = useWalletStore();
   const { mustVerify, verifiedName, banks, noBanks, paymentMethods, addPaymentMethod, requestWithdrawal, isRequestingWithdrawal, isAddingMethod } = useWithdrawals(isOpen);
-  const { selectedCurrency, convertNrt } = useCurrencyStore();
+  const { payCurrency, convertNrt } = useCurrencyStore(), pay = payCurrency();
 
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [amount, setAmount] = useState('');
@@ -47,7 +47,7 @@ export default function WithdrawModal({ isOpen, onClose }: WithdrawModalProps) {
   const withdrawAmount = Number(amount) || 0;
   const isAmountValid = withdrawAmount > 0 && withdrawAmount <= availableBalance;
   
-  const fiatPreview = convertNrt(withdrawAmount);
+  const fiatPreview = convertNrt(withdrawAmount, pay.code);
   // Whole cents only: this is exactly what is sent and paid.
   const payout = `${fiatPreview.symbol}${fiatPreview.value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const tooSmall = withdrawAmount > 0 && withdrawAmount <= availableBalance && fiatPreview.value < 0.01;
@@ -83,7 +83,7 @@ export default function WithdrawModal({ isOpen, onClose }: WithdrawModalProps) {
         amountNrt: withdrawAmount,
         paymentMethodId: selectedMethodId,
         fiatAmount: fiatPreview.value,
-        currency: selectedCurrency.split(' ')[0]
+        currency: pay.code
       });
       setIsSuccess(true);
       setTimeout(() => {

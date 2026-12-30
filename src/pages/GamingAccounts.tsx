@@ -150,12 +150,12 @@ export default function MyAccounts() {
 
         {/* Search */}
         <div className="relative">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" />
+          <Search size={16} className="absolute start-3 top-1/2 -translate-y-1/2 text-text-secondary" />
           <Input
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
             placeholder="Search accounts or platforms..."
-            className="pl-9 pr-4"
+            className="ps-9 pe-4"
           />
         </div>
       </div>
@@ -310,10 +310,10 @@ export default function MyAccounts() {
                 {linkStep === 'select' && (
                   <div>
                     <div className="relative mb-6">
-                      <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" />
+                      <Search size={16} className="absolute start-3 top-1/2 -translate-y-1/2 text-text-secondary" />
                       <Input
                         placeholder="Search platforms..."
-                        className="pl-9 pr-4"
+                        className="ps-9 pe-4"
                         onChange={e => setSearchQuery(e.target.value)}
                       />
                     </div>
@@ -339,7 +339,7 @@ export default function MyAccounts() {
                                 setSelectedPlatformId(pKey);
                                 setLinkStep('username');
                               }}
-                              className="w-full flex items-center gap-4 p-4 rounded-xl border border-glass-border glass hover:bg-glass-bg transition-all text-left group"
+                              className="w-full flex items-center gap-4 p-4 rounded-xl border border-glass-border glass hover:bg-glass-bg transition-all text-start group"
                             >
                               <div className="w-12 h-12 rounded-full flex items-center justify-center shrink-0 border border-glass-border overflow-hidden bg-bg-primary group-hover:scale-105 transition-transform">
                                 <PlatformLogoCircle platform={pKey} size={28} iconSize={14} />

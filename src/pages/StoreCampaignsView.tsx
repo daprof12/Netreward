@@ -176,7 +176,7 @@ export default function StoreCampaignsView() {
           >
             {tab}
             {tab === 'services' && services.length > 0 && (
-              <span className="ml-1.5 text-xs bg-accent-primary/10 text-accent-primary px-1.5 py-0.5 rounded-full font-bold">
+              <span className="ms-1.5 text-xs bg-accent-primary/10 text-accent-primary px-1.5 py-0.5 rounded-full font-bold">
                 {services.length}
               </span>
             )}
@@ -301,13 +301,13 @@ export default function StoreCampaignsView() {
           {campaigns.length > 0 && (
             <div className="space-y-3">
               <div className="relative">
-                <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" />
+                <Search size={16} className="absolute start-3 top-1/2 -translate-y-1/2 text-text-secondary" />
                 <Input
                   type="text"
                   placeholder="Search by name, service, or country..."
                   value={campaignSearch}
                   onChange={e => setCampaignSearch(e.target.value)}
-                  className="pl-9 pr-4"
+                  className="ps-9 pe-4"
                 />
               </div>
               <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
@@ -481,7 +481,7 @@ export default function StoreCampaignsView() {
                   <button 
                     onClick={() => handleCampaignAction(managingCampaign.id, 'resume')}
                     disabled={isProcessingAction}
-                    className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-bg-secondary transition-colors text-left disabled:opacity-50"
+                    className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-bg-secondary transition-colors text-start disabled:opacity-50"
                   >
                     <div className="w-8 h-8 rounded-full bg-green-500/10 flex items-center justify-center text-green-500"><Play size={16} /></div>
                     <span className="font-semibold text-sm text-text-primary">Resume Campaign</span>
@@ -490,7 +490,7 @@ export default function StoreCampaignsView() {
                   <button 
                     onClick={() => handleCampaignAction(managingCampaign.id, 'pause')}
                     disabled={isProcessingAction}
-                    className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-bg-secondary transition-colors text-left disabled:opacity-50"
+                    className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-bg-secondary transition-colors text-start disabled:opacity-50"
                   >
                     <div className="w-8 h-8 rounded-full bg-orange-500/10 flex items-center justify-center text-orange-500"><Pause size={16} /></div>
                     <span className="font-semibold text-sm text-text-primary">Pause Campaign</span>
@@ -501,7 +501,7 @@ export default function StoreCampaignsView() {
                   <button 
                     onClick={() => handleCampaignAction(managingCampaign.id, 'stop')}
                     disabled={isProcessingAction}
-                    className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-bg-secondary transition-colors text-left disabled:opacity-50"
+                    className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-bg-secondary transition-colors text-start disabled:opacity-50"
                   >
                     <div className="w-8 h-8 rounded-full bg-red-500/10 flex items-center justify-center text-red-500">
                       {isProcessingAction ? <Loader2 size={16} className="animate-spin" /> : <Square size={16} />}
@@ -516,7 +516,7 @@ export default function StoreCampaignsView() {
                 <button 
                   onClick={() => handleDeleteCampaign(managingCampaign.id)}
                   disabled={isProcessingAction}
-                  className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-destructive/10 transition-colors text-left mt-4 border border-destructive/20 disabled:opacity-50"
+                  className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-destructive/10 transition-colors text-start mt-4 border border-destructive/20 disabled:opacity-50"
                 >
                   <div className="w-8 h-8 rounded-full bg-destructive/10 flex items-center justify-center text-destructive">
                     {isProcessingAction ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />}

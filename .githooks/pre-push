@@ -1,0 +1,3 @@
+#!/bin/sh
+# Nothing is pushed while the money tests have not passed for this code. See tests/money/README.md.
+exec node tests/money/gate.mjs

@@ -1,12 +1,16 @@
 // Shared by the CRM functions: secrets, social sign-ins, sending and publishing.
 // All keys are function secrets, typed in by the owner. The browser only learns whether a key exists, never its value.
 
+import { esc, layout, plain, written } from './emailLayout.ts';
+
 export const env = (k: string) => Deno.env.get(k)?.trim() ?? '';
-export const siteUrl = () => (env('CRM_SITE_URL') || 'https://app.netreward.online').replace(/\/+$/, '');
-export const SECRETS = ['ANTHROPIC_API_KEY', 'RESEND_API_KEY', 'CRM_FROM_EMAIL', 'TERMII_API_KEY', 'TERMII_SENDER', 'TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_FROM', 'META_APP_ID', 'META_APP_SECRET', 'LINKEDIN_CLIENT_ID', 'LINKEDIN_CLIENT_SECRET', 'X_CLIENT_ID', 'X_CLIENT_SECRET', 'CANVA_CLIENT_ID', 'CANVA_CLIENT_SECRET', 'TELEGRAM_BOT_TOKEN', 'TELEGRAM_CHANNEL', 'CRM_CRON_SECRET', 'CRM_SITE_URL'];
+/** Messages wait until the address of the app is set: a link in an email must never lead to a domain that is not ours. */
+export const siteReady = () => !!(env('CRM_SITE_URL') || env('APP_URL'));
+export const siteUrl = () => (env('CRM_SITE_URL') || env('APP_URL') || 'https://app.netreward.online').replace(/\/+$/, '');
+export const SECRETS = ['ANTHROPIC_API_KEY', 'RESEND_API_KEY', 'CRM_FROM_EMAIL', 'TERMII_API_KEY', 'TERMII_SENDER', 'TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_FROM', 'META_APP_ID', 'META_APP_SECRET', 'LINKEDIN_CLIENT_ID', 'LINKEDIN_CLIENT_SECRET', 'X_CLIENT_ID', 'X_CLIENT_SECRET', 'CANVA_CLIENT_ID', 'CANVA_CLIENT_SECRET', 'TELEGRAM_BOT_TOKEN', 'TELEGRAM_CHANNEL', 'APP_URL', 'CRM_SITE_URL'];
 export const secretStatus = () => Object.fromEntries(SECRETS.map((k) => [k, !!env(k)]));
-export const emailReady = () => !!(env('RESEND_API_KEY') && env('CRM_FROM_EMAIL'));
-export const smsReady = () => !!((env('TERMII_API_KEY') && env('TERMII_SENDER')) || (env('TWILIO_ACCOUNT_SID') && env('TWILIO_AUTH_TOKEN') && env('TWILIO_FROM')));
+export const emailReady = () => siteReady() && !!(env('RESEND_API_KEY') && env('CRM_FROM_EMAIL'));
+export const smsReady = () => siteReady() && !!((env('TERMII_API_KEY') && env('TERMII_SENDER')) || (env('TWILIO_ACCOUNT_SID') && env('TWILIO_AUTH_TOKEN') && env('TWILIO_FROM')));
 
 /** fetch with a time limit. CRM_MOCK_URL sends every call to a test server on this computer instead; leave it empty online. */
 export function call(url: string, init: RequestInit = {}, ms = 45000) {
@@ -139,21 +143,25 @@ export async function numbers(db: any, platform: string, id: string): Promise<{ 
 }
 
 // ── Messages ────────────────────────────────────────────────────────────────
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-export function emailHtml(o: { subject: string; body: string; image?: string; stop: string; postal: string }) {
-  const text = esc(o.body).replace(/https?:\/\/[^\s&<]+/g, (u) => `<a href="${u}" style="color:#0a6b04;font-weight:600">${u}</a>`).split(/\n{2,}/).map((p) => `<p style="margin:0 0 16px">${p.replace(/\n/g, '<br>')}</p>`).join('');
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(o.subject)}</title></head><body style="margin:0;background:#f3f8ef;font-family:Inter,Arial,sans-serif;color:#06170a"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#fff;border-radius:16px;overflow:hidden"><tr><td style="background:#74d81f;padding:18px 28px;font-weight:800;font-size:20px">NetReward</td></tr>${o.image ? `<tr><td><img src="${esc(o.image)}" alt="" width="600" style="display:block;width:100%;height:auto"></td></tr>` : ''}<tr><td style="padding:28px;font-size:16px;line-height:1.55">${text}</td></tr><tr><td style="padding:18px 28px;font-size:12px;line-height:1.5;color:#4d5b50;border-top:1px solid #e4ecdf">${o.postal ? `${esc(o.postal)}<br>` : ''}You get this because you agreed to hear from NetReward. <a href="${o.stop}" style="color:#4d5b50">Stop these emails</a></td></tr></table></td></tr></table></body></html>`;
+/** An email from the CRM in the same look as the account emails. `stop` is the person's own address to end these emails. */
+export function crmEmail(o: { subject: string; body: string; image?: string; stop: string; postal: string; account?: boolean }) {
+  const why = o.account ? 'You get this because you have a NetReward account. You can switch email alerts off in the app: Settings, Notifications.' : 'You get this because you agreed to hear from NetReward.';
+  const text = plain(o.body);
+  return { subject: o.subject || 'NetReward', html: layout({ subject: o.subject, hidden: text.replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim().slice(0, 120), site: siteUrl(), image: o.image, content: written(o.body), foot: `${o.postal ? `${esc(o.postal)}<br>` : ''}${why} <a class="s" href="${esc(o.stop)}" style="color:#5B6472">Stop these emails</a>` }),
+    text: `${text}\n\n${o.postal ? `${o.postal}\n` : ''}${why}\nStop these emails: ${o.stop}` };
 }
+/** Only pictures from our own storage. */
+export const ownPicture = (u?: string | null) => (u && /\/social-media\//.test(u) ? u : undefined);
 /** Sends one message and gives back the provider's own number for it. */
 export async function sendMessage(m: any, token: string, postal: string): Promise<string> {
   const site = siteUrl(), body = String(m.body).replaceAll('{{site}}', site);
   if (m.channel === 'email') {
-    const stop = `${site}/unsubscribe/${token}`, image = m.media_url && /\/social-media\//.test(m.media_url) ? m.media_url : undefined;
-    const r = await api('Resend', 'https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${env('RESEND_API_KEY')}`, 'Content-Type': 'application/json', 'Idempotency-Key': m.id }, body: JSON.stringify({ from: env('CRM_FROM_EMAIL'), to: [m.recipient], subject: m.subject || 'NetReward', html: emailHtml({ subject: m.subject ?? '', body, image, stop, postal }), text: `${body}\n\n${postal ? `${postal}\n` : ''}Stop these emails: ${stop}`, headers: { 'List-Unsubscribe': `<${env('SUPABASE_URL')}/functions/v1/crm-worker?stop=${token}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } }) });
+    const stop = `${site}/unsubscribe/${token}`;
+    const r = await api('Resend', 'https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${env('RESEND_API_KEY')}`, 'Content-Type': 'application/json', 'Idempotency-Key': m.id }, body: JSON.stringify({ from: env('CRM_FROM_EMAIL'), to: [m.recipient], ...crmEmail({ subject: m.subject ?? '', body, image: ownPicture(m.media_url), stop, postal, account: m.purpose === 'account' }), headers: { 'List-Unsubscribe': `<${env('SUPABASE_URL')}/functions/v1/crm-worker?stop=${token}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } }) });
     return r.id;
   }
   const to = String(m.recipient).replace(/[^\d+]/g, '').replace(/^00/, '+').replace(/^0(\d{10})$/, '+234$1');
   if (!/^\+?\d{8,15}$/.test(to)) throw new Error('The phone number needs a country code, such as +234.');
-  if (env('TERMII_API_KEY') && env('TERMII_SENDER')) { const r = await api('Termii', `${env('TERMII_BASE_URL') || 'https://api.ng.termii.com'}/api/sms/send`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to: to.replace('+', ''), from: env('TERMII_SENDER'), sms: body, type: 'plain', channel: 'generic', api_key: env('TERMII_API_KEY') }) }); return String(r.message_id ?? ''); }
-  const r = await api('Twilio', `https://api.twilio.com/2010-04-01/Accounts/${env('TWILIO_ACCOUNT_SID')}/Messages.json`, { method: 'POST', headers: { Authorization: `Basic ${btoa(`${env('TWILIO_ACCOUNT_SID')}:${env('TWILIO_AUTH_TOKEN')}`)}` }, body: form({ To: to.startsWith('+') ? to : `+${to}`, From: env('TWILIO_FROM'), Body: body }) }); return r.sid;
+  if (env('TERMII_API_KEY') && env('TERMII_SENDER')) { const r = await api('Termii', `${env('TERMII_BASE_URL') || 'https://api.ng.termii.com'}/api/sms/send`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to: to.replace('+', ''), from: env('TERMII_SENDER'), sms: plain(body), type: 'plain', channel: 'generic', api_key: env('TERMII_API_KEY') }) }); return String(r.message_id ?? ''); }
+  const r = await api('Twilio', `https://api.twilio.com/2010-04-01/Accounts/${env('TWILIO_ACCOUNT_SID')}/Messages.json`, { method: 'POST', headers: { Authorization: `Basic ${btoa(`${env('TWILIO_ACCOUNT_SID')}:${env('TWILIO_AUTH_TOKEN')}`)}` }, body: form({ To: to.startsWith('+') ? to : `+${to}`, From: env('TWILIO_FROM'), Body: plain(body) }) }); return r.sid;
 }

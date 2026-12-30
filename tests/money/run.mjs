@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { dropPass, fileHash, fingerprint, savePass } from './gate.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, '../..'), WORK = path.join(HERE, '.work');
 const args = process.argv.slice(2), has = (f) => args.includes(f);
@@ -40,7 +41,9 @@ function prepare() {
 }
 
 let code = 1;
+const before = fingerprint();
 try {
+  if (!has('--again')) dropPass(); // a failed or broken run leaves no pass
   if (!has('--again')) {
     console.log('Making a fresh database. The first time this takes a few minutes.');
     if (fs.existsSync(WORK)) supabase('stop', '--no-backup');
@@ -52,8 +55,12 @@ try {
   const keys = JSON.parse(st.out.slice(st.out.indexOf('{'), st.out.lastIndexOf('}') + 1));
   const env = { ...process.env, MONEY_URL: keys.API_URL, MONEY_ANON: keys.PUBLISHABLE_KEY ?? keys.ANON_KEY, MONEY_SECRET: keys.SECRET_KEY ?? keys.SERVICE_ROLE_KEY, MONEY_APPROVE: has('--approve') ? '1' : '' };
   const files = fs.readdirSync(HERE).filter((f) => f.endsWith('.test.mjs')).sort().map((f) => path.join(HERE, f));
+  if (files.length < 5) throw new Error('Some money tests are missing.');
   code = spawnSync(process.execPath, ['--test', '--test-concurrency=1', '--test-reporter=spec', ...files], { stdio: 'inherit', env, cwd: ROOT }).status ?? 1;
+  // The lock on releases opens only after a full run on a fresh database, for exactly the code that was tested.
+  if (code === 0 && !has('--again') && !has('--approve') && before === fingerprint()) { savePass(before, extra.map(fileHash)); console.log('Releases are open for this code.'); }
 } catch (e) {
+  code = 1;
   console.error(e.message);
 } finally {
   if (!has('--keep') && !has('--again')) supabase('stop', '--no-backup');

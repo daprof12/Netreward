@@ -26,13 +26,15 @@ async function ask<T>(body: object): Promise<T> {
 }
 const rpc = async <T,>(name: string, args: object = {}) => { const { data, error } = await (supabase as any).rpc(name, args); if (error) throw error; return data as T; };
 
-/** Emails about security and money: on or off, what is missing, what went wrong, and how each one looks. */
+/** Emails about security, money and daily work: on or off, what is missing, what went wrong, and how each one looks. */
 export default function AdminEmails() {
   const [d, setD] = useState<Overview | null>(null), [st, setSt] = useState<Status | null>(null), [problem, setProblem] = useState(''), [sender, setSender] = useState(''), [busy, setBusy] = useState(false);
   const [kind, setKind] = useState('signin'), [mail, setMail] = useState<{ subject: string; html: string } | null>(null);
   const toast = useToastStore((s) => s.showToast);
+  const [limit, setLimit] = useState<{ limit: number; room: number } | null>(null), [wanted, setWanted] = useState('');
   const load = useCallback(async () => {
     await Promise.all([
+      rpc<{ limit: number; room: number }>('account_emails_limits').then(setLimit, () => setLimit(null)), // needs script 54
       rpc<Overview>('account_emails_overview').then((o) => { setD(o); setProblem(''); }, (e) => setProblem(e?.code === 'PGRST202' ? 'This needs database script 53, which has not been run yet.' : e?.message || 'The emails could not be loaded.')),
       ask<Status>({ action: 'status' }).then((s) => { setSt(s); setSender(''); }, (e) => setSender(e.message)),
     ]);
@@ -42,7 +44,7 @@ export default function AdminEmails() {
 
   const run = async (f: () => Promise<unknown>, done: string) => { setBusy(true); try { await f(); toast(done, 'success'); await load(); } catch (e: any) { toast(e?.message || 'That did not work', 'danger'); } finally { setBusy(false); } };
   const turn = async (on: boolean) => {
-    if (!(await confirmAction({ title: on ? 'Switch the emails on?' : 'Switch the emails off?', message: on ? 'From now on people get an email when somebody signs in from a new device, changes their password or bank account, or withdraws NRT.' : 'Nobody hears by email about sign-ins, new passwords or withdrawals until you switch it on again. Emails that still wait are not sent.', confirmLabel: on ? 'Switch on' : 'Switch off', danger: !on }))) return;
+    if (!(await confirmAction({ title: on ? 'Switch the emails on?' : 'Switch the emails off?', message: on ? 'From now on people get an email when somebody signs in from a new device, changes their password or bank account, or withdraws NRT. New members get a welcome, members a weekly summary, and admins a daily list of waiting work.' : 'Nobody hears by email about sign-ins, new passwords or withdrawals until you switch it on again. Emails that still wait are not sent.', confirmLabel: on ? 'Switch on' : 'Switch off', danger: !on }))) return;
     await run(() => rpc('account_emails_switch', { p_on: on }), on ? 'The emails are on.' : 'The emails are off.');
   };
 
@@ -68,6 +70,8 @@ export default function AdminEmails() {
           {!!st?.missing.length && <p className="text-sm text-text-secondary mt-3">The owner sets the missing ones in Supabase, Edge Functions, Secrets: {st.missing.join(', ')}.</p>}
           {st?.from && <p className="text-sm text-text-secondary mt-3 break-words">Sent from {st.from}. {st.support ? `Answers go to ${st.support}.` : 'There is no support address yet. Somebody who is locked out cannot write to you, so set SUPPORT_EMAIL too.'}</p>}
         </section>
+        {limit && <section className={`${card} p-5`}><h3 className="font-bold">Emails per day</h3><p className="text-sm text-text-secondary mt-1">Set this to what your plan at the email service allows. 30% is kept for security and withdrawals. The CRM and the weekly summary share the rest: {limit.room.toLocaleString('en')} more now.</p>
+          <form className="flex gap-2 mt-3" onSubmit={(e) => { e.preventDefault(); void run(() => rpc('account_emails_day_limit', { p_limit: Number(wanted) }), 'Saved.').then(() => setWanted('')); }}><input aria-label="Emails per day" type="number" min={10} max={1000000} className="field" value={wanted || limit.limit} onChange={(e) => setWanted(e.target.value)} /><button className={soft} disabled={busy || !wanted || Number(wanted) === limit.limit}>Save</button></form></section>}
         {d.problems.length > 0 && <section className={`${card} p-5`}><h3 className="font-bold">Not sent</h3>
           <ul className="divide-y divide-glass-border mt-2">{d.problems.map((p) => <li key={p.id} className="py-3 text-sm"><b className="break-all">{p.to}</b><p>{st?.kinds.find((k) => k.id === p.kind)?.name ?? p.kind}. {STATE[p.status]}.</p><p className="text-xs text-text-secondary break-words">{when(p.at)}{p.error && ` · ${p.error}`}</p></li>)}</ul></section>}
       </div>
@@ -75,7 +79,7 @@ export default function AdminEmails() {
         <div className="flex flex-wrap items-end gap-3"><div className="flex-1 min-w-48"><label htmlFor="mail-kind" className="field-label">How it looks</label>
           <Select id="mail-kind" value={kind} onChange={(e) => setKind(e.target.value)}>{(st?.kinds ?? [{ id: 'signin', name: 'New sign-in' }]).map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}</Select></div>
           <button disabled={busy || !st || st.missing.length > 0} className={soft} onClick={() => void run(() => ask({ action: 'test', kind }), 'Sent. Look in your own inbox.')}><Send size={16} />Send it to me</button></div>
-        {mail ? <><p className="text-sm mt-4 break-words"><span className="text-text-secondary">Subject:</span> <b>{mail.subject}</b></p><iframe title="How the email looks" sandbox="" srcDoc={mail.html} className="w-full h-[640px] mt-3 rounded-xl border border-glass-border bg-white" /></>
+        {mail ? <><p className="text-sm mt-4 break-words"><span className="text-text-secondary">Subject:</span> <b>{mail.subject}</b></p><iframe title="How the email looks" sandbox="" srcDoc={mail.html.replace(/https?:\/\/[^"]+(\/icons\/icon-192\.png)/, (all, file) => (location.protocol.startsWith('http') ? location.origin + file : all))} className="w-full h-[640px] mt-3 rounded-xl border border-glass-border bg-white" /></>
           : <div className="h-[640px] mt-4 rounded-xl bg-bg-secondary grid place-items-center text-sm text-text-secondary">{sender ? 'No preview without the sender.' : 'Loading…'}</div>}
       </section>
     </div>

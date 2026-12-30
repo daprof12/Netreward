@@ -198,7 +198,7 @@ export default function ReportsPage() {
                   </div>
                 </div>
                 <div className="flex items-center gap-6">
-                  <div className="text-right hidden sm:block">
+                  <div className="text-end hidden sm:block">
                      <p className="text-xs font-bold text-text-secondary uppercase">Tax Rate</p>
                      <p className="text-xs font-black">{report.metadata?.tax_applied}% {report.metadata?.tax_label}</p>
                   </div>

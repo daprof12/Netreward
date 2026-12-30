@@ -37,9 +37,6 @@ verify_jwt = false
 [functions.crm-scrape-leads]
 verify_jwt = false
 
-[functions.crm-send-message]
-verify_jwt = false
-
 [functions.dispense-nrt]
 verify_jwt = false
 
@@ -70,4 +67,7 @@ verify_jwt = false
 
 # Woken by the database every minute; admins sign in for the rest.
 [functions.account-emails]
+verify_jwt = false
+
+[functions.display-rates]
 verify_jwt = false

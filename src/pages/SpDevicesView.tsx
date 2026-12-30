@@ -101,13 +101,13 @@ export default function SpDevicesView() {
 
       {/* Search Bar */}
       <div className="relative">
-        <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" />
+        <Search size={18} className="absolute start-3 top-1/2 -translate-y-1/2 text-text-secondary" />
         <Input 
           type="text" 
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="Search by name, device or location..."
-          className="pl-10 pr-4"
+          className="ps-10 pe-4"
         />
       </div>
 
@@ -175,7 +175,7 @@ export default function SpDevicesView() {
             <p className="text-xl font-bold text-accent-primary truncate">{Number(analyticsSummary.nrt).toLocaleString(undefined, { maximumFractionDigits: 2 })}</p>
           </div>
           <div className="glass p-4 rounded-xl border border-glass-border relative overflow-hidden min-w-0">
-            <div className="absolute top-0 right-0 w-16 h-16 bg-[#3B82F6]/10 rounded-full blur-xl -mr-4 -mt-4 pointer-events-none" />
+            <div className="absolute top-0 end-0 w-16 h-16 bg-[#3B82F6]/10 rounded-full blur-xl -me-4 -mt-4 pointer-events-none" />
             <p className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-1">SP Cashback ({share}%)</p>
             <p className="text-xl font-bold text-blue-500 truncate">{Number(analyticsSummary.cashback).toLocaleString(undefined, { maximumFractionDigits: 2 })}</p>
           </div>
@@ -204,7 +204,7 @@ export default function SpDevicesView() {
 
             {/* Header: User & Device Info */}
             <div className="flex justify-between items-start relative z-10">
-              <div className="flex items-center gap-3 overflow-hidden flex-1 pr-4">
+              <div className="flex items-center gap-3 overflow-hidden flex-1 pe-4">
                 <div className={`w-10 h-10 shrink-0 rounded-full flex items-center justify-center ${
                   getDynamicStatus(device.updated_at, device.status, device.created_at) === 'active'
                     ? 'bg-accent-primary/10 text-accent-primary'
@@ -275,7 +275,7 @@ export default function SpDevicesView() {
                 <p className="text-text-secondary font-medium mb-0.5">Service</p>
                 <p className="font-bold text-text-primary">{serviceObj?.name || 'Unknown'}</p>
               </div>
-              <div className="text-right">
+              <div className="text-end">
                 <p className="text-text-secondary font-medium mb-0.5">Campaign</p>
                 <p className="font-bold text-text-primary truncate max-w-[120px]">{campaignObj?.title || 'Unknown'}</p>
               </div>

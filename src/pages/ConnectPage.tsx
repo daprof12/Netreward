@@ -46,7 +46,7 @@ export function ConnectStart() {
         <h1 className="text-xl font-bold text-text-primary">Connect {info.name}</h1>
         <p className="text-sm text-text-secondary mt-1">as {user?.email}</p>
       </div>
-      <ul className="text-sm text-text-primary text-left space-y-2">
+      <ul className="text-sm text-text-primary text-start space-y-2">
         {[`${info.connects.join(' and ')} can report how much you use, so you earn NRT`, 'It works on every device where you use that account', 'It does not see your email, wallet or password', 'You can disconnect at any time'].map(t => (
           <li key={t} className="flex gap-2"><Check size={16} className="shrink-0 mt-0.5 text-accent-primary" />{t}</li>))}
       </ul>

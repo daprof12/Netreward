@@ -23,7 +23,7 @@ export default function CreateIspCampaign() {
   const { user, profile } = useAuthStore();
   const { networks, addCampaign } = useIspStore();
   const { balanceNRT, fetchBalance } = useWalletStore();
-  const { selectedCurrency, convertNrt } = useCurrencyStore();
+  const { getCurrencyDetails, convertNrt } = useCurrencyStore();
   const { showToast } = useToastStore();
   const { settings } = useSystemStore();
   
@@ -190,7 +190,7 @@ export default function CreateIspCampaign() {
                             setNetworkId(n.id);
                             setShowNetworkDropdown(false);
                           }}
-                          className={`w-full text-left px-4 py-3 text-sm transition-colors hover:bg-glass-bg ${
+                          className={`w-full text-start px-4 py-3 text-sm transition-colors hover:bg-glass-bg ${
                             networkId === n.id ? 'bg-accent-primary/10 text-accent-primary font-bold' : 'text-text-primary'
                           }`}
                         >
@@ -245,7 +245,7 @@ export default function CreateIspCampaign() {
 
         {/* Budget Calculator */}
         <div className="glass p-4 rounded-xl border border-glass-border space-y-4 relative overflow-hidden">
-          <div className="absolute top-0 right-0 p-4 opacity-5 pointer-events-none">
+          <div className="absolute top-0 end-0 p-4 opacity-5 pointer-events-none">
             <Calculator size={100} />
           </div>
 
@@ -274,13 +274,13 @@ export default function CreateIspCampaign() {
             </div>
 
             <div className="relative">
-              <span className="absolute left-4 top-1/2 -translate-y-1/2 font-bold text-text-secondary">NRT</span>
+              <span className="absolute start-4 top-1/2 -translate-y-1/2 font-bold text-text-secondary">NRT</span>
               <Input 
                 type="number" 
                 value={budgetNrt}
                 onChange={e => setBudgetNrt(Number(e.target.value) || '')}
                 placeholder="0.00"
-                className="pl-14 pr-4 text-lg font-bold"
+                className="ps-14 pe-4 text-lg font-bold"
               />
             </div>
             {budgetNrt !== '' && budgetNrt > balanceNRT && (
@@ -289,8 +289,8 @@ export default function CreateIspCampaign() {
             <p className="text-xs text-text-secondary mt-2 flex items-center gap-1">
               <Calculator size={12} /> Rate: ~1 NRT per {settings.gbPerNrt}GB Data 
               {budgetNrt && typeof budgetNrt === 'number' && (
-                <span className="text-green-500 font-bold ml-1">
-                  (≈ {convertNrt(budgetNrt).symbol}{convertNrt(budgetNrt).amount} {selectedCurrency.split(' ')[0]})
+                <span className="text-green-500 font-bold ms-1">
+                  (≈ {convertNrt(budgetNrt).symbol}{convertNrt(budgetNrt).amount} {getCurrencyDetails().code})
                 </span>
               )}
             </p>
@@ -350,7 +350,7 @@ export default function CreateIspCampaign() {
                   onClick={() => setIsFeatured(!isFeatured)}
                   className={`w-10 h-5 rounded-full relative transition-colors ${isFeatured ? 'bg-accent-primary' : 'bg-glass-border'}`}
                 >
-                  <span className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white transition-transform ${isFeatured ? 'translate-x-5' : 'translate-x-0'}`} />
+                  <span className={`absolute top-0.5 start-0.5 w-4 h-4 rounded-full bg-white transition-transform ${isFeatured ? 'translate-x-5 rtl:-translate-x-5' : 'translate-x-0'}`} />
                 </button>
               </div>
               <div className="flex-1">

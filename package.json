@@ -9,7 +9,8 @@
     "build:desktop": "vite build --base=./",
     "lint": "eslint .",
     "preview": "npm run build && wrangler dev",
-    "deploy": "npm run build && wrangler deploy",
+    "deploy": "node release.mjs web",
+    "release": "node release.mjs",
     "test:money": "node tests/money/run.mjs",
     "test:money:refresh": "node tests/money/refresh.mjs"
   },

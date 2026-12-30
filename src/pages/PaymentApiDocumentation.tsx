@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ChevronLeft, Check, Copy } from 'lucide-react';
 import { usePageTitle } from '@/hooks/usePageTitle';
+import { t } from '@/lib/i18n';
 import { paymentDocs } from '@/lib/paymentDocs';
 
 const ENDPOINT = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/checkout-sessions`;
@@ -12,15 +13,15 @@ function Code({ children }: { children: string }) {
     try { await navigator.clipboard.writeText(children); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { /* the text can still be selected */ }
   };
   return (
-    <div className="relative bg-[#0f172a] rounded-xl p-4 pr-12 border border-glass-border/30 overflow-x-auto">
-      <button onClick={copy} title="Copy" className="absolute top-0 right-0 p-3.5 text-gray-400 hover:text-white touch">{copied ? <Check size={14} /> : <Copy size={14} />}</button>
+    <div className="relative bg-[#0f172a] rounded-xl p-4 pe-12 border border-glass-border/30 overflow-x-auto">
+      <button onClick={copy} title="Copy" className="absolute top-0 end-0 p-3.5 text-gray-400 hover:text-white touch">{copied ? <Check size={14} /> : <Copy size={14} />}</button>
       <pre className="text-xs font-mono text-gray-300 leading-relaxed">{children}</pre>
     </div>
   );
 }
 
 function Words({ children }: { children: string }) {
-  return <>{children.split(/(`[^`]+`|\*\*[^*]+\*\*)/).map((w, i) => (w[0] === '`' ? <code key={i}>{w.slice(1, -1)}</code> : w.startsWith('**') ? <b key={i}>{w.slice(2, -2)}</b> : w))}</>;
+  return <>{t(children).split(/(`[^`]+`|\*\*[^*]+\*\*)/).map((w, i) => (w[0] === '`' ? <code key={i}>{w.slice(1, -1)}</code> : w.startsWith('**') ? <b key={i}>{w.slice(2, -2)}</b> : w))}</>;
 }
 
 export default function PaymentApiDocumentation() {
@@ -42,7 +43,7 @@ export default function PaymentApiDocumentation() {
             <h2 className="text-lg font-bold">{title}</h2>
             {parts.map((x, i) => 'code' in x ? <Code key={i}>{x.code}</Code>
               : 'warning' in x ? <p key={i} className="text-sm text-yellow-600 bg-yellow-500/10 border border-yellow-500/20 rounded-xl p-3"><Words>{x.warning}</Words></p>
-              : 'list' in x ? <ul key={i} className="text-sm text-text-secondary leading-relaxed list-disc pl-5 space-y-1">{x.list.map((l) => <li key={l}><Words>{l}</Words></li>)}</ul>
+              : 'list' in x ? <ul key={i} className="text-sm text-text-secondary leading-relaxed list-disc ps-5 space-y-1">{x.list.map((l) => <li key={l}><Words>{l}</Words></li>)}</ul>
               : <p key={i} className={p}><Words>{x.text}</Words></p>)}
           </section>
         ))}

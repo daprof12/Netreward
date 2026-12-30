@@ -93,7 +93,7 @@ export default function UserHomeScreen() {
   const hasOffers = userOffers.length > 0;
   const avgRating = hasOffers ? (userOffers.reduce((sum: number, o: any) => sum + (o.rating || 0), 0) / userOffers.length).toFixed(1) : null;
   const { userHeatmap, isUserHeatmapLoading } = useTelemetry();
-  const { selectedCurrency, convertNrt } = useCurrencyStore();
+  const { getCurrencyDetails, convertNrt } = useCurrencyStore();
   const { showToast } = useToastStore();
 
   const [recentActivityRaw, setRecentActivityRaw] = useState<any[]>([]);
@@ -345,7 +345,7 @@ export default function UserHomeScreen() {
             <NrtAmount value={balance} hideUnit style={styles.balanceAmount} />
             <Text style={styles.balanceCurrency}>NRT</Text>
           </View>
-          <Text style={styles.balanceUsd}>≈ {balanceUsd.symbol}{balanceUsd.amount} {selectedCurrency.split(' ')[0]}</Text>
+          <Text style={styles.balanceUsd}>≈ {balanceUsd.symbol}{balanceUsd.amount} {getCurrencyDetails().code}</Text>
 
           <View style={styles.balanceActions}>
             <Pressable style={styles.viewWalletBtn} onPress={() => router.push('/wallet')}>

@@ -1,3 +1,4 @@
+import LanguageSwitch from '@/components/LanguageSwitch';
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowRight, Eye, Handshake, Wallet } from 'lucide-react';
@@ -20,9 +21,9 @@ export default function Onboarding() {
 
   return (
     <div className="min-h-dvh bg-bg-primary text-text-primary flex flex-col relative overflow-hidden">
-      <div className="absolute -top-1/4 -right-1/4 w-2/3 h-2/3 rounded-full bg-accent-primary/10 blur-[120px] pointer-events-none" />
+      <div className="absolute -top-1/4 -end-1/4 w-2/3 h-2/3 rounded-full bg-accent-primary/10 blur-[120px] pointer-events-none" />
       <div className="flex justify-between p-4 z-10 min-h-19">
-        {index > 0 ? <button onClick={() => go(index - 1)} className="btn text-text-secondary">Back</button> : <span />}
+        {index > 0 ? <button onClick={() => go(index - 1)} className="btn text-text-secondary">Back</button> : <LanguageSwitch />}
         {index < slides.length - 1 && <button onClick={finish} className="btn text-text-secondary">Skip</button>}
       </div>
       <main className="flex-1 flex flex-col justify-center items-center px-6 text-center z-10" aria-live="polite">

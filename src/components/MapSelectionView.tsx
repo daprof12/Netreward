@@ -148,14 +148,14 @@ export default function MapSelectionModal({ isOpen, onClose, onSave, initialLoca
         }
       `}</style>
         {readOnly && (
-          <button aria-label="Close" onClick={onClose} className="absolute top-4 right-4 z-[500] p-2 bg-bg-primary/80 backdrop-blur-sm border border-glass-border rounded-full shadow-lg text-text-primary hover:bg-bg-secondary transition-colors">
+          <button aria-label="Close" onClick={onClose} className="absolute top-4 end-4 z-[500] p-2 bg-bg-primary/80 backdrop-blur-sm border border-glass-border rounded-full shadow-lg text-text-primary hover:bg-bg-secondary transition-colors">
             <X size={20} />
           </button>
         )}
 
         {/* Left Panel: Controls & List */}
         {!readOnly && (
-        <div className="w-full md:w-1/3 bg-bg-secondary border-r border-glass-border flex flex-col h-1/2 md:h-full z-20">
+        <div className="w-full md:w-1/3 bg-bg-secondary border-e border-glass-border flex flex-col h-1/2 md:h-full z-20">
           <div className="p-4 border-b border-glass-border flex justify-between items-center bg-bg-primary">
             <h2 className="font-bold text-lg flex items-center gap-2">
               <Map size={18} className="text-accent-primary" /> Audience Map
@@ -168,16 +168,16 @@ export default function MapSelectionModal({ isOpen, onClose, onSave, initialLoca
           <div className="p-4 space-y-4 flex-1 overflow-y-auto">
             {/* Search Input */}
             <div className="relative">
-              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" />
+              <Search size={16} className="absolute start-3 top-1/2 -translate-y-1/2 text-text-secondary" />
               <Input 
                 type="text" 
                 value={searchInput}
                 onChange={e => setSearchInput(e.target.value)}
                 placeholder="Search country, state, city..."
-                className="pl-9 pr-4"
+                className="ps-9 pe-4"
               />
               {isSearching && (
-                <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                <div className="absolute end-3 top-1/2 -translate-y-1/2">
                   <Loader2 size={14} className="animate-spin text-text-secondary" />
                 </div>
               )}
@@ -195,7 +195,7 @@ export default function MapSelectionModal({ isOpen, onClose, onSave, initialLoca
                       <button
                         key={i}
                         onClick={() => handleAddLocation(res)}
-                        className="w-full text-left px-4 py-3 hover:bg-bg-secondary transition-colors text-sm flex items-start gap-2 border-b border-glass-border last:border-0"
+                        className="w-full text-start px-4 py-3 hover:bg-bg-secondary transition-colors text-sm flex items-start gap-2 border-b border-glass-border last:border-0"
                       >
                         <MapPin size={14} className="text-text-secondary shrink-0 mt-0.5" />
                         <span className="line-clamp-2 leading-tight">{res.name}</span>

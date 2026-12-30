@@ -91,13 +91,13 @@ export default function CountrySelect({
           >
             <div className="p-2 border-b border-glass-border bg-bg-secondary/50 sticky top-0 z-10">
               <div className="relative">
-                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" />
+                <Search size={14} className="absolute start-3 top-1/2 -translate-y-1/2 text-text-secondary" />
                 <Input
                   type="text"
                   placeholder="Search countries..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-9 pr-3"
+                  className="ps-9 pe-3"
                   autoFocus
                 />
               </div>
@@ -110,7 +110,7 @@ export default function CountrySelect({
                     key={country.code}
                     type="button"
                     onClick={() => handleSelect(country)}
-                    className={`w-full text-left px-3 py-2.5 rounded-lg hover:bg-bg-secondary transition-colors text-sm flex items-center justify-between group ${selectedCountry?.code === country.code ? 'bg-accent-primary/10 text-accent-primary' : 'text-text-primary'}`}
+                    className={`w-full text-start px-3 py-2.5 rounded-lg hover:bg-bg-secondary transition-colors text-sm flex items-center justify-between group ${selectedCountry?.code === country.code ? 'bg-accent-primary/10 text-accent-primary' : 'text-text-primary'}`}
                   >
                     <div className="flex items-center gap-3 truncate">
                       <span className="text-xl leading-none">{country.flag}</span>

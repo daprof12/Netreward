@@ -29,7 +29,7 @@ export default function AppLock() {
 
   return (
     <div className="min-h-screen bg-bg-primary flex flex-col items-center justify-center p-4 relative overflow-hidden">
-      <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] rounded-full bg-accent-primary/20 blur-[100px] pointer-events-none"></div>
+      <div className="absolute top-[-10%] start-[-10%] w-[40%] h-[40%] rounded-full bg-accent-primary/20 blur-[100px] pointer-events-none"></div>
       
       <motion.div
         className="w-full max-w-sm glass rounded-[24px] p-8 shadow-2xl shadow-accent-primary/5 text-center"

@@ -44,7 +44,7 @@ export default function WalletPage() {
   const { wallet, isLoading } = useWallet();
   const { balanceNRT, fetchBalance } = useWalletStore();
   const { user } = useAuthStore();
-  const { selectedCurrency, convertNrt } = useCurrencyStore();
+  const { getCurrencyDetails, convertNrt } = useCurrencyStore();
   const [receipt, setReceipt] = useState<any>(null);
   const [copied, setCopied] = useState(false);
   const [reportLoading, setReportLoading] = useState(false);
@@ -87,7 +87,7 @@ export default function WalletPage() {
         className="relative overflow-hidden rounded-[20px] p-6 shadow-xl"
         style={{ background: 'linear-gradient(135deg, var(--accent-primary) 0%, #7c3aed 50%, #6366f1 100%)' }}
       >
-        <div className="absolute top-0 right-0 opacity-10 pointer-events-none">
+        <div className="absolute top-0 end-0 opacity-10 pointer-events-none">
           <Wallet size={160} strokeWidth={1} />
         </div>
         <div className="relative z-10">
@@ -98,10 +98,10 @@ export default function WalletPage() {
               hideUnit
               className="text-4xl font-bold text-white tracking-tight"
             />
-            <span className="text-xl ml-2 text-white/70">NRT</span>
+            <span className="text-xl ms-2 text-white/70">NRT</span>
           </h2>
           <p className="text-white/60 text-sm mt-1">
-            ≈ {convertNrt(displayBalance).symbol}{convertNrt(displayBalance).amount} {selectedCurrency.split(' ')[0]}
+            <span dir="ltr">≈ {convertNrt(displayBalance).symbol}{convertNrt(displayBalance).amount} {getCurrencyDetails().code}</span>
           </p>
 
           {/* Mini stats */}
@@ -114,7 +114,7 @@ export default function WalletPage() {
             </div>
             <div>
               <p className="text-white/50 text-xs">Withdrawn</p>
-              <p className="text-white font-bold text-sm">-<NrtAmount value={totalWithdrawn} hideUnit className="text-white font-bold text-sm" /><span className="ml-1 text-white/70 text-xs font-bold">NRT</span></p>
+              <p className="text-white font-bold text-sm">-<NrtAmount value={totalWithdrawn} hideUnit className="text-white font-bold text-sm" /><span className="ms-1 text-white/70 text-xs font-bold">NRT</span></p>
             </div>
           </div>
         </div>
@@ -172,7 +172,7 @@ export default function WalletPage() {
           </Link>
         </div>
         <div className="bg-bg-secondary p-3 rounded-xl border border-glass-border flex items-center justify-between">
-          <p className="font-mono text-xs text-text-secondary truncate pr-4">
+          <p className="font-mono text-xs text-text-secondary truncate pe-4">
             {wallet?.solana_public_key || 'Generating address...'}
           </p>
           <button aria-label="Copy the wallet address"
@@ -284,11 +284,11 @@ export default function WalletPage() {
                     value={receipt.amount}
                     showSign
                     className="text-3xl font-black text-text-primary"
-                    unitClassName="text-sm ml-1 text-text-secondary font-bold"
+                    unitClassName="text-sm ms-1 text-text-secondary font-bold"
                   />
                 </h3>
                 <p className="text-xs text-text-secondary font-medium mt-1">
-                  ≈ {convertNrt(Math.abs(receipt.amount)).symbol}{convertNrt(Math.abs(receipt.amount)).amount} {selectedCurrency.split(' ')[0]}
+                  ≈ {convertNrt(Math.abs(receipt.amount)).symbol}{convertNrt(Math.abs(receipt.amount)).amount} {getCurrencyDetails().code}
                 </p>
                 <p className="text-sm text-text-secondary font-medium mt-1">{readableText(receipt.description)}</p>
                 <div className="mt-4">

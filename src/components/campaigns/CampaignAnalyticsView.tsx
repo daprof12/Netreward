@@ -148,7 +148,7 @@ export default function CampaignAnalyticsModal({ campaign, onClose }: { campaign
                       <p className="text-xs text-text-secondary uppercase font-bold">{u.device_name} • {u.country}</p>
                     </div>
                   </div>
-                  <div className="text-right">
+                  <div className="text-end">
                     <p className="font-semibold text-accent-primary text-sm">+<NrtAmount value={u.nrt_earned} /></p>
                     <p className={`text-xs uppercase font-bold tracking-wider ${u.status === 'active' ? 'text-green-500' : 'text-text-secondary'}`}>{u.status}</p>
                   </div>

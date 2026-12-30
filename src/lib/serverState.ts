@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { errors } from './errors';
+import { withCountry } from '@/stores/useAdminCountry';
 
 interface ServerState {
   /** The server cannot be reached, checked twice. */
@@ -38,7 +39,7 @@ export const watchedFetch: typeof fetch = async (input, init) => {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
   const reads = /^(GET|HEAD)$/i.test(init?.method ?? 'GET'), name = reads || url.includes('/rpc/') ? nameOf(url) : undefined;
   try {
-    const r = await fetch(input, init);
+    const r = await fetch(input, withCountry(url, init));
     void errors.answer(url, init?.method ?? 'GET', r);
     // 406: one row was asked for and there is none. That is an answer.
     mark(name, !r.ok && r.status !== 406);

@@ -3,7 +3,9 @@
 //   node prepare-upload.mjs https://other.address    links use that address instead (for testing before the domain works)
 import { cpSync, existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { requirePass } from './tests/money/gate.mjs';
 
+requirePass(); // no upload without the money tests
 const here = import.meta.dirname;
 const APP = 'https://app.netreward.online';
 const app = process.argv[2] ?? APP;
@@ -50,7 +52,9 @@ for (const [from, name, worker] of [['dist', 'app', 'netreward'], ['apps/landing
   }
   if (!live) throw new Error(`${name} is not built for the live database.`);
   writeFileSync(join(here, 'upload', `${name}.json`), JSON.stringify({
-    name: worker, account_id: ACCOUNT, compatibility_date: '2026-05-06', workers_dev: true, observability: { enabled: true },
+    name: worker, account_id: ACCOUNT, compatibility_date: '2026-05-06', workers_dev: true,
+    build: { command: 'node tests/money/gate.mjs', cwd: here }, // also stops an upload that is started by hand
+    observability: { enabled: true },
     assets: { directory: `./${name}`, not_found_handling: 'single-page-application' },
   }, null, 2));
   console.log(`upload/${name}: ${files.length} files for the Cloudflare project "${worker}"`);

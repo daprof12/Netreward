@@ -139,8 +139,8 @@ export default function P2PPaymentAccounts() {
                 <Trash2 size={18} />
               </button>
 
-              <div className="absolute top-0 right-0 p-1">
-                 <span className={`text-xs font-bold uppercase tracking-tighter px-1.5 py-0.5 rounded-bl-lg ${
+              <div className="absolute top-0 end-0 p-1">
+                 <span className={`text-xs font-bold uppercase tracking-tighter px-1.5 py-0.5 rounded-es-lg ${
                    acc.isVerified ? 'bg-emerald-500/10 text-emerald-400' : 'bg-amber-500/10 text-amber-400'
                  }`}>
                    {acc.isVerified ? 'Verified' : 'Pending'}

@@ -44,10 +44,10 @@ export default function Notifications() {
               const Icon = ICON[n.type] || Bell;
               return (
                 <li key={n.id}>
-                  <button onClick={() => open(n)} className={`w-full p-4 flex gap-3 text-left hover:bg-bg-secondary ${n.is_read ? '' : 'bg-accent-primary/5'}`}>
+                  <button onClick={() => open(n)} className={`w-full p-4 flex gap-3 text-start hover:bg-bg-secondary ${n.is_read ? '' : 'bg-accent-primary/5'}`}>
                     <span className="w-10 h-10 rounded-xl bg-bg-secondary flex items-center justify-center shrink-0 text-accent-primary"><Icon size={18} /></span>
                     <span className="flex-1 min-w-0">
-                      <span className="block text-sm font-bold">{!n.is_read && <><span className="inline-block w-2 h-2 rounded-full bg-accent-primary mr-2" /><span className="sr-only">New: </span></>}{n.title}</span>
+                      <span className="block text-sm font-bold">{!n.is_read && <><span className="inline-block w-2 h-2 rounded-full bg-accent-primary me-2" /><span className="sr-only">New: </span></>}{n.title}</span>
                       <span className="block text-sm text-text-secondary mt-0.5 break-words">{n.message}</span>
                       <span className="block text-xs text-text-secondary mt-1">{new Date(n.created_at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
                     </span>

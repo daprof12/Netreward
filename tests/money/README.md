@@ -43,6 +43,25 @@ Supabase opens every new function to all visitors, and a backup does not close t
 `setup/before.sql` **before** you load the backup. Afterwards compare the open functions with `setup/open-functions.txt`.
 Without this, visitors could call functions that add NRT.
 
-## Releases
-`.github/workflows/money-tests.yml` runs on every pull request, and before the web app, the database, the phone app or
-the desktop app is released. A failed test stops the release.
+## Releases are locked
+A full run that passes leaves a pass for exactly the code it tested: server functions, migrations, database structure and tests.
+Change one of them, or let a test fail, and the pass is gone. Changes to pages alone keep it, because these tests do not open pages.
+
+Release with one command. It runs the tests first when there is no pass, and stops when one fails:
+
+```
+npm run release -- web
+npm run release -- landing
+npm run release -- functions crm-worker account-emails
+npm run release -- sql security-fixes/54_automatic_work.sql
+npm run release -- android
+npm run release -- desktop
+npm run release -- extension
+```
+
+The same lock stops `prepare-upload.mjs`, a Cloudflare upload started by hand, the desktop and add-on builds, and `git push`
+(switch it on once per computer: `git config core.hooksPath .githooks`). It cannot stop `supabase functions deploy`,
+`supabase db query`, `eas build` or the Supabase website, so use the command above instead of those.
+
+On GitHub, `.github/workflows/money-tests.yml` runs first and every release waits for it. The database structure is not in the public
+repository, so releases from GitHub stop until it is there.

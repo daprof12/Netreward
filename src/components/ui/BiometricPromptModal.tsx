@@ -58,7 +58,7 @@ export default function BiometricPromptModal({ isOpen, onClose, onSuccess, title
                   <motion.div
                     animate={{ y: [0, 64, 0] }}
                     transition={{ duration: 1.5, repeat: Infinity, ease: 'linear' }}
-                    className="absolute top-0 left-[-10px] right-[-10px] h-[2px] bg-accent-primary shadow-[0_0_8px_var(--accent-primary)] z-10"
+                    className="absolute top-0 start-[-10px] end-[-10px] h-[2px] bg-accent-primary shadow-[0_0_8px_var(--accent-primary)] z-10"
                   />
                 )}
                 

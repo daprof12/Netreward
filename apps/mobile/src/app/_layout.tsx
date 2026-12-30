@@ -1,8 +1,10 @@
+import { prepareLanguage, showLanguage } from '@/i18n/phone'; // before everything that draws
 import { atScreen } from '@/lib/errors'; // first, so it also sees errors while the app starts
 import React, { useEffect, useRef, useState } from 'react';
 import { Stack, useGlobalSearchParams, useNavigationContainerRef, usePathname, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useAuthStore } from '@/stores/useAuthStore';
+import { useRegionStore } from '@/stores/useRegionStore';
 import BottomNav from '@/components/BottomNav';
 import { useThemeColors } from '@/theme';
 import { useLiveData } from '@/hooks/useLiveData';
@@ -57,7 +59,7 @@ export default function RootLayout() {
 
   useEffect(() => {
     initialize();
-    setIsReady(true);
+    void prepareLanguage().catch(() => {}).then(() => { setIsReady(true); });
   }, []);
 
   useEffect(() => {
@@ -93,8 +95,12 @@ export default function RootLayout() {
     }
   }, [user, isOnboarded, isLoading, isReady, isOpen, finishing, segments]);
 
+  // Another language draws all screens again.
+  const lang = useRegionStore((s) => s.lang), [shown, setShown] = useState(lang);
+  useEffect(() => { if (isReady) void showLanguage(lang).then(() => setShown(lang)); }, [lang, isReady]);
+
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
+    <GestureHandlerRootView key={shown} style={{ flex: 1 }}>
       <SafeAreaProvider>
         <StatusBar style={colors.isDark ? 'light' : 'dark'} />
         <AppLock>

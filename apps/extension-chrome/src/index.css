@@ -74,9 +74,9 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .card { padding: 16px; }
 .list { overflow: hidden; }
 .list > * + * { border-top: 1px solid var(--glass-border); }
-.item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 14px 16px; text-align: left; font-size: 15px; font-weight: 500; }
+.item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 14px 16px; text-align: start; font-size: 15px; font-weight: 500; }
 button.item:hover, .tap:hover { background: var(--bg-secondary); }
-.item select { background: transparent; border: none; font-size: 14px; color: var(--text-secondary); text-align: right; cursor: pointer; max-width: 130px; }
+.item select { background: transparent; border: none; font-size: 14px; color: var(--text-secondary); text-align: end; cursor: pointer; max-width: 130px; }
 .item select option { background: var(--bg-card); color: var(--text-primary); }
 .dot { width: 32px; height: 32px; border-radius: 50%; background: var(--bg-secondary); color: var(--text-secondary); display: grid; place-items: center; flex-shrink: 0; }
 .dot.big { width: 40px; height: 40px; }
@@ -84,7 +84,7 @@ button.item:hover, .tap:hover { background: var(--bg-secondary); }
 .avatar img, .logo img { width: 100%; height: 100%; object-fit: cover; }
 .logo { width: 48px; height: 48px; border-radius: 20px; background: var(--bg-secondary); border: 1px solid var(--glass-border); display: grid; place-items: center; font-size: 20px; font-weight: 700; text-transform: uppercase; overflow: hidden; }
 .balance { position: relative; overflow: hidden; border-radius: 20px; padding: 20px; color: #fff; background: var(--balance); box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1), 0 4px 6px -4px rgba(0,0,0,0.1); }
-.balance > svg { position: absolute; top: 0; right: 0; opacity: 0.1; pointer-events: none; }
+.balance > svg { position: absolute; top: 0; inset-inline-end: 0; opacity: 0.1; pointer-events: none; }
 .balance small { font-size: 14px; font-weight: 500; opacity: 0.8; }
 .balance strong { display: block; font-size: 30px; line-height: 36px; letter-spacing: -0.6px; margin-top: 4px; }
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
@@ -101,8 +101,8 @@ button.item:hover, .tap:hover { background: var(--bg-secondary); }
 .input:focus { border-color: var(--accent-primary); }
 .input::placeholder { color: var(--text-secondary); }
 .search { position: relative; }
-.search svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--text-secondary); pointer-events: none; }
-.search .input { padding-left: 40px; }
+.search svg { position: absolute; inset-inline-start: 14px; top: 50%; transform: translateY(-50%); color: var(--text-secondary); pointer-events: none; }
+.search .input { padding-inline-start: 40px; }
 .label { display: block; font-size: 12px; font-weight: 700; color: var(--text-secondary); margin-bottom: 6px; }
 .tabs { display: flex; background: var(--bg-secondary); padding: 4px; border-radius: 20px; }
 .tabs button { flex: 1; padding: 8px; border-radius: 16px; font-size: 14px; font-weight: 500; color: var(--text-secondary); }
@@ -126,7 +126,7 @@ button.item:hover, .tap:hover { background: var(--bg-secondary); }
 /* Switch */
 .toggle { position: relative; width: 44px; height: 24px; background: var(--text-secondary); border-radius: 12px; cursor: pointer; transition: background 0.2s; flex-shrink: 0; }
 .toggle.active { background: var(--accent-fill); }
-.toggle-dot { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform 0.2s; }
+.toggle-dot { position: absolute; top: 3px; inset-inline-start: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform 0.2s; }
 .toggle.active .toggle-dot { transform: translateX(20px); }
 
 @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } }
@@ -134,3 +134,13 @@ button.item:hover, .tap:hover { background: var(--bg-secondary); }
 @keyframes spin { to { transform: rotate(360deg); } }
 .spin { animation: spin 1s linear infinite; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
+
+/* Right-to-left languages: arrows turn around. Codes, addresses and charts keep their direction. */
+[dir='rtl'] :is(.lucide-chevron-right, .lucide-chevron-left, .lucide-arrow-right, .lucide-arrow-left, .lucide-log-out, .lucide-send, .lucide-move-right, .lucide-circle-arrow-right):not(.keep-direction) { transform: scaleX(-1); }
+[dir='rtl'] :is(code, pre, kbd, .font-mono, input[type='tel'], input[type='email'], input[type='url'], input[type='password'], .recharts-wrapper, [data-ltr]) { direction: ltr; unicode-bidi: isolate; }
+[dir='rtl'] :is(input[type='tel'], input[type='email'], input[type='url'], input[type='password']) { text-align: right; }
+
+/* An example such as https://… or a typed English name keeps its own order. */
+[dir='rtl'] :is(input:not([type]), input[type='text'], input[type='search'], textarea) { unicode-bidi: plaintext; text-align: right; }
+/* Drawings are laid out from left to right. Arabic words inside them still read correctly. */
+[dir='rtl'] svg { direction: ltr; }

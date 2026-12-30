@@ -26,7 +26,8 @@ export function useLiveData() {
     const saved = () => (useAuthStore.getState().profile as { app_preferences?: { theme?: 'System' | 'Light' | 'Dark'; currency?: string } } | null)?.app_preferences;
     return syncPreferences({
       userId: id, saved,
-      local: () => { const { theme, currency } = useSettingsStore.getState(); return { theme, currency }; },
+      local: () => { const { theme, currency } = useSettingsStore.getState(); const has = saved()?.currency; // a currency that only the big apps know stays
+        return { theme, currency: has ? (['USD', 'EUR', 'GBP', 'NGN'].includes(has) ? currency : undefined) : currency === 'USD' ? undefined : currency }; },
       use: (p) => {
         const s = useSettingsStore.getState();
         if (p.theme && ['System', 'Light', 'Dark'].includes(p.theme) && p.theme !== s.theme) void s.setTheme(p.theme as Theme);

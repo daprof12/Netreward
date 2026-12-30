@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "concurrently \"npm run dev:renderer\" \"wait-on http://localhost:5173 && electron . --dev\"",
     "dev:renderer": "cd ../../ && npm run dev",
-    "prebuild": "npm --prefix ../.. run build:desktop && node -e \"const f=require('fs');f.rmSync('dist',{recursive:true,force:true});f.cpSync('../../dist','dist',{recursive:true})\"",
+    "prebuild": "node ../../tests/money/gate.mjs && npm --prefix ../.. run build:desktop && node -e \"const f=require('fs');f.rmSync('dist',{recursive:true,force:true});f.cpSync('../../dist','dist',{recursive:true})\"",
     "build": "tsc -p tsconfig.json && electron-builder",
     "build:win": "npm run prebuild && tsc -p tsconfig.json && electron-builder --win",
     "build:mac": "npm run prebuild && tsc -p tsconfig.json && electron-builder --mac",

@@ -89,7 +89,7 @@ export default function UserHome() {
   const { wallet, isLoading: isWalletLoading, claimRewards, isClaiming } = useWallet();
   const { data: lifetime } = useUserDeviceStats('ALL');
   const { userEnrollments, isLoading: isCampaignsLoading } = useCampaigns();
-  const { selectedCurrency, convertNrt } = useCurrencyStore();
+  const { getCurrencyDetails, convertNrt } = useCurrencyStore();
   const { showToast } = useToastStore();
   const { offers } = useP2PStore();
 
@@ -313,7 +313,7 @@ export default function UserHome() {
           background: 'linear-gradient(135deg, var(--accent-primary) 0%, #7c3aed 50%, #6366f1 100%)',
         }}
       >
-        <div className="absolute top-0 right-0 opacity-10 pointer-events-none">
+        <div className="absolute top-0 end-0 opacity-10 pointer-events-none">
           <Wallet size={140} strokeWidth={1} />
         </div>
         <div className="relative z-10">
@@ -324,17 +324,17 @@ export default function UserHome() {
               hideUnit
               className="text-3xl font-bold text-white tracking-tight"
             />
-            <span className="text-lg ml-1.5 text-white/80">NRT</span>
+            <span className="text-lg ms-1.5 text-white/80">NRT</span>
           </h2>
           <p className="text-white/60 text-sm mt-1">
-            ≈ {convertNrt(displayBalance).symbol}{convertNrt(displayBalance).amount} {selectedCurrency.split(' ')[0]}
+            <span dir="ltr">≈ {convertNrt(displayBalance).symbol}{convertNrt(displayBalance).amount} {getCurrencyDetails().code}</span>
           </p>
 
           <div className="flex gap-3 mt-5">
-            <Link to="/wallet" className="flex-1">
+            <Link to="/wallet" className="flex-1 min-w-0 flex">
               <motion.button
                 whileTap={{ scale: 0.95 }}
-                className="w-full bg-white/20 backdrop-blur-sm text-white font-semibold py-2.5 rounded-xl text-sm border border-white/10"
+                className="w-full bg-white/20 backdrop-blur-sm text-white font-semibold px-2 py-2.5 rounded-xl text-sm border border-white/10"
               >
                 View Wallet
               </motion.button>
@@ -343,7 +343,7 @@ export default function UserHome() {
               whileTap={{ scale: 0.95 }}
               onClick={handleClaim}
               disabled={isClaiming || totalUnclaimed <= 0}
-              className={`flex-1 flex items-center justify-center gap-2 font-semibold py-2.5 rounded-xl text-sm shadow-lg transition-all ${
+              className={`flex-1 min-w-0 flex items-center justify-center gap-2 font-semibold px-2 py-2.5 rounded-xl text-sm leading-tight shadow-lg transition-all ${
                 totalUnclaimed > 0 
                   ? 'bg-white text-purple-700 hover:bg-white/90' 
                   : 'bg-white/10 text-white/40 cursor-not-allowed'
@@ -436,7 +436,7 @@ export default function UserHome() {
         ) : (
           <div className="flex gap-[3px] overflow-x-auto pb-2 scrollbar-hide">
             {/* Day labels */}
-            <div className="flex flex-col gap-[3px] pr-1 shrink-0 w-6">
+            <div className="flex flex-col gap-[3px] pe-1 shrink-0 w-6">
               {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => (
                 <div key={day} className="flex-1 flex items-center justify-end">
                   <span className="text-xs text-text-secondary leading-none">{day}</span>
@@ -528,7 +528,7 @@ export default function UserHome() {
                         </div>
                         {/* Creator Overlay Logo */}
                         {(camp as any)?.creator_logo && (camp as any).creator_logo !== camp?.logo_url && (
-                          <div className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full border-2 border-bg-primary overflow-hidden bg-bg-secondary shadow-sm">
+                          <div className="absolute -bottom-1 -end-1 w-5 h-5 rounded-full border-2 border-bg-primary overflow-hidden bg-bg-secondary shadow-sm">
                             <img src={(camp as any).creator_logo} className="w-full h-full object-cover" />
                           </div>
                         )}

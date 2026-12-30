@@ -95,7 +95,7 @@ export function ModalFrame({ onClose, children, className = '', position = 'shee
         {children}
         {closeButton && (
           <button type="button" onClick={onClose} disabled={busy} aria-label="Close"
-            className="absolute top-2 right-2 z-10 w-11 h-11 flex items-center justify-center rounded-full text-text-secondary hover:bg-bg-secondary disabled:opacity-40">
+            className="absolute top-2 end-2 z-10 w-11 h-11 flex items-center justify-center rounded-full text-text-secondary hover:bg-bg-secondary disabled:opacity-40">
             <X size={20} />
           </button>
         )}
@@ -127,7 +127,7 @@ export default function Modal({ isOpen, onClose, title, children, hideTitle, bus
           <div className="flex items-start justify-between gap-3 px-6 pt-5">
             <h2 className={hideTitle ? 'sr-only' : 'text-lg font-bold pt-1.5'}>{title}</h2>
             <button type="button" onClick={onClose} disabled={busy} aria-label="Close"
-              className="ml-auto -mr-2 w-11 h-11 shrink-0 flex items-center justify-center rounded-full text-text-secondary hover:bg-bg-secondary disabled:opacity-40">
+              className="ms-auto -me-2 w-11 h-11 shrink-0 flex items-center justify-center rounded-full text-text-secondary hover:bg-bg-secondary disabled:opacity-40">
               <X size={20} />
             </button>
           </div>

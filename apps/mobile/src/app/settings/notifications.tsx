@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, ScrollView, Switch, ActivityIndicator } from 'r
 import { Pressable } from '@/components/ui/Tap';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { ChevronLeft, Bell, Mail, Smartphone, CreditCard, Package, MessageCircle, ShieldAlert } from 'lucide-react-native';
+import { ChevronLeft, Bell, Mail, Smartphone, CreditCard, Package, MessageCircle, ShieldAlert, Megaphone } from 'lucide-react-native';
 
 import { useThemeColors, shadows } from '@/theme';
 import { supabase } from '@/lib/supabase';
@@ -12,6 +12,7 @@ import { registerPush } from '@/lib/push';
 import { useToastStore } from '@/stores/useToastStore';
 
 interface Preferences {
+  news?: boolean;
   push: boolean;
   email: boolean;
   in_app: boolean;
@@ -144,11 +145,12 @@ export default function NotificationSettingsScreen() {
             { icon: Package, label: 'New Campaigns', path: 'types.campaign', value: preferences?.types.campaign },
             { icon: MessageCircle, label: 'P2P Trades', path: 'types.p2p', value: preferences?.types.p2p },
             { icon: ShieldAlert, label: 'System & Security', path: 'types.system', value: preferences?.types.system },
+            { icon: Megaphone, label: 'News and offers by email', path: 'news', value: preferences?.news },
           ])}
 
           <View style={styles.noticeBox}>
             <Text style={styles.noticeText}>
-              Emails about new sign-ins, your password, your bank accounts and your withdrawals always come. They protect your account, so they cannot be switched off.
+              Emails about new sign-ins, your password, your bank accounts and your withdrawals always come. They protect your account, so they cannot be switched off. News and offers only come if you switch them on.
             </Text>
           </View>
         </ScrollView>

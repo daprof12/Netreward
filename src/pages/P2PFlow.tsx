@@ -507,7 +507,7 @@ export default function P2PFlow() {
                 whileTap={{ scale: 0.98 }}
                 className="glass rounded-xl border-2 border-accent-primary p-4 flex items-center gap-4 cursor-pointer relative"
               >
-                <div className="absolute top-2 right-2">
+                <div className="absolute top-2 end-2">
                   <Check size={14} className="text-accent-primary" />
                 </div>
                 <NrtLogo size={48} />
@@ -515,7 +515,7 @@ export default function P2PFlow() {
                   <h3 className="font-bold text-text-primary">NRT</h3>
                   <p className="text-xs text-text-secondary">NetReward Token</p>
                 </div>
-                <div className="text-right">
+                <div className="text-end">
                   <p className="font-bold text-text-primary">${currentPrice.toLocaleString(undefined, { maximumFractionDigits: 7 })}</p>
                 </div>
               </motion.div>
@@ -570,7 +570,7 @@ export default function P2PFlow() {
                   </label>
                   <p className="text-2xl font-bold text-accent-primary mt-1">
                     {isSelling ? `$${usdAmountDisplay}` : `${nrtAmountDisplay}`} 
-                    <span className="text-sm text-text-secondary font-normal ml-1">{isSelling ? LOCAL_CURRENCY : 'NRT'}</span>
+                    <span className="text-sm text-text-secondary font-normal ms-1">{isSelling ? LOCAL_CURRENCY : 'NRT'}</span>
                   </p>
                   <p className="text-xs text-text-secondary mt-0.5">Rate: 1 NRT = ${currentPrice.toLocaleString(undefined, { maximumFractionDigits: 7 })} · <span className="text-emerald-400 font-semibold">0 Fee</span></p>
                 </div>

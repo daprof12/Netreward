@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { 
   ChevronLeft, Bell, Mail, Smartphone, 
-  CreditCard, Package, MessageCircle, ShieldAlert,
+  CreditCard, Package, MessageCircle, ShieldAlert, Megaphone,
   Check, Loader2
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -12,6 +12,7 @@ import { useToastStore } from '@/stores/useToastStore';
 import { usePageTitle } from '@/hooks/usePageTitle';
 
 interface Preferences {
+  news?: boolean;
   push: boolean;
   email: boolean;
   in_app: boolean;
@@ -114,6 +115,7 @@ export default function NotificationSettings() {
         { icon: Package, label: 'New Campaigns', path: 'types.campaign', value: preferences?.types.campaign },
         { icon: MessageCircle, label: 'P2P Trades', path: 'types.p2p', value: preferences?.types.p2p },
         { icon: ShieldAlert, label: 'System & Security', path: 'types.system', value: preferences?.types.system },
+        { icon: Megaphone, label: 'News and offers by email', path: 'news', value: preferences?.news },
       ]
     }
   ];
@@ -169,7 +171,7 @@ export default function NotificationSettings() {
                       onChange={() => handleToggle(item.path, !item.value)}
                       disabled={isSaving}
                     />
-                    <div className="w-11 h-6 bg-bg-secondary peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-accent-primary shadow-sm"></div>
+                    <div className="w-11 h-6 bg-bg-secondary peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-accent-primary shadow-sm"></div>
                   </label>
                 </div>
               ))}
@@ -179,7 +181,7 @@ export default function NotificationSettings() {
 
         <div className="p-4 bg-accent-primary/5 border border-accent-primary/10 rounded-2xl">
           <p className="text-xs text-text-secondary leading-relaxed">
-            Emails about new sign-ins, your password, your bank accounts and your withdrawals always come. They protect your account, so they cannot be switched off.
+            Emails about new sign-ins, your password, your bank accounts and your withdrawals always come. They protect your account, so they cannot be switched off. News and offers only come if you switch them on.
           </p>
         </div>
       </div>

@@ -141,7 +141,7 @@ export default function InfluencerAccounts() {
                 <h2 className="mb-3 text-base font-bold text-text-primary">{socialLinks.length ? 'Add another channel' : 'Where do you post?'}</h2>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                   {missing.map(p => (
-                    <button key={p.key} onClick={() => add(p.key)} className="flex min-w-0 flex-col items-start gap-3 rounded-2xl border border-glass-border bg-bg-card p-4 text-left transition-colors hover:border-accent-primary">
+                    <button key={p.key} onClick={() => add(p.key)} className="flex min-w-0 flex-col items-start gap-3 rounded-2xl border border-glass-border bg-bg-card p-4 text-start transition-colors hover:border-accent-primary">
                       <PlatformLogoCircle platform={p.key as LegacyPlatformKey} size={36} iconSize={18} />
                       <span className="min-w-0"><span className="block text-sm font-bold text-text-primary">{p.label}</span><span className={`text-xs ${openFor[p.key] ? 'font-bold text-accent-primary' : 'text-text-secondary'}`}>{campaigns(p.key)}</span></span>
                     </button>

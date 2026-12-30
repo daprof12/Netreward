@@ -83,9 +83,9 @@ export default function LocationSearch({ value, onChange, placeholder = 'Search 
     <div className={`relative ${className}`} ref={wrapperRef}>
       <div className="relative flex items-center">
         {input ? (
-          <MapPin size={16} className="absolute left-3 text-text-secondary" />
+          <MapPin size={16} className="absolute start-3 text-text-secondary" />
         ) : (
-          <Globe size={16} className="absolute left-3 text-text-secondary" />
+          <Globe size={16} className="absolute start-3 text-text-secondary" />
         )}
         <input
           type="text"
@@ -98,12 +98,12 @@ export default function LocationSearch({ value, onChange, placeholder = 'Search 
             if (results.length > 0) setShowDropdown(true);
           }}
           placeholder={placeholder}
-          className={`field pl-9 pr-8 ${hasError ? 'border-red-500' : ''}`}
+          className={`field ps-9 pe-8 ${hasError ? 'border-red-500' : ''}`}
         />
         {isSearching ? (
-          <Loader2 size={14} className="absolute right-3 animate-spin text-text-secondary" />
+          <Loader2 size={14} className="absolute end-3 animate-spin text-text-secondary" />
         ) : input ? (
-          <button onClick={handleClear} className="absolute right-3 text-text-secondary hover:text-text-primary p-0.5">
+          <button onClick={handleClear} className="absolute end-3 text-text-secondary hover:text-text-primary p-0.5">
             <Search size={14} className="opacity-0 hidden" />
             <span className="text-xs font-bold px-1.5 py-0.5 rounded-md bg-glass-border hover:bg-glass-border/80">Clear</span>
           </button>
@@ -122,7 +122,7 @@ export default function LocationSearch({ value, onChange, placeholder = 'Search 
               <button
                 key={i}
                 onClick={() => handleSelect(res.display_name)}
-                className="w-full text-left px-4 py-3 hover:bg-bg-secondary transition-colors text-sm flex items-start gap-2 border-b border-glass-border last:border-0"
+                className="w-full text-start px-4 py-3 hover:bg-bg-secondary transition-colors text-sm flex items-start gap-2 border-b border-glass-border last:border-0"
               >
                 <MapPin size={14} className="text-text-secondary shrink-0 mt-0.5" />
                 <span className="line-clamp-2 leading-tight">{res.display_name}</span>

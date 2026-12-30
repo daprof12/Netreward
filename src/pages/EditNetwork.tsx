@@ -300,7 +300,7 @@ export default function EditNetwork() {
                 onChange={e => setSignalStrength(Number(e.target.value))}
                 className="flex-1 h-2 bg-bg-secondary rounded-full appearance-none cursor-pointer accent-accent-primary"
               />
-              <span className={`text-sm font-bold min-w-[44px] text-right ${
+              <span className={`text-sm font-bold min-w-[44px] text-end ${
                 signalStrength >= 75 ? 'text-green-500' : signalStrength >= 40 ? 'text-amber-500' : 'text-red-500'
               }`}>{signalStrength}%</span>
             </div>

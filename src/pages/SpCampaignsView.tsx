@@ -222,13 +222,13 @@ export default function SpCampaignsView() {
           {campaigns.length > 0 && (
             <div className="space-y-3">
               <div className="relative">
-                <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" />
+                <Search size={16} className="absolute start-3 top-1/2 -translate-y-1/2 text-text-secondary" />
                 <Input
                   type="text"
                   placeholder="Search by name, service, or country..."
                   value={campaignSearch}
                   onChange={e => setCampaignSearch(e.target.value)}
-                  className="pl-9 pr-4"
+                  className="ps-9 pe-4"
                 />
               </div>
               <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
@@ -384,7 +384,7 @@ export default function SpCampaignsView() {
                   <button 
                     onClick={() => handleCampaignAction(managingCampaign.id, 'resume')}
                     disabled={isProcessingAction}
-                    className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-bg-secondary transition-colors text-left disabled:opacity-50"
+                    className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-bg-secondary transition-colors text-start disabled:opacity-50"
                   >
                     <div className="w-8 h-8 rounded-full bg-green-500/10 flex items-center justify-center text-green-500"><Play size={16} /></div>
                     <span className="font-semibold text-sm text-text-primary">Resume Campaign</span>
@@ -393,7 +393,7 @@ export default function SpCampaignsView() {
                   <button 
                     onClick={() => handleCampaignAction(managingCampaign.id, 'pause')}
                     disabled={isProcessingAction}
-                    className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-bg-secondary transition-colors text-left disabled:opacity-50"
+                    className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-bg-secondary transition-colors text-start disabled:opacity-50"
                   >
                     <div className="w-8 h-8 rounded-full bg-orange-500/10 flex items-center justify-center text-orange-500"><Pause size={16} /></div>
                     <span className="font-semibold text-sm text-text-primary">Pause Campaign</span>
@@ -404,7 +404,7 @@ export default function SpCampaignsView() {
                   <button 
                     onClick={() => handleCampaignAction(managingCampaign.id, 'stop')}
                     disabled={isProcessingAction}
-                    className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-bg-secondary transition-colors text-left disabled:opacity-50"
+                    className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-bg-secondary transition-colors text-start disabled:opacity-50"
                   >
                     <div className="w-8 h-8 rounded-full bg-red-500/10 flex items-center justify-center text-red-500">
                       {isProcessingAction ? <Loader2 size={16} className="animate-spin" /> : <Square size={16} />}
@@ -418,7 +418,7 @@ export default function SpCampaignsView() {
 
                 <Link 
                   to={isProcessingAction ? "#" : `/campaigns/edit-campaign/${managingCampaign.id}`}
-                  className={`w-full flex items-center gap-3 p-3 rounded-xl hover:bg-bg-secondary transition-colors text-left ${isProcessingAction ? 'opacity-50 pointer-events-none' : ''}`}
+                  className={`w-full flex items-center gap-3 p-3 rounded-xl hover:bg-bg-secondary transition-colors text-start ${isProcessingAction ? 'opacity-50 pointer-events-none' : ''}`}
                 >
                   <div className="w-8 h-8 rounded-full bg-accent-primary/10 flex items-center justify-center text-accent-primary"><Edit size={16} /></div>
                   <span className="font-semibold text-sm text-text-primary">Edit Campaign Details</span>
@@ -427,7 +427,7 @@ export default function SpCampaignsView() {
                 <button 
                   onClick={() => handleDeleteCampaign(managingCampaign.id)}
                   disabled={isProcessingAction}
-                  className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-destructive/10 transition-colors text-left mt-4 border border-destructive/20 disabled:opacity-50"
+                  className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-destructive/10 transition-colors text-start mt-4 border border-destructive/20 disabled:opacity-50"
                 >
                   <div className="w-8 h-8 rounded-full bg-destructive/10 flex items-center justify-center text-destructive">
                     {isProcessingAction ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />}

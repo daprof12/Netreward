@@ -20,7 +20,11 @@ import { useToastStore } from '@/stores/useToastStore';
 import { useSpStore } from '@/stores/useSpStore';
 import { useIspStore } from '@/stores/useIspStore';
 import { useThemeStore, type Theme } from '@/stores/useThemeStore';
-import { useCurrencyStore } from '@/stores/useCurrencyStore';
+import { CURRENCIES, useCurrencyStore } from '@/stores/useCurrencyStore';
+import { useRegionStore } from '@/stores/useRegionStore';
+import { LANGUAGES } from '@/lib/i18n';
+import { BY_COUNTRY, LanguageSheet } from '@/components/ui/LanguagePick';
+import { Languages } from 'lucide-react-native';
 import { useProfile } from '@/hooks/useProfile';
 import { useGamingAccounts } from '@/hooks/useGamingAccounts';
 import { supabase } from '@/lib/supabase';
@@ -41,7 +45,10 @@ export default function SettingsScreen() {
   const { gamingAccounts } = useGamingAccounts();
   const { showToast } = useToastStore();
 
-  const { selectedCurrency, setCurrency } = useCurrencyStore();
+  const { selectedCurrency, chosen: currencyChosen, setCurrency, automatic: autoCurrency } = useCurrencyStore();
+  const { lang, country } = useRegionStore();
+  const [showLanguageSheet, setShowLanguageSheet] = useState(false);
+  const currencyNow = currencyChosen ? selectedCurrency : BY_COUNTRY;
   const { theme, setTheme } = useThemeStore();
 
   const [selectedUpgradeRole, setSelectedUpgradeRole] = useState<'user' | 'sp' | 'isp' | 'store' | 'influencer'>('sp');
@@ -178,6 +185,7 @@ export default function SettingsScreen() {
         ])}
 
         {renderGroup('Preferences', [
+          { icon: Languages, label: 'Language', value: LANGUAGES.find((l) => l.code === lang)!.name, onPress: () => setShowLanguageSheet(true) },
           { icon: Banknote, label: 'Default Currency', value: selectedCurrency, onPress: () => setShowCurrencySheet(true) },
           { icon: Moon, label: 'Theme', value: theme, onPress: () => setShowThemeSheet(true) },
           { icon: Bell, label: 'Notifications', value: 'Enabled', href: '/settings/notifications' },
@@ -216,11 +224,13 @@ export default function SettingsScreen() {
       </ScrollView>
 
       {/* Sheets */}
+      <LanguageSheet visible={showLanguageSheet} onClose={() => setShowLanguageSheet(false)} />
       <BottomSheet visible={showCurrencySheet} onClose={() => setShowCurrencySheet(false)} title="Default Currency">
-        {['USD ($)', 'EUR (€)', 'GBP (£)', 'NGN (₦)'].map(opt => (
-          <Pressable key={opt} style={[styles.sheetOption, selectedCurrency === opt && styles.sheetOptionActive]} onPress={() => { setCurrency(opt); setShowCurrencySheet(false); }}>
-            <Text style={[styles.sheetOptionText, selectedCurrency === opt && styles.sheetOptionTextActive]}>{opt}</Text>
-            {selectedCurrency === opt && <Check size={18} color={colors.accentText} />}
+        <Text style={{ fontSize: 13, color: colors.textSecondary, marginBottom: 10 }}>Used to show amounts. NetReward pays out in US dollars, euros, pounds and naira. Rates By Exchange Rate API: exchangerate-api.com</Text>
+        {[BY_COUNTRY, ...Object.keys(CURRENCIES).sort().map((c) => `${c} (${CURRENCIES[c].symbol})`)].map(opt => (
+          <Pressable key={opt} style={[styles.sheetOption, currencyNow === opt && styles.sheetOptionActive]} onPress={() => { if (opt === BY_COUNTRY) autoCurrency(country); else setCurrency(opt); setShowCurrencySheet(false); }}>
+            <Text style={[styles.sheetOptionText, currencyNow === opt && styles.sheetOptionTextActive]}>{opt}</Text>
+            {currencyNow === opt && <Check size={18} color={colors.accentText} />}
           </Pressable>
         ))}
       </BottomSheet>

@@ -12,7 +12,7 @@ export default defineConfig(({ mode }) => {
 
   return {
   envDir,
-  plugins: [react()],
+  plugins: [react({ jsxImportSource: '@/i18n' })], // every drawn text passes the translations, see src/lib/i18n.ts
   build: {
     outDir: 'dist',
     rollupOptions: {

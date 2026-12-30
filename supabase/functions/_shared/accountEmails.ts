@@ -1,9 +1,9 @@
-// The words and the look of the emails about security and money. The database decides who gets which one: security-fixes/53_account_emails.sql.
+// The words and the look of the emails about security and money. The database decides who gets which one: security-fixes/53_account_emails.sql and 54_automatic_work.sql.
+import { alarm, button, esc, facts, heading, layout, paragraph } from './emailLayout.ts';
 
 type Data = Record<string, any>;
 interface Email { subject: string; title: string; lines: string[]; facts?: [string, string][]; button?: [label: string, path: string]; /** What to do when it was somebody else. */ alarm?: string }
 
-const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const amount = (n: unknown) => Number(n).toLocaleString('en', { maximumFractionDigits: 6 });
 const money = (n: unknown, cur: unknown) => `${cur} ${Number(n).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const when = (at: unknown) => `${new Date(String(at ?? new Date().toISOString())).toLocaleString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })} UTC`;
@@ -52,13 +52,33 @@ export const EMAILS: Record<string, { name: string; sample: Data; make: (d: Data
     name: 'Payments and trades', sample: { title: 'Buyer Says They Paid', text: 'Check your bank. Release the NRT only when the money has arrived.', link: '/wallet/deposit/p2p' },
     make: (d) => ({ subject: d.title, title: d.title, lines: [d.text], button: d.link ? ['Open in NetReward', d.link] : undefined }),
   },
+  welcome: {
+    name: 'Welcome', sample: { role: 'user' },
+    make: (d) => {
+      const [line, label, path] = ({
+        sp: ['Add your service, then make a campaign. You decide the budget and who takes part, and you pay for real use.', 'Add your service', '/campaigns/create-service'],
+        isp: ['Add your network, then make a campaign. You can reward your subscribers and earn a share when they use services that take part.', 'Add your network', '/campaigns/create-network'],
+        store: ['Set up your store, so people can pay you in NRT and you can reward them.', 'Open your store', '/campaigns'],
+        influencer: ['Choose a task, post about it on your own channel and earn NRT for every approved post.', 'See the tasks', '/earning-tasks'],
+      } as Record<string, [string, string, string]>)[d.role] ?? ['Join a campaign and earn NRT when you use services that take part. We count how much you use, never what you open or write.', 'See the campaigns', '/campaigns'];
+      return { subject: 'Welcome to NetReward', title: 'Welcome to NetReward', lines: ['Your account is ready.', line, 'To protect your account, add an authenticator app under Settings, Security.'], button: [label, path] };
+    },
+  },
+  week: {
+    name: 'Your week', sample: { earned: '42.5', waiting: '18.2', balance: '1250' },
+    make: (d) => ({ subject: Number(d.earned) > 0 ? `You claimed ${amount(d.earned)} NRT this week` : `${amount(d.waiting)} NRT is waiting for you`, title: 'Your week on NetReward', lines: [Number(d.waiting) > 0 ? 'You have rewards that you have not claimed yet. Open the app and claim them, and they go to your wallet.' : 'Everything you earned is in your wallet.'], facts: [['Claimed in 7 days', `${amount(d.earned ?? 0)} NRT`], ['Waiting to be claimed', `${amount(d.waiting ?? 0)} NRT`], ['In your wallet', `${amount(d.balance ?? 0)} NRT`]], button: Number(d.waiting) > 0 ? ['Claim your NRT', '/wallet'] : ['Open your wallet', '/wallet'] }),
+  },
+  admin_day: {
+    name: 'Work waiting for admins', sample: { items: [['Withdrawals to pay', '3, the oldest for 2 days', '/admin/withdrawals'], ['Identity checks', '1, for less than a day', '/admin/kyc']] },
+    make: (d) => { const items: string[][] = Array.isArray(d.items) ? d.items : []; return { subject: `NetReward admin: ${items.length === 1 ? `${items[0][0].toLowerCase()} waiting` : `${items.length} kinds of work are waiting`}`, title: 'Waiting for you', lines: ['Only a person can decide these. Everything else runs by itself.'], facts: items.map((i) => [i[0], i[1]] as [string, string]), button: ['Open the admin pages', items[0]?.[2] ?? '/admin'] }; },
+  },
   admin: {
     name: 'Warning for admins', sample: { title: '3 things broke in the app', text: 'Open Security & System to see them.', link: '/admin/system' },
     make: (d) => ({ subject: `NetReward admin: ${d.title}`, title: d.title, lines: [d.text], facts: [['Time', when(d.at)]], button: ['Open Security & System', '/admin/system'] }),
   },
 };
 /** These come whatever the person chose, so the email must not offer to switch them off. */
-const ALWAYS = new Set(['signin', 'password', 'address', 'second_step', 'bank', 'withdrawal_asked', 'withdrawal_sent', 'withdrawal_back', 'admin']);
+const ALWAYS = new Set(['signin', 'password', 'address', 'second_step', 'bank', 'withdrawal_asked', 'withdrawal_sent', 'withdrawal_back', 'admin', 'admin_day', 'welcome']);
 
 /** First name only. Something that looks like a link or a sentence is left out: the person typed it at sign-up. */
 const hello = (name?: string | null) => { const n = (name ?? '').trim().split(/\s+/)[0]; return /^[\p{L}\p{M}'’-]{2,24}$/u.test(n) ? `Hello ${n},` : 'Hello,'; };
@@ -69,25 +89,10 @@ export function render(kind: string, data: Data, name: string | null | undefined
   const k = EMAILS[kind]; if (!k) throw new Error(`Unknown email: ${kind}`);
   const e = k.make(data ?? {}); if (e.alarm && support) e.alarm += ` You can also write to ${support}.`;
   const url = (p: string) => site + p, always = ALWAYS.has(kind);
-  const foot = kind === 'admin' ? 'You get this because your admin role includes the System area.' : always ? 'You always get emails like this one, because they protect your account.' : 'You can switch these emails off in the app: Settings, Notifications.';
+  const foot = kind === 'admin' ? 'You get this because your admin role includes the System area.' : kind === 'admin_day' ? 'You get this once a day, only when your admin role has work waiting.' : kind === 'welcome' ? 'You get this once, because you made an account.' : always ? 'You always get emails like this one, because they protect your account.' : 'You can switch these emails off in the app: Settings, Notifications.';
   const safe = 'We never ask for your password, PIN or sign-in codes by email.';
-  const font = "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>${esc(e.subject)}</title>
-<style>@media (prefers-color-scheme:dark){.bg{background:#0D1117!important}.card{background:#1C2128!important;border-color:#30363D!important}.t{color:#E6EDF3!important}.s{color:#A8B1BB!important}.line{border-color:#30363D!important}.brand{color:#34D399!important}.alarm{background:#2B2114!important;color:#FBBF24!important}}</style></head>
-<body class="bg" style="margin:0;padding:0;background:#F6F8FA"><div style="display:none;max-height:0;overflow:hidden">${esc(e.lines[0])}</div>
-<table role="presentation" class="bg" width="100%" cellpadding="0" cellspacing="0" style="background:#F6F8FA"><tr><td align="center" style="padding:32px 16px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px">
-<tr><td class="brand" style="${font};font-size:20px;font-weight:800;color:#047857;padding:0 4px 16px">NetReward</td></tr>
-<tr><td class="card" style="background:#FFFFFF;border:1px solid #E1E5EA;border-radius:16px;padding:28px 24px">
-<h1 class="t" style="${font};font-size:22px;line-height:1.3;margin:0 0 16px;color:#1A1A2E">${esc(e.title)}</h1>
-<p class="t" style="${font};font-size:16px;line-height:1.5;margin:0 0 12px;color:#1A1A2E">${esc(hello(name))}</p>
-${e.lines.map((l) => `<p class="t" style="${font};font-size:16px;line-height:1.5;margin:0 0 12px;color:#1A1A2E">${esc(l)}</p>`).join('\n')}
-${e.facts?.length ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:12px 0 8px">${e.facts.map(([a, b]) => `<tr><td class="s line" style="${font};font-size:14px;color:#5B6472;padding:10px 12px 10px 0;border-top:1px solid #E1E5EA;vertical-align:top;width:38%">${esc(a)}</td><td class="t line" style="${font};font-size:14px;font-weight:600;color:#1A1A2E;padding:10px 0;border-top:1px solid #E1E5EA;word-break:break-word">${esc(b)}</td></tr>`).join('')}</table>` : ''}
-${e.button ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:16px 0 4px"><tr><td style="background:#047857;border-radius:12px"><a href="${esc(url(e.button[1]))}" style="${font};display:inline-block;padding:14px 22px;font-size:16px;font-weight:700;color:#FFFFFF;text-decoration:none">${esc(e.button[0])}</a></td></tr></table>` : ''}
-${e.alarm ? `<p class="alarm" style="${font};font-size:14px;line-height:1.5;margin:20px 0 0;padding:14px 16px;border-radius:12px;background:#FEF3C7;color:#78350F">${esc(e.alarm)}</p>` : ''}
-</td></tr>
-<tr><td class="s" style="${font};font-size:13px;line-height:1.5;color:#5B6472;padding:16px 4px">${esc(foot)}<br>${safe}</td></tr>
-</table></td></tr></table></body></html>`;
+  const html = layout({ subject: e.subject, hidden: e.lines[0], site, foot: `${esc(foot)}<br>${safe}`,
+    content: [heading(e.title), paragraph(esc(hello(name))), ...e.lines.map((l) => paragraph(esc(l))), e.facts?.length && facts(e.facts), e.button && button(e.button[0], url(e.button[1])), e.alarm && alarm(e.alarm)].filter(Boolean).join('\n') });
   const text = [e.title, '', hello(name), ...e.lines, '', ...(e.facts ?? []).map(([a, b]) => `${a}: ${b}`), ...(e.facts?.length ? [''] : []), ...(e.button ? [`${e.button[0]}: ${url(e.button[1])}`, ''] : []), ...(e.alarm ? [e.alarm, ''] : []), foot, safe].join('\n');
   return { subject: oneLine(e.subject), html, text };
 }

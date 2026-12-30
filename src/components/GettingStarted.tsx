@@ -43,7 +43,7 @@ export default function GettingStarted({ seller }: { seller?: Parameters<typeof 
                 : <Link to={step.to} className="flex items-center gap-3 py-2 min-h-11 rounded-xl group">
                     {mark}
                     <span className="flex-1 min-w-0"><span className="block text-sm font-semibold">{step.title}</span>{i === next && <span className="block text-xs text-text-secondary mt-0.5">{step.text}</span>}</span>
-                    <ChevronRight size={18} className="text-text-secondary group-hover:translate-x-0.5 transition-transform" />
+                    <ChevronRight size={18} className="text-text-secondary group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5 transition-transform" />
                   </Link>}
             </li>
           );

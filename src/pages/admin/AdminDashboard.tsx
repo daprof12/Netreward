@@ -1,14 +1,14 @@
 import { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Users, Target, Smartphone, Calendar, Globe, CheckCircle2, Loader2, RefreshCw } from 'lucide-react';
+import { Users, Target, Smartphone, Calendar, CheckCircle2, Loader2, RefreshCw } from 'lucide-react';
 import { Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 import { adminDashboardApi, type AdminMoney } from '@/lib/adminApi';
 import SecurityCard from '@/components/admin/SecurityCard';
 import MoneyOverview from '@/components/admin/MoneyOverview';
 import { useAdminTodo } from '@/hooks/useAdminTodo';
 import { useCan } from '@/stores/useAdminAccess';
-import { countryName } from '@/lib/countryName';
+import { useAdminCountry } from '@/stores/useAdminCountry';
 import { Skeleton } from '@/components/ui/skeleton';
 
 const UsersMap = lazy(() => import('@/components/admin/UsersMap'));
@@ -102,7 +102,7 @@ export default function AdminDashboard() {
   const [kpis, setKpis] = useState({ totalUsers: 0, activeCampaigns: 0, activeDevices: 0 });
   const [userRoleData, setUserRoleData] = useState<{ name: string; value: number }[]>([]);
   const [recentActivity, setRecentActivity] = useState<any[]>([]);
-  const [country, setCountry] = useState('Global');
+  const { country: chosen, choose } = useAdminCountry(), country = chosen ?? 'Global', setCountry = (c: string) => choose(c === 'Global' ? null : c);
   const [dateRange, setDateRange] = useState('Last 7D');
 
   const fetchData = useCallback(async () => {
@@ -150,15 +150,6 @@ export default function AdminDashboard() {
           <button onClick={fetchData} className="p-2.5 shrink-0 bg-bg-secondary border border-glass-border rounded-lg hover:bg-glass-bg transition-colors" title="Refresh" aria-label="Refresh">
             <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
           </button>
-          <div className="flex-1 min-w-0 sm:flex-none sm:w-48">
-            <div className="flex items-center gap-1.5 bg-bg-secondary border border-glass-border rounded-lg px-3">
-              <Globe size={14} className="text-text-secondary shrink-0" />
-              <select aria-label="Country" value={country} onChange={e => setCountry(e.target.value)} className="flex-1 min-w-0 min-h-11 bg-transparent text-sm text-text-primary outline-none cursor-pointer">
-                <option value="Global">All countries</option>
-                {(money?.countries || []).flatMap(c => c.code ? [<option key={c.code} value={c.code}>{countryName(c.code)}</option>] : [])}
-              </select>
-            </div>
-          </div>
           <div className="flex items-center gap-1.5 bg-bg-secondary border border-glass-border rounded-lg px-3">
             <Calendar size={14} className="text-text-secondary" />
             <select aria-label="Period" value={dateRange} onChange={e => setDateRange(e.target.value)} className="min-h-11 bg-transparent text-sm text-text-primary outline-none cursor-pointer">

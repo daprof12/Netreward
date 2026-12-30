@@ -85,14 +85,17 @@ export function refreshLists(lists: Lists, now: Set<string>) {
 }
 
 /** Theme and currency belong to the account, so a choice in one app shows up in the others. */
-export interface Preferences { theme?: 'System' | 'Light' | 'Dark'; currency?: string }
+export interface Preferences { theme?: 'System' | 'Light' | 'Dark'; currency?: string; language?: string }
 export function syncPreferences(o: { userId: string; saved: () => Preferences | null | undefined; local: () => Preferences; use: (p: Preferences) => void; onLocal: (f: () => void) => () => void; onSaved: (f: () => void) => () => void }) {
-  let quiet = false, busyUntil = 0; const same = (a: Preferences, b: Preferences) => (!a.theme || a.theme === b.theme) && (!a.currency || a.currency === b.currency);
-  const fromAccount = () => { const p = o.saved(); if (!p || Date.now() < busyUntil || same(p, o.local())) return; quiet = true; try { o.use(p); } finally { quiet = false; } };
+  let quiet = false, busyUntil = 0; const KEYS = ['currency', 'language'] as const;
+  // 'auto' in the account: the person went back to automatic, so every device follows its country again.
+  const same = (a: Preferences, b: Preferences) => (!a.theme || a.theme === b.theme) && KEYS.every((k) => !a[k] || a[k] === (b[k] ?? 'auto'));
+  let last = o.local();
+  const fromAccount = () => { const p = o.saved(); if (!p || Date.now() < busyUntil || same(p, o.local())) return; quiet = true; try { o.use(p); } finally { quiet = false; last = o.local(); } };
   const fromHere = () => {
-    if (quiet) return; const p = o.local(), before = o.saved(); if (!before || (before.theme === p.theme && before.currency === p.currency)) return;
+    if (quiet) return; const p = JSON.parse(JSON.stringify(o.local())) as Preferences, before = o.saved(); for (const k of KEYS) if (last[k] && !p[k]) p[k] = 'auto'; last = o.local(); if (!before || same(p, before)) return;
     busyUntil = Date.now() + 4000; // the account may still answer with the old choice
-    void supabase.from('users').update({ app_preferences: { ...before, ...p } }).eq('id', o.userId).then(({ error }) => { if (error) console.warn('Theme and currency were not saved to the account', error.message); });
+    void supabase.from('users').update({ app_preferences: { ...before, ...p } }).eq('id', o.userId).then(({ error }) => { if (error) console.warn('Theme, currency and language were not saved to the account', error.message); });
   };
   fromAccount(); const a = o.onLocal(fromHere), b = o.onSaved(fromAccount); return () => { a(); b(); };
 }

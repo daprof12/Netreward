@@ -1,14 +1,14 @@
 import { pressOnKey } from '@/lib/pressOnKey';
 import { ModalFrame } from '@/components/ui/Modal';
 import QrImage from '@/components/ui/QrImage';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, type ReactNode } from 'react';
 import { supabase } from '@/lib/supabase';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   User, ShieldCheck, Globe, Bell, Moon, ChevronRight, 
   LogOut, HelpCircle, BookOpen, Package, Wallet, Banknote, CreditCard, 
   Code, UserCog, AlertCircle, X, Lock, Check, Key, Copy, Signal, ArrowRight, Loader2,
-  History, FileText, Gift, QrCode, Info, Gamepad2, Store, Megaphone
+  History, FileText, Gift, QrCode, Info, Gamepad2, Store, Megaphone, Languages
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -17,7 +17,11 @@ import { useToastStore } from '@/stores/useToastStore';
 import { useSpStore } from '@/stores/useSpStore';
 import { useIspStore } from '@/stores/useIspStore';
 import { useThemeStore, type Theme } from '@/stores/useThemeStore';
-import { useCurrencyStore } from '@/stores/useCurrencyStore';
+import { CURRENCIES, useCurrencyStore } from '@/stores/useCurrencyStore';
+import { useRegionStore } from '@/stores/useRegionStore';
+import { LANGUAGES } from '@/lib/i18n';
+
+const BY_COUNTRY = 'Automatic, by country';
 import { useProfile } from '@/hooks/useProfile';
 import LogoutConfirmModal from '@/components/ui/LogoutConfirmModal';
 import { usePageTitle } from '@/hooks/usePageTitle';
@@ -84,7 +88,9 @@ export default function Settings() {
   const [activeQrSession, setActiveQrSession] = useState<any | null>(null);
   
   // Preference states
-  const { selectedCurrency, setCurrency } = useCurrencyStore();
+  const { selectedCurrency, chosen: currencyChosen, setCurrency, automatic: autoCurrency } = useCurrencyStore();
+  const { lang, chosen: langChosen, country, setLang, automatic: autoLang } = useRegionStore();
+  const [showLanguageSheet, setShowLanguageSheet] = useState(false);
   const { theme, setTheme } = useThemeStore();
 
   const { showToast } = useToastStore();
@@ -163,6 +169,7 @@ export default function Settings() {
     {
       title: 'Preferences',
       items: [
+        { icon: Languages, label: 'Language', value: LANGUAGES.find((l) => l.code === lang)!.name, onClick: () => setShowLanguageSheet(true) },
         { icon: Banknote, label: 'Default Currency', value: selectedCurrency, onClick: () => setShowCurrencySheet(true) },
         { icon: Moon, label: 'Theme', value: theme, onClick: () => setShowThemeSheet(true) },
         { icon: Bell, label: 'Notifications', value: 'Enabled', to: '/settings/notifications' },
@@ -206,7 +213,8 @@ export default function Settings() {
     title: string, 
     options: string[], 
     current: string, 
-    setCurrent: (v: string) => void
+    setCurrent: (v: string) => void,
+    note?: ReactNode
   ) => (
     <AnimatePresence>
       {show && (
@@ -218,6 +226,7 @@ export default function Settings() {
                   <X size={16} />
                 </button>
               </div>
+              {note && <p className="text-xs text-text-secondary">{note}</p>}
               <div className="space-y-2">
                 {options.map((opt) => (
                   <button
@@ -262,7 +271,7 @@ export default function Settings() {
           <h2 className="text-lg font-bold text-text-primary truncate">{profile?.display_name || 'Demo User'}</h2>
           <p className="text-sm text-text-secondary truncate">{user?.email || 'demo@netreward.online'}</p>
         </div>
-        <div className="bg-bg-secondary px-3 py-1.5 rounded-full text-xs font-bold text-accent-primary border border-accent-primary/20 uppercase tracking-wider shrink-0 text-center">
+        <div className="bg-bg-secondary px-3 py-1.5 rounded-full text-xs font-bold text-accent-primary border border-accent-primary/20 uppercase tracking-wider shrink-0 max-w-[45%] text-center">
           {displayRole}
         </div>
       </div>
@@ -270,7 +279,7 @@ export default function Settings() {
       <div className="space-y-6">
         {menuGroups.map((group, idx) => (
           <div key={idx}>
-            <h3 className="text-sm font-semibold text-text-secondary mb-3 ml-2 uppercase tracking-wider">{group.title}</h3>
+            <h3 className="text-sm font-semibold text-text-secondary mb-3 ms-2 uppercase tracking-wider">{group.title}</h3>
             <div className="glass rounded-2xl border border-glass-border overflow-hidden">
               {group.items.map((item, i) => {
                 const commonProps = {
@@ -285,23 +294,23 @@ export default function Settings() {
 
                 const content = (
                   <>
-                    <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-full bg-bg-secondary flex items-center justify-center text-text-secondary">
+                    <div className="flex items-center gap-3 shrink-0 max-w-[65%]">
+                      <div className="w-8 h-8 shrink-0 rounded-full bg-bg-secondary flex items-center justify-center text-text-secondary">
                         <item.icon size={18} />
                       </div>
                       <span className="font-medium text-text-primary">{item.label}</span>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center justify-end gap-2 min-w-0">
                       {item.customComponent ? (
                         item.customComponent
                       ) : (
                         <>
                           {item.value && (
-                            <span className={`text-sm ${item.highlight ? 'text-accent-primary font-semibold' : 'text-text-secondary'}`}>
+                            <span className={`text-sm truncate ${item.highlight ? 'text-accent-primary font-semibold' : 'text-text-secondary'}`}>
                               {item.value}
                             </span>
                           )}
-                          <ChevronRight size={18} className="text-text-secondary opacity-50" />
+                          <ChevronRight size={18} className="text-text-secondary opacity-50 shrink-0" />
                         </>
                       )}
                     </div>
@@ -334,7 +343,8 @@ export default function Settings() {
       <p className="text-center text-xs text-text-secondary mt-8">NetReward v1.0.0 (Build 2026.04)</p>
 
       {/* Sheets */}
-      {renderSheet(showCurrencySheet, setShowCurrencySheet, 'Default Currency', ['USD ($)', 'EUR (€)', 'GBP (£)', 'NGN (₦)'], selectedCurrency, setCurrency)}
+      {renderSheet(showLanguageSheet, setShowLanguageSheet, 'Language', [BY_COUNTRY, ...LANGUAGES.map((l) => l.name)], langChosen ? LANGUAGES.find((l) => l.code === lang)!.name : BY_COUNTRY, (v) => (v === BY_COUNTRY ? autoLang() : setLang(LANGUAGES.find((l) => l.name === v)!.code)))}
+      {renderSheet(showCurrencySheet, setShowCurrencySheet, 'Default Currency', [BY_COUNTRY, ...Object.keys(CURRENCIES).sort().map((c) => `${c} (${CURRENCIES[c].symbol})`)], currencyChosen ? selectedCurrency : BY_COUNTRY, (v) => (v === BY_COUNTRY ? autoCurrency(country) : setCurrency(v)), <>Used to show amounts. NetReward pays out in US dollars, euros, pounds and naira. <a className="underline" href="https://www.exchangerate-api.com" target="_blank" rel="noreferrer">Rates By Exchange Rate API</a></>)}
       {renderSheet(showThemeSheet, setShowThemeSheet, 'Theme', ['System', 'Light', 'Dark'], theme, (v) => setTheme(v as Theme))}
 
       {/* Switch Account Type Bottom Sheet */}
@@ -368,7 +378,7 @@ export default function Settings() {
                       
                       <button 
                         onClick={() => setSelectedUpgradeRole('user')}
-                        className={`w-full flex items-center gap-4 p-4 rounded-xl border transition-all text-left ${selectedUpgradeRole === 'user' ? 'bg-accent-primary/10 border-accent-primary ring-1 ring-accent-primary' : 'glass border-glass-border hover:bg-glass-bg'}`}
+                        className={`w-full flex items-center gap-4 p-4 rounded-xl border transition-all text-start ${selectedUpgradeRole === 'user' ? 'bg-accent-primary/10 border-accent-primary ring-1 ring-accent-primary' : 'glass border-glass-border hover:bg-glass-bg'}`}
                       >
                         <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${selectedUpgradeRole === 'user' ? 'bg-accent-primary text-white' : 'bg-bg-secondary text-text-secondary'}`}>
                           <User size={20} />
@@ -382,7 +392,7 @@ export default function Settings() {
 
                       <button 
                         onClick={() => setSelectedUpgradeRole('sp')}
-                        className={`w-full flex items-center gap-4 p-4 rounded-xl border transition-all text-left ${selectedUpgradeRole === 'sp' ? 'bg-accent-primary/10 border-accent-primary ring-1 ring-accent-primary' : 'glass border-glass-border hover:bg-glass-bg'}`}
+                        className={`w-full flex items-center gap-4 p-4 rounded-xl border transition-all text-start ${selectedUpgradeRole === 'sp' ? 'bg-accent-primary/10 border-accent-primary ring-1 ring-accent-primary' : 'glass border-glass-border hover:bg-glass-bg'}`}
                       >
                         <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${selectedUpgradeRole === 'sp' ? 'bg-accent-primary text-white' : 'bg-bg-secondary text-text-secondary'}`}>
                           <UserCog size={20} />
@@ -396,7 +406,7 @@ export default function Settings() {
 
                       <button 
                         onClick={() => setSelectedUpgradeRole('isp')}
-                        className={`w-full flex items-center gap-4 p-4 rounded-xl border transition-all text-left ${selectedUpgradeRole === 'isp' ? 'bg-accent-primary/10 border-accent-primary ring-1 ring-accent-primary' : 'glass border-glass-border hover:bg-glass-bg'}`}
+                        className={`w-full flex items-center gap-4 p-4 rounded-xl border transition-all text-start ${selectedUpgradeRole === 'isp' ? 'bg-accent-primary/10 border-accent-primary ring-1 ring-accent-primary' : 'glass border-glass-border hover:bg-glass-bg'}`}
                       >
                         <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${selectedUpgradeRole === 'isp' ? 'bg-accent-primary text-white' : 'bg-bg-secondary text-text-secondary'}`}>
                           <Globe size={20} />
@@ -410,7 +420,7 @@ export default function Settings() {
 
                       <button 
                         onClick={() => setSelectedUpgradeRole('store')}
-                        className={`w-full flex items-center gap-4 p-4 rounded-xl border transition-all text-left ${selectedUpgradeRole === 'store' ? 'bg-accent-primary/10 border-accent-primary ring-1 ring-accent-primary' : 'glass border-glass-border hover:bg-glass-bg'}`}
+                        className={`w-full flex items-center gap-4 p-4 rounded-xl border transition-all text-start ${selectedUpgradeRole === 'store' ? 'bg-accent-primary/10 border-accent-primary ring-1 ring-accent-primary' : 'glass border-glass-border hover:bg-glass-bg'}`}
                       >
                         <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${selectedUpgradeRole === 'store' ? 'bg-accent-primary text-white' : 'bg-bg-secondary text-text-secondary'}`}>
                           <Store size={20} />
@@ -424,7 +434,7 @@ export default function Settings() {
 
                       <button 
                         onClick={() => setSelectedUpgradeRole('influencer')}
-                        className={`w-full flex items-center gap-4 p-4 rounded-xl border transition-all text-left ${selectedUpgradeRole === 'influencer' ? 'bg-accent-primary/10 border-accent-primary ring-1 ring-accent-primary' : 'glass border-glass-border hover:bg-glass-bg'}`}
+                        className={`w-full flex items-center gap-4 p-4 rounded-xl border transition-all text-start ${selectedUpgradeRole === 'influencer' ? 'bg-accent-primary/10 border-accent-primary ring-1 ring-accent-primary' : 'glass border-glass-border hover:bg-glass-bg'}`}
                       >
                         <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${selectedUpgradeRole === 'influencer' ? 'bg-accent-primary text-white' : 'bg-bg-secondary text-text-secondary'}`}>
                           <Megaphone size={20} />
@@ -799,7 +809,7 @@ export default function Settings() {
         {activeQrSession && (
           <ModalFrame onClose={() => setActiveQrSession(null)} position="center" className="w-full max-w-sm glass rounded-[32px] p-8 border border-glass-border text-center space-y-6 overflow-y-auto max-h-[92dvh]">
               <div className="flex justify-between items-center">
-                <div className="text-left">
+                <div className="text-start">
                   <h3 className="font-bold text-lg">Test Scan2Pay</h3>
                   <p className="text-xs text-text-secondary">{activeQrSession.description}</p>
                 </div>
@@ -817,7 +827,7 @@ export default function Settings() {
                 <p className="text-xs text-text-secondary uppercase font-bold tracking-widest">Pay with NetReward App</p>
               </div>
 
-              <div className="bg-accent-primary/10 border border-accent-primary/20 rounded-2xl p-4 flex items-start gap-3 text-left">
+              <div className="bg-accent-primary/10 border border-accent-primary/20 rounded-2xl p-4 flex items-start gap-3 text-start">
                 <Info size={18} className="text-accent-primary shrink-0 mt-0.5" />
                 <p className="text-xs text-text-secondary leading-relaxed">
                   Open your <span className="text-accent-primary font-bold">NetReward Mobile App</span> and scan this QR code to complete the test payment.

@@ -25,7 +25,7 @@ export default function WithdrawModal({ isOpen, onClose }: WithdrawModalProps) {
   const { balanceNRT } = useWalletStore();
   const navigate = useNavigate();
   const { mustVerify, verifiedName, banks, noBanks, paymentMethods, addPaymentMethod, requestWithdrawal, isRequestingWithdrawal, isAddingMethod } = useWithdrawals(isOpen);
-  const { selectedCurrency, convertNrt } = useCurrencyStore();
+  const { payCurrency, convertNrt } = useCurrencyStore(), pay = payCurrency();
   const { showToast } = useToastStore();
 
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
@@ -43,7 +43,7 @@ export default function WithdrawModal({ isOpen, onClose }: WithdrawModalProps) {
   const withdrawAmount = Number(amount) || 0;
   const isAmountValid = withdrawAmount > 0 && withdrawAmount <= availableBalance;
   
-  const fiatPreview = convertNrt(withdrawAmount);
+  const fiatPreview = convertNrt(withdrawAmount, pay.code);
   // Whole cents only: this is exactly what is sent and paid.
   const payout = `${fiatPreview.symbol}${fiatPreview.value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const tooSmall = withdrawAmount > 0 && withdrawAmount <= availableBalance && fiatPreview.value < 0.01;
@@ -77,7 +77,7 @@ export default function WithdrawModal({ isOpen, onClose }: WithdrawModalProps) {
         amountNrt: withdrawAmount,
         paymentMethodId: selectedMethodId,
         fiatAmount: fiatPreview.value,
-        currency: selectedCurrency.split(' ')[0]
+        currency: pay.code
       });
       setIsSuccess(true);
       setTimeout(() => {
@@ -137,7 +137,7 @@ export default function WithdrawModal({ isOpen, onClose }: WithdrawModalProps) {
                       <span className="text-sm text-text-secondary">You will receive approx:</span>
                       <span className="font-bold text-lg text-emerald-400">{payout}</span>
                     </div>
-                    <p className="text-xs text-text-secondary text-right">Based on current NRT rate</p>
+                    <p className="text-xs text-text-secondary text-end">Based on current NRT rate</p>
                   </div>
 
                   <Button
@@ -155,7 +155,7 @@ export default function WithdrawModal({ isOpen, onClose }: WithdrawModalProps) {
                 <motion.div key="step2" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-4">
                   <h4 className="font-bold mb-2">Select Destination Account</h4>
                   
-                  <div className="space-y-3 max-h-[40vh] overflow-y-auto pr-1">
+                  <div className="space-y-3 max-h-[40vh] overflow-y-auto pe-1">
                     {paymentMethods?.map(method => (
                       <div role="button" tabIndex={0} onKeyDown={pressOnKey} 
                         key={method.id}
@@ -249,7 +249,7 @@ export default function WithdrawModal({ isOpen, onClose }: WithdrawModalProps) {
                     </div>
                     <div className="flex justify-between">
                       <span className="text-sm text-text-secondary">Destination</span>
-                      <span className="font-bold text-right text-sm">
+                      <span className="font-bold text-end text-sm">
                         {method?.bank_name || 'Bank'}<br/>
                         <span className="text-text-secondary text-xs font-normal">
                           •••• {method?.account_number.slice(-4)}<br/>{method?.account_name}

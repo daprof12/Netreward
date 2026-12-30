@@ -66,9 +66,9 @@ export default function FinishSignup({ onDone }: { onDone: () => void }) {
           <p className="text-sm text-text-secondary">You are signed in as {user?.email}. Three answers and you are ready.</p>
         </div>
         <div className="relative">
-          <UserIcon className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" size={20} />
+          <UserIcon className="absolute start-3 top-1/2 -translate-y-1/2 text-text-secondary" size={20} />
           <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} aria-label="Display name" placeholder="Display name (others can see it)"
-            className="pl-10 pr-4" />
+            className="ps-10 pe-4" />
         </div>
         <CountrySelect value={country} onChange={setCountry} placeholder="Select your country" />
         <fieldset className="space-y-2">

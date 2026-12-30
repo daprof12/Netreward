@@ -164,7 +164,7 @@ export default function BiometricSetupModal({ isOpen, onClose, onSuccess }: Biom
                         You can now use biometrics for quick access and secure transactions.
                       </p>
                     </div>
-                    <div className="bg-bg-secondary/50 rounded-2xl p-4 flex items-center gap-3 text-left">
+                    <div className="bg-bg-secondary/50 rounded-2xl p-4 flex items-center gap-3 text-start">
                       <ShieldCheck className="text-accent-primary shrink-0" size={24} />
                       <span className="text-xs text-text-secondary font-medium leading-tight">
                         Your biometric data is stored locally on your device and never leaves it.

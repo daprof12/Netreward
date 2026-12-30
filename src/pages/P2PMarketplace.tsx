@@ -194,12 +194,12 @@ export default function P2PMarketplace() {
         <div className="space-y-4 mb-6">
           <div className="flex gap-2">
             <div className="relative flex-1">
-              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" />
+              <Search size={16} className="absolute start-3 top-1/2 -translate-y-1/2 text-text-secondary" />
               <Input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search user or ID..."
-                className="pl-9 pr-4"
+                className="ps-9 pe-4"
               />
             </div>
             <button aria-label="Filter" 
@@ -357,7 +357,7 @@ export default function P2PMarketplace() {
                       </p>
                     </div>
                   </div>
-                  <div className="text-right">
+                  <div className="text-end">
                     <p className="text-xs text-text-secondary font-medium">Price</p>
                     <p className="text-lg font-black text-text-primary">{symbol}{((Number(offer.price) || 0) * (rate / 0.005)).toLocaleString(undefined, { maximumFractionDigits: 7 })}</p>
                   </div>
@@ -368,7 +368,7 @@ export default function P2PMarketplace() {
                     <p className="text-xs text-text-secondary uppercase tracking-wider font-bold mb-1">Available</p>
                     <p className="text-sm font-bold text-text-primary">{(Number(offer.available ?? offer.maxAmount) || 0).toLocaleString()} {offer.asset}</p>
                   </div>
-                  <div className="text-right">
+                  <div className="text-end">
                     <p className="text-xs text-text-secondary uppercase tracking-wider font-bold mb-1">Limits</p>
                     <p className="text-sm font-bold text-text-primary">
                       {symbol}{((Number(offer.minAmount) || 0) * (Number(offer.price) || 0) * (rate / 0.005)).toLocaleString(undefined, { maximumFractionDigits: 6 })} - {symbol}{((Number(offer.maxAmount) || 0) * (Number(offer.price) || 0) * (rate / 0.005)).toLocaleString(undefined, { maximumFractionDigits: 6 })}
@@ -423,7 +423,7 @@ export default function P2PMarketplace() {
             <div className="w-10 h-10 rounded-full bg-blue-500/10 flex items-center justify-center text-blue-400">
               <CreditCard size={20} />
             </div>
-            <div className="text-left">
+            <div className="text-start">
               <p className="text-sm font-bold text-text-primary">Payments</p>
               <p className="text-xs text-text-secondary">Manage accounts</p>
             </div>
@@ -435,7 +435,7 @@ export default function P2PMarketplace() {
             <div className="w-10 h-10 rounded-full bg-purple-500/10 flex items-center justify-center text-purple-400">
               <ArrowRightLeft size={20} />
             </div>
-            <div className="text-left">
+            <div className="text-start">
               <p className="text-sm font-bold text-text-primary">My Offers</p>
               <p className="text-xs text-text-secondary">Manage listings</p>
             </div>

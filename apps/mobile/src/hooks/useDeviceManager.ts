@@ -159,7 +159,7 @@ export function useDeviceManager() {
             .select('country')
             .eq('id', user.id)
             .maybeSingle();
-          if (userData && !userData.country && geoData.country !== 'Unknown') {
+          if (userData && (!userData.country || userData.country === 'Unknown') && geoData.country !== 'Unknown') {
             await supabase.from('users').update({ country: geoData.country }).eq('id', user.id);
           }
         } catch { /* ignore RLS errors */ }

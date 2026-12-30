@@ -253,12 +253,12 @@ export default function StoreAppsPage() {
         {/* Search & Actions */}
         <div className="flex gap-2">
           <div className="flex-1 relative">
-            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" />
+            <Search size={15} className="absolute start-3 top-1/2 -translate-y-1/2 text-text-secondary" />
             <Input
               value={search}
               onChange={e => setSearch(e.target.value)}
               placeholder="Search apps..."
-              className="pl-9 pr-4"
+              className="ps-9 pe-4"
             />
           </div>
           <button aria-label="Filter"
@@ -494,7 +494,7 @@ export default function StoreAppsPage() {
                     >
                       {SERVICE_CATEGORIES.filter(c => c !== 'All').map(c => <option key={c} value={c}>{c}</option>)}
                     </Select>
-                    <ChevronDown size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-text-secondary pointer-events-none" />
+                    <ChevronDown size={16} className="absolute end-3 top-1/2 -translate-y-1/2 text-text-secondary pointer-events-none" />
                   </div>
                 </div>
 

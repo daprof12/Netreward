@@ -19,7 +19,6 @@ const ALL: Address[] = [
   { path: 'dispense-nrt', name: 'Pay out NRT on Solana', how: 'POST', who: 'Admins', key: 'Admin for withdrawals', web: true, what: 'Sends an approved withdrawal from the treasury wallet.' },
   { path: 'opay-query-status', name: 'Check an OPay payment', how: 'POST', who: 'Admins', key: 'Admin for payments', web: true, what: 'Asks OPay about a payment and credits it if a notice was missed.' },
   { path: 'crm-worker', name: 'CRM engine', how: 'POST', who: 'Admins', key: 'Timer key, or an admin for the CRM', web: true, what: 'Sends waiting messages, publishes posts and moves automations on.' },
-  { path: 'crm-send-message', name: 'Send a CRM message', how: 'POST', who: 'Admins', key: 'Admin for the CRM', web: true, what: 'Sends one email or SMS to a contact.' },
   { path: 'crm-ai', name: 'CRM writing help', how: 'POST', who: 'Admins', key: 'Admin for the CRM', web: true, what: 'Writes drafts for posts and messages.' },
   { path: 'crm-connect', name: 'Connect social accounts', how: 'GET, POST', who: 'Admins', key: 'Admin for the CRM', web: true, what: 'Connects Facebook, LinkedIn, X and others.' },
   { path: 'crm-scrape-leads', name: 'Find contacts', how: 'POST', who: 'Admins', key: 'Admin for the CRM', web: true, what: 'Looks for business contacts on public pages.' },

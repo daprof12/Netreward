@@ -2,6 +2,8 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "netreward",
   "compatibility_date": "2026-05-06",
+  // No upload without the money tests. Use: npm run release -- web
+  "build": { "command": "node tests/money/gate.mjs" },
   "observability": {
     "enabled": true
   },

@@ -53,3 +53,4 @@ apps/extension-chrome/*.zip
 
 # Working copy of the money tests
 tests/money/.work/
+tests/money/.passed.json

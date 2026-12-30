@@ -87,7 +87,7 @@ export default function EarningsDetailModal({
                       {earningCampaign.category || 'General'}
                     </p>
                   </div>
-                  <span className="ml-auto text-xs font-bold uppercase px-2 py-0.5 rounded-md bg-green-500/10 text-green-400 flex items-center gap-1.5">
+                  <span className="ms-auto text-xs font-bold uppercase px-2 py-0.5 rounded-md bg-green-500/10 text-green-400 flex items-center gap-1.5">
                     {recentActivity?.some((s: any) => s.campaign_id === earningCampaign.id && (new Date().getTime() - new Date(s.session_end).getTime() < 15 * 60 * 1000)) && (
                       <span className="relative flex h-1.5 w-1.5">
                         <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-100"></span>
@@ -148,15 +148,15 @@ export default function EarningsDetailModal({
                     <p className="text-xs text-text-secondary uppercase tracking-wider">Total Data</p>
                     <p className="font-bold text-text-primary">{Number(totalData).toFixed(6)} GB</p>
                   </div>
-                  <div className="text-right">
+                  <div className="text-end">
                     <p className="text-xs text-text-secondary uppercase tracking-wider">NRT Earned</p>
                     <p className="font-bold text-accent-primary"><NrtAmount value={nrtEarned} /></p>
                   </div>
-                  <div className="text-right">
+                  <div className="text-end">
                     <p className="text-xs text-text-secondary uppercase tracking-wider">Rate</p>
                     <div className="flex items-baseline font-bold text-text-primary">
                       <NrtAmount value={earningCampaign?.reward_rate_per_gb} hideUnit />
-                      <span className="text-xs text-text-secondary ml-1">NRT/GB</span>
+                      <span className="text-xs text-text-secondary ms-1">NRT/GB</span>
                     </div>
                   </div>
                 </div>

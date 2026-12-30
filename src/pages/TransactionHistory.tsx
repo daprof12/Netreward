@@ -180,16 +180,16 @@ export default function TransactionHistory() {
       {/* Search + Filter icon */}
       <div className="flex gap-2">
         <div className="relative flex-1">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" />
+          <Search size={16} className="absolute start-3 top-1/2 -translate-y-1/2 text-text-secondary" />
           <Input value={search} onChange={e => setSearch(e.target.value)}
             placeholder={`Search ${activeTab}...`}
-            className="pl-9 pr-4" />
+            className="ps-9 pe-4" />
         </div>
         <button aria-label="Filter" onClick={() => setShowFilter(true)}
           className={`relative p-2.5 rounded-xl border transition-colors ${activeFilterCount > 0 ? 'bg-accent-primary border-accent-primary text-primary-foreground' : 'bg-bg-secondary border-glass-border text-text-secondary'}`}>
           <SlidersHorizontal size={18} />
           {activeFilterCount > 0 && (
-            <span className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 text-white text-xs font-black rounded-full flex items-center justify-center">
+            <span className="absolute -top-1 -end-1 w-4 h-4 bg-red-500 text-white text-xs font-black rounded-full flex items-center justify-center">
               {activeFilterCount}
             </span>
           )}
@@ -236,13 +236,13 @@ export default function TransactionHistory() {
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex justify-between items-start mb-1">
-                    <p className="text-sm font-bold text-text-primary truncate pr-2">{readableText(tx.description)}</p>
+                    <p className="text-sm font-bold text-text-primary truncate pe-2">{readableText(tx.description)}</p>
                     <p className={`font-black text-sm shrink-0 ${tx.amount > 0 ? 'text-emerald-400' : 'text-red-400'}`}>
                       <NrtAmount
                         value={tx.amount}
                         showSign
                         className={`font-black text-sm ${tx.amount > 0 ? 'text-emerald-400' : 'text-red-400'}`}
-                        unitClassName="text-xs font-medium text-text-secondary ml-0.5"
+                        unitClassName="text-xs font-medium text-text-secondary ms-0.5"
                       />
                     </p>
                   </div>
@@ -276,12 +276,12 @@ export default function TransactionHistory() {
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex justify-between items-start mb-1">
-                    <p className="text-sm font-bold text-text-primary truncate pr-2">{readableText(chk.description)}</p>
+                    <p className="text-sm font-bold text-text-primary truncate pe-2">{readableText(chk.description)}</p>
                     <p className="font-black text-sm text-text-primary shrink-0">
                       <NrtAmount
                         value={Math.abs(chk.amount)}
                         className="font-black text-sm text-text-primary"
-                        unitClassName="text-xs text-text-secondary font-medium ml-0.5"
+                        unitClassName="text-xs text-text-secondary font-medium ms-0.5"
                       />
                     </p>
                   </div>
@@ -340,7 +340,7 @@ export default function TransactionHistory() {
                               <Icon size={14} className={active ? 'text-current' : o.color} />
                             </div>
                             {o.label}
-                            {active && <Check size={13} className="ml-auto" />}
+                            {active && <Check size={13} className="ms-auto" />}
                           </button>
                         );
                       })}
@@ -441,7 +441,7 @@ export default function TransactionHistory() {
                       value={receipt.amount}
                       showSign
                       className="text-3xl font-black text-text-primary"
-                      unitClassName="text-sm ml-1 text-text-secondary font-bold"
+                      unitClassName="text-sm ms-1 text-text-secondary font-bold"
                     />
                   </h3>
                   <p className="text-sm text-text-secondary font-medium mt-1">{readableText(receipt.description)}</p>

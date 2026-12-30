@@ -70,8 +70,8 @@ export default function ResetPassword() {
 
   return (
     <div className="min-h-screen bg-bg-primary flex flex-col items-center justify-center p-4 relative overflow-hidden">
-      <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] rounded-full bg-accent-primary/20 blur-[100px] pointer-events-none"></div>
-      <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] rounded-full bg-primary/20 blur-[100px] pointer-events-none"></div>
+      <div className="absolute top-[-10%] start-[-10%] w-[40%] h-[40%] rounded-full bg-accent-primary/20 blur-[100px] pointer-events-none"></div>
+      <div className="absolute bottom-[-10%] end-[-10%] w-[40%] h-[40%] rounded-full bg-primary/20 blur-[100px] pointer-events-none"></div>
 
       <motion.div
         className="w-full max-w-sm"
@@ -115,18 +115,18 @@ export default function ResetPassword() {
                 <div>
                   <label htmlFor="reset-password-new-password" className="field-label">New Password</label>
                   <div className="relative">
-                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" size={20} />
+                    <Lock className="absolute start-3 top-1/2 -translate-y-1/2 text-text-secondary" size={20} />
                     <Input id="reset-password-new-password" aria-label="New Password"
                       type={showPassword ? 'text' : 'password'}
                       value={password}
                       onChange={e => setPassword(e.target.value)}
                       placeholder="Min. 6 characters"
-                      className="pl-10 pr-10"
+                      className="ps-10 pe-10"
                     />
                     <button aria-label="Show or hide"
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-text-secondary hover:text-text-primary transition-colors"
+                      className="absolute end-3 top-1/2 -translate-y-1/2 text-text-secondary hover:text-text-primary transition-colors"
                     >
                       {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                     </button>
@@ -147,18 +147,18 @@ export default function ResetPassword() {
                 <div>
                   <label htmlFor="reset-password-confirm-password" className="field-label">Confirm Password</label>
                   <div className="relative">
-                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" size={20} />
+                    <Lock className="absolute start-3 top-1/2 -translate-y-1/2 text-text-secondary" size={20} />
                     <input id="reset-password-confirm-password" aria-label="Confirm Password"
                       type={showConfirm ? 'text' : 'password'}
                       value={confirmPassword}
                       onChange={e => setConfirmPassword(e.target.value)}
                       placeholder="Repeat your password"
-                      className={`w-full bg-bg-secondary border ${confirmPassword && confirmPassword !== password ? 'border-red-500' : 'border-glass-border'} rounded-xl py-3 pl-10 pr-10 text-text-primary outline-none focus:border-accent-primary transition-colors`}
+                      className={`w-full bg-bg-secondary border ${confirmPassword && confirmPassword !== password ? 'border-red-500' : 'border-glass-border'} rounded-xl py-3 ps-10 pe-10 text-text-primary outline-none focus:border-accent-primary transition-colors`}
                     />
                     <button aria-label="Show or hide"
                       type="button"
                       onClick={() => setShowConfirm(!showConfirm)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-text-secondary hover:text-text-primary transition-colors"
+                      className="absolute end-3 top-1/2 -translate-y-1/2 text-text-secondary hover:text-text-primary transition-colors"
                     >
                       {showConfirm ? <EyeOff size={18} /> : <Eye size={18} />}
                     </button>

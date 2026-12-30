@@ -28,7 +28,7 @@ export default function WalletScreen() {
   const { wallet, isLoading: isWalletLoading } = useWallet();
   const { balanceNRT, fetchBalance } = useWalletStore();
   const { user } = useAuthStore();
-  const { selectedCurrency, convertNrt } = useCurrencyStore();
+  const { getCurrencyDetails, convertNrt } = useCurrencyStore();
   
   const { transactions, isLoading: isTxLoading, totalEarned, totalWithdrawn } = useTransactions();
   
@@ -93,7 +93,7 @@ export default function WalletScreen() {
             <NrtAmount value={displayBalance} hideUnit style={styles.balanceValue} />
             <Text style={styles.balanceCurrency}>NRT</Text>
           </View>
-          <Text style={styles.fiatPreview}>≈ {fiatPreview.symbol}{fiatPreview.amount} {selectedCurrency.split(' ')[0]}</Text>
+          <Text style={styles.fiatPreview}>≈ {fiatPreview.symbol}{fiatPreview.amount} {getCurrencyDetails().code}</Text>
           
           <View style={styles.statsRow}>
             <View style={styles.statBox}>

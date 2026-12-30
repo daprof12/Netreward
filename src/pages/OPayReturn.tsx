@@ -156,7 +156,7 @@ export default function OPayReturn() {
               ].map(({ label, value }) => (
                 <div key={label} className="flex justify-between text-sm">
                   <span className="text-text-secondary">{label}</span>
-                  <span className="font-semibold text-text-primary text-right max-w-[200px] truncate">{value}</span>
+                  <span className="font-semibold text-text-primary text-end max-w-[200px] truncate">{value}</span>
                 </div>
               ))}
             </div>

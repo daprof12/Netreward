@@ -1,3 +1,4 @@
+import LanguageSwitch from '@/components/LanguageSwitch';
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useSearchParams } from 'react-router-dom';
@@ -193,14 +194,15 @@ export default function Auth() {
 
   return (
     <div className="min-h-screen bg-bg-primary flex flex-col items-center justify-center p-4 relative overflow-hidden">
-      <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] rounded-full bg-accent-primary/20 blur-[100px] pointer-events-none"></div>
-      <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] rounded-full bg-primary/20 blur-[100px] pointer-events-none"></div>
+      <div className="absolute top-[-10%] start-[-10%] w-[40%] h-[40%] rounded-full bg-accent-primary/20 blur-[100px] pointer-events-none"></div>
+      <div className="absolute bottom-[-10%] end-[-10%] w-[40%] h-[40%] rounded-full bg-primary/20 blur-[100px] pointer-events-none"></div>
 
       <motion.div
         className="w-full max-w-sm"
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
       >
+        <div className="flex justify-center mb-3"><LanguageSwitch /></div>
         <div className="text-center mb-4">
           <div className="flex items-center justify-center gap-3 mb-2">
             <NrtLogo size={44} animate="draw" />
@@ -265,12 +267,12 @@ export default function Auth() {
               <form onSubmit={handleForgotSubmit(onForgotSubmit)} className="space-y-4">
                 <div>
                   <div className="relative">
-                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" size={20} />
+                    <Mail className="absolute start-3 top-1/2 -translate-y-1/2 text-text-secondary" size={20} />
                     <input
                       type="email"
                       placeholder="Your email address"
                       {...registerForgot('email')}
-                      className={`w-full bg-bg-secondary border ${forgotErrors.email ? 'border-red-500' : 'border-glass-border'} rounded-xl py-3 pl-10 pr-4 text-text-primary outline-none focus:border-accent-primary transition-colors`}
+                      className={`w-full bg-bg-secondary border ${forgotErrors.email ? 'border-red-500' : 'border-glass-border'} rounded-xl py-3 ps-10 pe-4 text-text-primary outline-none focus:border-accent-primary transition-colors`}
                     />
                   </div>
                   {forgotErrors.email && (
@@ -343,7 +345,7 @@ export default function Auth() {
                           <option value="sp">Service Provider</option>
                           <option value="isp">Internet Service Provider</option>
                         </Select>
-                        <div className="absolute right-4 top-[34px] pointer-events-none text-text-secondary">
+                        <div className="absolute end-4 top-[34px] pointer-events-none text-text-secondary">
                           <svg width="12" height="8" viewBox="0 0 12 8" fill="none" xmlns="http://www.w3.org/2000/svg">
                             <path d="M1 1.5L6 6.5L11 1.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                           </svg>
@@ -351,15 +353,15 @@ export default function Auth() {
                       </div>
 
                       <div className="relative">
-                        <UserIcon className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" size={20} />
+                        <UserIcon className="absolute start-3 top-1/2 -translate-y-1/2 text-text-secondary" size={20} />
                         <input
                           type="text"
                           placeholder="Display Name"
                           {...register('displayName', { required: !isLogin })}
-                          className={`w-full bg-bg-secondary border ${errors.displayName ? 'border-red-500' : 'border-glass-border'} rounded-xl py-3 pl-10 pr-10 text-text-primary outline-none focus:border-accent-primary transition-colors`}
+                          className={`w-full bg-bg-secondary border ${errors.displayName ? 'border-red-500' : 'border-glass-border'} rounded-xl py-3 ps-10 pe-10 text-text-primary outline-none focus:border-accent-primary transition-colors`}
                         />
                         {isCheckingName && (
-                          <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                          <div className="absolute end-3 top-1/2 -translate-y-1/2">
                             <Loader2 size={16} className="animate-spin text-text-secondary" />
                           </div>
                         )}
@@ -414,12 +416,12 @@ export default function Auth() {
 
                 <div>
                   <div className="relative">
-                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" size={20} />
+                    <Mail className="absolute start-3 top-1/2 -translate-y-1/2 text-text-secondary" size={20} />
                     <input
                       type="email"
                       placeholder="Email address"
                       {...register('email')}
-                      className={`w-full bg-bg-secondary border ${errors.email ? 'border-red-500' : 'border-glass-border'} rounded-xl py-3 pl-10 pr-4 text-text-primary outline-none focus:border-accent-primary transition-colors`}
+                      className={`w-full bg-bg-secondary border ${errors.email ? 'border-red-500' : 'border-glass-border'} rounded-xl py-3 ps-10 pe-4 text-text-primary outline-none focus:border-accent-primary transition-colors`}
                     />
                   </div>
                   {errors.email && (
@@ -431,17 +433,17 @@ export default function Auth() {
 
                 <div>
                   <div className="relative">
-                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" size={20} />
+                    <Lock className="absolute start-3 top-1/2 -translate-y-1/2 text-text-secondary" size={20} />
                     <input
                       type={showPassword ? 'text' : 'password'}
                       placeholder="Password"
                       {...register('password')}
-                      className={`w-full bg-bg-secondary border ${errors.password ? 'border-red-500' : 'border-glass-border'} rounded-xl py-3 pl-10 pr-12 text-text-primary outline-none focus:border-accent-primary transition-colors`}
+                      className={`w-full bg-bg-secondary border ${errors.password ? 'border-red-500' : 'border-glass-border'} rounded-xl py-3 ps-10 pe-12 text-text-primary outline-none focus:border-accent-primary transition-colors`}
                     />
                     <button aria-label="Show or hide"
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-text-secondary hover:text-text-primary transition-colors"
+                      className="absolute end-3 top-1/2 -translate-y-1/2 text-text-secondary hover:text-text-primary transition-colors"
                     >
                       {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                     </button>
@@ -454,7 +456,7 @@ export default function Auth() {
                 </div>
 
                 {isLogin && (
-                  <div className="text-right">
+                  <div className="text-end">
                     <button
                       type="button"
                       onClick={() => setAuthView('forgot')}

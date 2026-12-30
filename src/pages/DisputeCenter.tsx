@@ -115,12 +115,12 @@ export default function DisputeCenter() {
 
       {/* Search */}
       <div className="relative mb-6">
-        <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" />
+        <Search size={16} className="absolute start-3 top-1/2 -translate-y-1/2 text-text-secondary" />
         <Input 
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search by Trade ID..."
-          className="pl-9 pr-4"
+          className="ps-9 pe-4"
         />
       </div>
 
@@ -245,10 +245,10 @@ export default function DisputeCenter() {
                         </div>
                         <div className={`max-w-[85%] px-4 py-2.5 rounded-2xl text-sm leading-relaxed ${
                           m.sender_type === 'user' 
-                            ? 'bg-accent-primary text-white rounded-tr-none shadow-lg shadow-accent-primary/10' 
+                            ? 'bg-accent-primary text-white rounded-se-none shadow-lg shadow-accent-primary/10' 
                             : m.sender_type === 'admin'
-                            ? 'bg-blue-600/10 text-blue-400 border border-blue-500/20 rounded-tl-none'
-                            : 'bg-bg-secondary border border-glass-border text-text-primary rounded-tl-none'
+                            ? 'bg-blue-600/10 text-blue-400 border border-blue-500/20 rounded-ss-none'
+                            : 'bg-bg-secondary border border-glass-border text-text-primary rounded-ss-none'
                         }`}>
                           {m.message}
                         </div>

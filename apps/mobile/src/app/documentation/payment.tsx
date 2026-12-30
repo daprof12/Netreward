@@ -4,6 +4,7 @@ import * as Clipboard from 'expo-clipboard';
 import { useRouter } from 'expo-router';
 import { Copy } from 'lucide-react-native';
 import { Card, Page, RoundButton } from '@/components/ui/Kit';
+import { t } from '@/lib/i18n';
 import { paymentDocs } from '@/lib/paymentDocs';
 import { useToastStore } from '@/stores/useToastStore';
 import { useThemeColors } from '@/theme';
@@ -12,7 +13,7 @@ const SECTIONS = paymentDocs(`${process.env.EXPO_PUBLIC_SUPABASE_URL}/functions/
 
 export default function PaymentDocs() {
   const c = useThemeColors(), router = useRouter(), { showToast } = useToastStore(), body = { fontSize: 14, lineHeight: 22, color: c.textSecondary };
-  const words = (s: string) => s.split(/(`[^`]+`|\*\*[^*]+\*\*)/).map((w, i) => (w[0] === '`' ? <Text key={i} style={{ fontFamily: 'monospace', fontSize: 12, color: c.textPrimary }}>{w.slice(1, -1)}</Text> : w.startsWith('**') ? <Text key={i} style={{ fontWeight: 'bold' }}>{w.slice(2, -2)}</Text> : w));
+  const words = (s: string) => t(s).split(/(`[^`]+`|\*\*[^*]+\*\*)/).map((w, i) => (w[0] === '`' ? <Text key={i} style={{ fontFamily: 'monospace', fontSize: 12, color: c.textPrimary }}>{w.slice(1, -1)}</Text> : w.startsWith('**') ? <Text key={i} style={{ fontWeight: 'bold' }}>{w.slice(2, -2)}</Text> : w));
   return (
     <Page back title="Accept NRT payments" subtitle="Your server asks for a payment, your customer pays on NetReward.">
       <Card style={{ gap: 28 }}>

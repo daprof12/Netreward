@@ -30,7 +30,7 @@ export default defineConfig({
         for (const f of Object.values(bundle)) if (f.type === 'asset' && f.fileName.endsWith('.css') && /@import\s*(url\()?['"]?https?:/.test(String(f.source))) throw new Error(f.fileName + ' loads styles from another website. The Content-Security-Policy blocks that and the page would not open.');
       },
     },
-    react(), 
+    react({ jsxImportSource: '@/i18n' }), // every drawn text passes the translations, see src/lib/i18n.ts
     tailwindcss(), 
     cloudflare(),
     VitePWA({

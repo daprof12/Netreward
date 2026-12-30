@@ -277,7 +277,7 @@ export default function CreateNetwork() {
                     onChange={e => setSignalStrength(Number(e.target.value))}
                     className="flex-1 h-2 bg-bg-secondary rounded-full appearance-none cursor-pointer accent-accent-primary"
                   />
-                  <span className={`text-sm font-bold min-w-[44px] text-right ${
+                  <span className={`text-sm font-bold min-w-[44px] text-end ${
                     signalStrength >= 75 ? 'text-green-500' : signalStrength >= 40 ? 'text-amber-500' : 'text-red-500'
                   }`}>{signalStrength}%</span>
                 </div>
@@ -391,7 +391,7 @@ export default function CreateNetwork() {
             </p>
 
             {/* Credentials */}
-            <div className="w-full max-w-sm space-y-3 text-left">
+            <div className="w-full max-w-sm space-y-3 text-start">
               <div className="glass p-4 rounded-xl border border-glass-border">
                 <div className="flex items-center justify-between mb-1">
                   <label className="field-label flex items-center gap-1 !mb-0"><Key size={12} /> API Key</label>

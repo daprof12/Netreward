@@ -77,7 +77,8 @@
       "router": {},
       "eas": {
         "projectId": "0c07c5d6-ef42-442a-a60d-e6015072b206"
-      }
+      },
+      "supportsRTL": true
     },
     "owner": "daprof"
   }

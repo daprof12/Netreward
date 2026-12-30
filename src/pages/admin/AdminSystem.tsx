@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { Activity, AlertTriangle, Bug, CheckCircle2, ClipboardList, Copy, ExternalLink, HardDrive, LogOut, Mail, RefreshCw, ShieldAlert, ShieldCheck, SlidersHorizontal, Snowflake, ToggleLeft, Wrench } from 'lucide-react';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
+import { Activity, AlertTriangle, Bug, CheckCircle2, ClipboardList, Copy, ExternalLink, HardDrive, LogOut, RefreshCw, ShieldAlert, ShieldCheck, SlidersHorizontal, Snowflake, ToggleLeft, Wrench } from 'lucide-react';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { supabase } from '@/lib/supabase';
 import { useToastStore } from '@/stores/useToastStore';
@@ -8,17 +8,20 @@ import { ago, browserName, useSecurity, when, type Security, type SecurityState 
 import ThreatItem, { soft, strong } from '@/components/admin/ThreatItem';
 import AdminSystemHealth from './AdminSystemHealth';
 import AdminErrors from './AdminErrors';
-import AdminEmails from './AdminEmails';
 import AdminAudit from './AdminAudit';
 import AdminFeatures from './AdminFeatures';
 import { Button } from '@/components/ui/Button';
 
-const TABS = [['threats', 'Threats', ShieldAlert], ['errors', 'Errors', Bug], ['emails', 'Emails', Mail], ['controls', 'Controls', SlidersHorizontal], ['backup', 'Backup', HardDrive], ['health', 'Health', Activity], ['features', 'Features', ToggleLeft], ['log', 'Audit log', ClipboardList]] as const;
+const TABS = [['threats', 'Threats', ShieldAlert], ['errors', 'Errors', Bug], ['controls', 'Controls', SlidersHorizontal], ['backup', 'Backup', HardDrive], ['health', 'Health', Activity], ['features', 'Features', ToggleLeft], ['log', 'Audit log', ClipboardList]] as const;
 const card = 'bg-bg-card border border-glass-border rounded-2xl', input = 'field', label = 'field-label';
 const PROJECT = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.match(/^https:\/\/([a-z0-9]+)\.supabase\.co/)?.[1] ?? '_', BACKUPS = `https://supabase.com/dashboard/project/${PROJECT}/database/backups/scheduled`;
 
 /** Security, emergency controls, backups, health and the audit log on one page. */
 export default function AdminSystem() {
+  const [asked] = useSearchParams();
+  return asked.get('tab') === 'emails' ? <Navigate to="/admin/crm?tab=emails" replace /> : <SystemPage />; // the emails moved to the CRM
+}
+function SystemPage() {
   usePageTitle('Admin: Security & System');
   const [q, setQ] = useSearchParams(), tab = TABS.find((t) => t[0] === q.get('tab'))?.[0] ?? 'threats', s = useSecurity(), open = s.state?.threats.filter((t) => t.status === 'open').length ?? 0, needs = tab === 'threats' || tab === 'controls' || tab === 'backup';
   useEffect(() => { document.getElementById(`tab-${tab}`)?.scrollIntoView({ block: 'nearest', inline: 'center' }); }, [tab]);
@@ -29,7 +32,7 @@ export default function AdminSystem() {
     <div role="tabpanel" aria-labelledby={`tab-${tab}`}>
       {needs && s.error && <div role="alert" className="mb-5 flex flex-wrap items-center gap-3 p-4 rounded-xl border border-red-500/40 bg-red-500/10 text-sm"><span className="flex-1">{s.error}</span><button className="font-bold underline min-h-11" onClick={() => void s.load()}>Try again</button></div>}
       {needs && !s.state && !s.error && <div className="space-y-3" aria-label="Loading">{[0, 1, 2].map((i) => <div key={i} className={`${card} h-24 animate-pulse`} />)}</div>}
-      {tab === 'threats' && s.state && <Threats s={s} d={s.state} />}{tab === 'controls' && s.state && <Controls s={s} d={s.state} />}{tab === 'backup' && s.state && <Backup s={s} last={s.state.checks.lastBackup} />}{tab === 'errors' && <AdminErrors />}{tab === 'emails' && <AdminEmails />}{tab === 'health' && <AdminSystemHealth />}{tab === 'features' && <AdminFeatures />}{tab === 'log' && <AdminAudit />}
+      {tab === 'threats' && s.state && <Threats s={s} d={s.state} />}{tab === 'controls' && s.state && <Controls s={s} d={s.state} />}{tab === 'backup' && s.state && <Backup s={s} last={s.state.checks.lastBackup} />}{tab === 'errors' && <AdminErrors />}{tab === 'health' && <AdminSystemHealth />}{tab === 'features' && <AdminFeatures />}{tab === 'log' && <AdminAudit />}
     </div>
   </div>;
 }

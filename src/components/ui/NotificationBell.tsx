@@ -46,7 +46,7 @@ export default function NotificationBell() {
       >
         <Bell size={20} className="text-text-primary" />
         {unreadCount > 0 && (
-          <span className="absolute top-0 right-0 min-w-[16px] h-4 px-1 bg-red-500 text-xs font-bold text-white flex items-center justify-center rounded-full border-2 border-bg-primary">
+          <span className="absolute top-0 end-0 min-w-[16px] h-4 px-1 bg-red-500 text-xs font-bold text-white flex items-center justify-center rounded-full border-2 border-bg-primary">
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}
@@ -58,7 +58,7 @@ export default function NotificationBell() {
             initial={{ opacity: 0, y: 10, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 10, scale: 0.95 }}
-            className="absolute right-0 mt-3 w-80 bg-bg-card border border-glass-border rounded-2xl shadow-2xl z-50 overflow-hidden"
+            className="absolute end-0 mt-3 w-80 bg-bg-card border border-glass-border rounded-2xl shadow-2xl z-50 overflow-hidden"
           >
             <div className="p-4 border-b border-glass-border flex justify-between items-center bg-bg-secondary/50">
               <h3 className="font-bold text-sm">Notifications</h3>
@@ -86,7 +86,7 @@ export default function NotificationBell() {
                     <button
                       key={n.id}
                       onClick={() => handleNotificationClick(n)}
-                      className={`w-full p-4 flex gap-3 text-left transition-colors hover:bg-glass-bg ${!n.is_read ? 'bg-accent-primary/5' : ''}`}
+                      className={`w-full p-4 flex gap-3 text-start transition-colors hover:bg-glass-bg ${!n.is_read ? 'bg-accent-primary/5' : ''}`}
                     >
                       <div className="mt-0.5 shrink-0">
                         <div className={`w-8 h-8 rounded-lg flex items-center justify-center bg-bg-secondary border border-glass-border`}>

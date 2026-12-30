@@ -248,7 +248,7 @@ export default function EditService() {
                       key={cat}
                       type="button"
                       onClick={() => { setCategory(cat); setShowCategoryDropdown(false); }}
-                      className={`w-full text-left px-4 py-3 hover:bg-bg-secondary transition-colors ${category === cat ? 'text-accent-primary font-bold bg-accent-primary/5' : 'text-text-primary'}`}
+                      className={`w-full text-start px-4 py-3 hover:bg-bg-secondary transition-colors ${category === cat ? 'text-accent-primary font-bold bg-accent-primary/5' : 'text-text-primary'}`}
                     >
                       {cat}
                     </button>
@@ -266,7 +266,7 @@ export default function EditService() {
             <p className="text-xs text-text-secondary font-medium">Names your service in usage reports and payment checkout.</p>
           </div>
 
-          <div className="glass rounded-2xl border border-glass-border p-5 text-left relative overflow-hidden bg-bg-secondary/30">
+          <div className="glass rounded-2xl border border-glass-border p-5 text-start relative overflow-hidden bg-bg-secondary/30">
             <div className="flex justify-between items-center mb-1.5">
               <label className="field-label !mb-0">API Key</label>
               <CopyButton text={apiKey} id="api-key" />
@@ -297,7 +297,7 @@ export default function EditService() {
               <Globe size={14} className="text-accent-primary" />
               <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">Web Platform</span>
             </div>
-            <div className="pl-4 border-l border-glass-border">
+            <div className="ps-4 border-s border-glass-border">
               <Input
                 type="url"
                 value={webUrl}
@@ -313,7 +313,7 @@ export default function EditService() {
               <Smartphone size={14} className="text-[#3DDC84]" />
               <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">Android Platform</span>
             </div>
-            <div className="pl-4 border-l border-glass-border">
+            <div className="ps-4 border-s border-glass-border">
               <Input
                 type="url"
                 value={androidUrl}
@@ -329,7 +329,7 @@ export default function EditService() {
               <Play size={14} className="text-[#007AFF]" />
               <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">iOS Platform</span>
             </div>
-            <div className="pl-4 border-l border-glass-border">
+            <div className="ps-4 border-s border-glass-border">
               <Input
                 type="url"
                 value={iosUrl}
@@ -361,7 +361,7 @@ export default function EditService() {
                 <PlatformLogoCircle platform="playstation" size={22} iconSize={10} />
                 <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">PlayStation Store</span>
               </div>
-              <div className="pl-4 border-l-2" style={{ borderColor: '#003791' }}>
+              <div className="ps-4 border-s-2" style={{ borderColor: '#003791' }}>
                 <Input type="url" value={playstationUrl} onChange={e => setPlaystationUrl(e.target.value)} placeholder="https://store.playstation.com/..." />
               </div>
             </div>
@@ -372,7 +372,7 @@ export default function EditService() {
                 <PlatformLogoCircle platform="xbox" size={22} iconSize={10} />
                 <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">Xbox / Microsoft Store</span>
               </div>
-              <div className="pl-4 border-l-2" style={{ borderColor: '#107C10' }}>
+              <div className="ps-4 border-s-2" style={{ borderColor: '#107C10' }}>
                 <Input type="url" value={xboxUrl} onChange={e => setXboxUrl(e.target.value)} placeholder="https://www.xbox.com/games/..." />
               </div>
             </div>
@@ -383,7 +383,7 @@ export default function EditService() {
                 <PlatformLogoCircle platform="steam" size={22} iconSize={10} />
                 <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">Steam Store</span>
               </div>
-              <div className="pl-4 border-l-2" style={{ borderColor: '#1B2838' }}>
+              <div className="ps-4 border-s-2" style={{ borderColor: '#1B2838' }}>
                 <Input type="url" value={steamUrl} onChange={e => setSteamUrl(e.target.value)} placeholder="https://store.steampowered.com/app/..." />
               </div>
             </div>
@@ -394,7 +394,7 @@ export default function EditService() {
                 <PlatformLogoCircle platform="oculus_vr" size={22} iconSize={10} />
                 <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">Meta Quest / Oculus</span>
               </div>
-              <div className="pl-4 border-l-2" style={{ borderColor: '#8B5CF6' }}>
+              <div className="ps-4 border-s-2" style={{ borderColor: '#8B5CF6' }}>
                 <Input type="url" value={oculusUrl} onChange={e => setOculusUrl(e.target.value)} placeholder="https://www.meta.com/experiences/..." />
               </div>
             </div>
@@ -405,7 +405,7 @@ export default function EditService() {
                 <PlatformLogoCircle platform="nintendo_switch" size={22} iconSize={10} />
                 <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">Nintendo eShop</span>
               </div>
-              <div className="pl-4 border-l-2" style={{ borderColor: '#E60012' }}>
+              <div className="ps-4 border-s-2" style={{ borderColor: '#E60012' }}>
                 <Input type="url" value={nintendoUrl} onChange={e => setNintendoUrl(e.target.value)} placeholder="https://www.nintendo.com/store/..." />
               </div>
             </div>

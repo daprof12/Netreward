@@ -90,7 +90,7 @@ export default function ManageSubscriptions() {
                     </div>
                     <div className="flex items-end justify-between gap-3 text-sm">
                       <p className="text-text-secondary">{state.date}</p>
-                      <p className="text-right font-black"><NrtAmount value={s.amount_nrt} /> <span className="font-medium text-text-secondary">/ {s.billing_interval}</span></p>
+                      <p className="text-end font-black"><NrtAmount value={s.amount_nrt} /> <span className="font-medium text-text-secondary">/ {s.billing_interval}</span></p>
                     </div>
                     {view === 'mine' && (
                       <div className="flex gap-3">
