@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Linking, Pressable, Text, View } from 'react-native';
+import { Linking, Text, View } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { ExternalLink, Plus, Trash2 } from 'lucide-react-native';
 import { AddChannelSheet } from '@/components/creator';
 import { Bone, Button, Card, Empty, Page } from '@/components/ui/Kit';

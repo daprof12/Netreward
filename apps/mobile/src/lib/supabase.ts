@@ -2,6 +2,7 @@ import { AppState } from 'react-native';
 import 'react-native-url-polyfill/auto';
 import * as SecureStore from 'expo-secure-store';
 import { createClient } from '@supabase/supabase-js';
+import { errors, signInFrom } from './errors';
 
 const ExpoSecureStoreAdapter = {
   getItem: (key: string) => {
@@ -30,7 +31,15 @@ export const supabase = createClient(supabaseUrl, supabaseKey, {
     persistSession: true,
     detectSessionInUrl: false,
   },
+  global: {
+    fetch: async (input: any, init?: any) => {
+      const r = await fetch(input, init);
+      void errors.answer(typeof input === 'string' ? input : input.url ?? String(input), init?.method ?? 'GET', r);
+      return r;
+    },
+  },
 });
+signInFrom(async () => (await supabase.auth.getSession()).data.session?.access_token);
 
 /**
  * Signs out, also without internet. supabase-js keeps the session on the phone when it can't reach the server,

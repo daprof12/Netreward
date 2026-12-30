@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, StyleSheet, Pressable, Image, Platform, Linking, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, StyleSheet, Image, Platform, Linking, ActivityIndicator, Alert } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { useThemeColors, shadows } from '@/theme';
 import { GAMING_PLATFORMS, type GamingPlatform } from '@/hooks/useGamingAccounts';
 import NrtAmount from './NrtAmount';
@@ -87,7 +88,7 @@ export default function ActiveCampaignCard({ campaign, enrollment, isRecent, onP
       {/* Platform buttons (Launch row) */}
       {!hideActions && platformButtons.length > 0 ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 12, borderTopWidth: 1, borderTopColor: colors.glassBorder + '20', paddingTop: 8 }}>
-          <Text style={{ fontSize: 9, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase', marginRight: 2 }}>Launch:</Text>
+          <Text style={{ fontSize: 12, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase', marginRight: 2 }}>Launch:</Text>
           {platformButtons.map(p => {
             const isWeb = p.platform === 'web';
             const brandColor = isWeb ? colors.accentPrimary : (GAMING_PLATFORMS[p.platform as GamingPlatform]?.color || '#a2aaad');
@@ -161,14 +162,14 @@ const createStyles = (colors: any) => StyleSheet.create({
   campaignCard: { backgroundColor: colors.glass, ...shadows.glass, padding: 16, borderRadius: 20, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 12 },
   campLogo: { width: 48, height: 48, borderRadius: 20, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: 1, borderColor: colors.glassBorder },
   campTitle: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary },
-  campDesc: { fontSize: 10, color: colors.textSecondary, marginTop: 2 },
+  campDesc: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
   campConsumed: { fontSize: 12, fontWeight: 'bold', color: colors.accentText },
-  campConsumedLabel: { fontSize: 8, color: colors.textSecondary, fontWeight: 'bold', marginTop: 2 },
+  campConsumedLabel: { fontSize: 12, color: colors.textSecondary, fontWeight: 'bold', marginTop: 2 },
   campProgressBar: { flex: 1, height: 6, backgroundColor: colors.bgSecondary, borderRadius: 3, marginRight: 16, overflow: 'hidden' },
   campProgressFill: { height: '100%', backgroundColor: colors.accentFill, borderRadius: 3 },
-  campNrt: { fontSize: 10, fontWeight: '900', color: colors.accentText },
+  campNrt: { fontSize: 12, fontWeight: '900', color: colors.accentText },
   platformLaunchBtn: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 14, justifyContent: 'center', alignItems: 'center' },
-  platformLaunchBtnText: { color: '#fff', fontSize: 10, fontWeight: 'bold' },
+  platformLaunchBtnText: { color: '#fff', fontSize: 12, fontWeight: 'bold' },
   actionRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12, borderTopWidth: 1, borderTopColor: colors.glassBorder + '20', paddingTop: 12 },
   viewEarningsBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(16, 185, 129, 0.1)', paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: 'rgba(16, 185, 129, 0.2)' },
   viewEarningsBtnText: { color: colors.accentText, fontSize: 12, fontWeight: 'bold' },

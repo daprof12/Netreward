@@ -15,6 +15,8 @@ import LocationSearch from '@/components/LocationSearch';
 import * as z from 'zod';
 import { AlertCircle } from 'lucide-react';
 import { usePageTitle } from '@/hooks/usePageTitle';
+import { Loaded } from '@/components/ServerNotice';
+import { Button } from '@/components/ui/Button';
 
 const accountSchema = z.object({
   type: z.enum(['bank', 'mobile_money', 'fintech']),
@@ -123,7 +125,7 @@ export default function P2PPaymentAccounts() {
                 </div>
                 <div className="flex items-center gap-2 mt-0.5">
                   <Globe size={10} className="text-text-secondary" />
-                  <span className="text-[10px] text-text-secondary font-bold uppercase tracking-wider">{acc.country}</span>
+                  <span className="text-xs text-text-secondary font-bold uppercase tracking-wider">{acc.country}</span>
                 </div>
                 <p className="text-sm text-text-primary font-medium mt-1">{acc.accountName}</p>
                 <p className="text-xs text-text-secondary mt-0.5 tracking-wider font-mono">{acc.accountNumber}</p>
@@ -138,7 +140,7 @@ export default function P2PPaymentAccounts() {
               </button>
 
               <div className="absolute top-0 right-0 p-1">
-                 <span className={`text-[8px] font-bold uppercase tracking-tighter px-1.5 py-0.5 rounded-bl-lg ${
+                 <span className={`text-xs font-bold uppercase tracking-tighter px-1.5 py-0.5 rounded-bl-lg ${
                    acc.isVerified ? 'bg-emerald-500/10 text-emerald-400' : 'bg-amber-500/10 text-amber-400'
                  }`}>
                    {acc.isVerified ? 'Verified' : 'Pending'}
@@ -147,7 +149,7 @@ export default function P2PPaymentAccounts() {
             </motion.div>
           ))
         ) : (
-          <div className="text-center py-20 bg-bg-secondary/50 rounded-3xl border border-dashed border-glass-border">
+          <Loaded of="users payment_accounts"><div className="text-center py-20 bg-bg-secondary/50 rounded-3xl border border-dashed border-glass-border">
             <p className="text-sm text-text-secondary">No payment methods added yet.</p>
             <button 
               onClick={() => setShowAddModal(true)}
@@ -155,14 +157,14 @@ export default function P2PPaymentAccounts() {
             >
               + Add Account
             </button>
-          </div>
+          </div></Loaded>
         )}
       </div>
 
       {/* Security Tip */}
       <div className="mt-8 p-4 glass border border-blue-500/20 rounded-2xl bg-blue-500/5">
         <h4 className="text-xs font-bold text-blue-400 uppercase tracking-widest mb-2">Security Tip</h4>
-        <p className="text-[11px] text-text-secondary leading-relaxed">
+        <p className="text-xs text-text-secondary leading-relaxed">
           Always ensure your account name matches your KYC verified name. Sellers may reject payments from names that don't match the trade participant.
         </p>
       </div>
@@ -180,13 +182,13 @@ export default function P2PPaymentAccounts() {
 
               <div className="p-6 space-y-4">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-text-secondary uppercase">Type</label>
+                  <label className="field-label">Type</label>
                   <div className="grid grid-cols-3 gap-2">
                     {(['bank', 'mobile_money', 'fintech'] as const).map(t => (
                       <button 
                         key={t}
                         onClick={() => setNewAcc({ ...newAcc, type: t, provider: '' })}
-                        className={`py-2 rounded-lg text-[10px] font-bold border transition-all ${
+                        className={`py-2 rounded-lg text-xs font-bold border transition-all ${
                           newAcc.type === t ? 'bg-accent-primary/10 border-accent-primary text-accent-primary' : 'bg-bg-secondary border-glass-border text-text-secondary'
                         }`}
                       >
@@ -197,7 +199,7 @@ export default function P2PPaymentAccounts() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-text-secondary uppercase">Location</label>
+                  <label className="field-label">Location</label>
                   <LocationSearch
                     value={newAcc.country || ''}
                     onChange={val => setNewAcc({ ...newAcc, country: val, provider: '' })}
@@ -208,9 +210,9 @@ export default function P2PPaymentAccounts() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-text-secondary uppercase">Provider (Bank/Wallet Name)</label>
+                  <label htmlFor="p2ppayment-accounts-provider-bank-wallet-name" className="field-label">Provider (Bank/Wallet Name)</label>
                   {newAcc.type === 'bank' ? (
-                    <select 
+                    <select id="p2ppayment-accounts-provider-bank-wallet-name" 
                       value={newAcc.provider}
                       onChange={e => setNewAcc({ ...newAcc, provider: e.target.value })}
                       className={`w-full bg-bg-secondary border ${errors.provider ? 'border-red-500' : 'border-glass-border'} rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-accent-primary`}
@@ -232,8 +234,8 @@ export default function P2PPaymentAccounts() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-text-secondary uppercase">Account Name</label>
-                  <input aria-label="Account Name" 
+                  <label htmlFor="p2ppayment-accounts-account-name" className="field-label">Account Name</label>
+                  <input id="p2ppayment-accounts-account-name" aria-label="Account Name" 
                     value={newAcc.accountName}
                     onChange={e => setNewAcc({ ...newAcc, accountName: e.target.value })}
                     placeholder="Matches your KYC"
@@ -243,8 +245,8 @@ export default function P2PPaymentAccounts() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-text-secondary uppercase">Account Number / ID</label>
-                  <input aria-label="Account Number / ID" 
+                  <label htmlFor="p2ppayment-accounts-account-number-id" className="field-label">Account Number / ID</label>
+                  <input id="p2ppayment-accounts-account-number-id" aria-label="Account Number / ID" 
                     value={newAcc.accountNumber}
                     onChange={e => setNewAcc({ ...newAcc, accountNumber: e.target.value })}
                     placeholder="0000 0000 0000"
@@ -253,12 +255,12 @@ export default function P2PPaymentAccounts() {
                   {errors.accountNumber && <p className="text-red-500 text-xs mt-1 flex items-center gap-1"><AlertCircle size={12} /> {errors.accountNumber}</p>}
                 </div>
 
-                <button 
+                <Button 
                   onClick={handleAdd}
-                  className="w-full py-4 bg-accent-primary text-white font-bold rounded-2xl shadow-lg shadow-accent-primary/20 mt-2"
+                  className="w-full mt-2"
                 >
                   Save Account
-                </button>
+                </Button>
               </div>
             </ModalFrame>
         )}

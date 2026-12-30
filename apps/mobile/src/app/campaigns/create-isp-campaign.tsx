@@ -1,7 +1,8 @@
 import ToastHost from '@/components/ui/ToastHost';
 import { confirmAction } from '@/lib/confirm';
 import React, { useState, useEffect, useMemo } from 'react';
-import { View, Text, StyleSheet, ScrollView, TextInput, Pressable, ActivityIndicator, Modal } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TextInput, ActivityIndicator, Modal } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useThemeColors, shadows } from '@/theme';
@@ -14,6 +15,8 @@ import { useSystemStore } from '@/stores/useSystemStore';
 import { useToastStore } from '@/stores/useToastStore';
 import { useFormStore } from '@/stores/useFormStore';
 import MapSelectionModal from '@/components/MapSelectionModal';
+import { endHint } from '@/lib/campaignEnd';
+import { Button, Input } from '@/components/ui/Kit';
 
 export default function CreateIspCampaignScreen() {
   const colors = useThemeColors();
@@ -125,10 +128,9 @@ export default function CreateIspCampaignScreen() {
           )}
 
           <Text style={[styles.label, { marginTop: 16 }]}>Campaign Name</Text>
-          <TextInput
-            style={styles.input}
+          <Input
+            style={{ marginBottom: 12 }}
             placeholder="e.g. Free Weekends Promo"
-            placeholderTextColor={colors.textSecondary}
             value={name}
             onChangeText={(v) => updateCampaignDraft({ name: v })}
           />
@@ -169,7 +171,7 @@ export default function CreateIspCampaignScreen() {
           
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 }}>
             <Text style={styles.label}>Total NRT Budget</Text>
-            <Text style={{ fontSize: 10, fontWeight: 'bold', color: colors.accentText }}>Available: {balanceNRT.toLocaleString()} NRT</Text>
+            <Text style={{ fontSize: 12, fontWeight: 'bold', color: colors.accentText }}>Available: {balanceNRT.toLocaleString()} NRT</Text>
           </View>
 
           <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
@@ -203,17 +205,17 @@ export default function CreateIspCampaignScreen() {
           </View>
 
           {budgetNrt !== '' && budgetNrt > balanceNRT && (
-            <Text style={{ color: colors.error, fontSize: 10, marginTop: 4, fontWeight: 'bold' }}>Insufficient NRT balance</Text>
+            <Text style={{ color: colors.error, fontSize: 12, marginTop: 4, fontWeight: 'bold' }}>Insufficient NRT balance</Text>
           )}
 
-          <Text style={{ fontSize: 10, color: colors.textSecondary, marginTop: 8 }}>
+          <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 8 }}>
             Rate: ~1 NRT per {settings.gbPerNrt}GB Data
           </Text>
 
           {budgetNrt ? (
             <View style={styles.reachBox}>
               <View>
-                <Text style={{ fontSize: 10, fontWeight: 'bold', color: colors.accentText, textTransform: 'uppercase' }}>Est. Users Reached</Text>
+                <Text style={{ fontSize: 12, fontWeight: 'bold', color: colors.accentText, textTransform: 'uppercase' }}>Est. Users Reached</Text>
                 <Text style={{ fontSize: 24, fontWeight: 'bold', color: colors.textPrimary }}>{estimatedReach.toLocaleString()}</Text>
               </View>
               <View style={styles.reachIcon}><Target size={24} color={colors.accentText} /></View>
@@ -230,30 +232,24 @@ export default function CreateIspCampaignScreen() {
             </View>
             <Pressable onPress={() => updateCampaignDraft({ isRecurring: !isRecurring })} style={[styles.recurringBtn, isRecurring && styles.recurringBtnActive]}>
               <RefreshCw size={12} color={isRecurring ? colors.accentText : colors.textSecondary} style={{ marginRight: 4 }} />
-              <Text style={{ fontSize: 10, fontWeight: 'bold', color: isRecurring ? colors.accentText : colors.textSecondary }}>Recurring</Text>
+              <Text style={{ fontSize: 12, fontWeight: 'bold', color: isRecurring ? colors.accentText : colors.textSecondary }}>Recurring</Text>
             </Pressable>
           </View>
+          <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 12 }}>{endHint(isRecurring)}</Text>
 
           <View style={{ flexDirection: 'row', gap: 12 }}>
             <View style={{ flex: 1 }}>
               <Text style={styles.label}>Start Date (YYYY-MM-DD)</Text>
-              <TextInput style={styles.input} placeholder="2023-12-01" placeholderTextColor={colors.textSecondary} value={startDate} onChangeText={(v) => updateCampaignDraft({ startDate: v })} />
+              <Input style={{ marginBottom: 12 }} placeholder="2023-12-01" value={startDate} onChangeText={(v) => updateCampaignDraft({ startDate: v })} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.label}>End Date (YYYY-MM-DD)</Text>
-              <TextInput style={styles.input} placeholder="2023-12-31" placeholderTextColor={colors.textSecondary} value={endDate} onChangeText={(v) => updateCampaignDraft({ endDate: v })} />
+              <Input style={{ marginBottom: 12 }} placeholder="2023-12-31" value={endDate} onChangeText={(v) => updateCampaignDraft({ endDate: v })} />
             </View>
           </View>
         </View>
 
-        <Pressable 
-          onPress={handleCreate} 
-          disabled={!canCreate || isSubmitting}
-          style={[styles.continueBtn, (!canCreate || isSubmitting) && { opacity: 0.5 }]}
-        >
-          {isSubmitting ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.continueText}>Launch Campaign</Text>}
-          {!isSubmitting && <ArrowRight size={18} color="#fff" />}
-        </Pressable>
+        <Button iconAfter={ArrowRight} busy={isSubmitting} disabled={!canCreate} onPress={handleCreate} style={{ marginTop: 12 }}>Launch Campaign</Button>
       </ScrollView>
 
       {/* Map Modal */}
@@ -306,7 +302,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   card: { backgroundColor: colors.glass, ...shadows.glass, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 16 },
   cardTitle: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary },
   
-  label: { fontSize: 10, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase', marginBottom: 8 },
+  label: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase', marginBottom: 8 },
   input: { backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 12, color: colors.textPrimary, fontSize: 14, marginBottom: 12 },
   
   emptyBox: { padding: 16, borderRadius: 20, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass, ...shadows.glass },
@@ -316,10 +312,10 @@ const createStyles = (colors: any) => StyleSheet.create({
   openMapBtnText: { color: colors.accentText, fontWeight: '600', fontSize: 14 },
   chip: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 16 },
   chipText: { fontSize: 12, color: colors.textPrimary, fontWeight: 'bold' },
-  chipRadius: { fontSize: 11, color: colors.textSecondary },
+  chipRadius: { fontSize: 12, color: colors.textSecondary },
 
   pctBtn: { flex: 1, paddingVertical: 6, alignItems: 'center', backgroundColor: colors.bgSecondary, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder },
-  pctBtnText: { fontSize: 10, fontWeight: 'bold', color: colors.textPrimary },
+  pctBtnText: { fontSize: 12, fontWeight: 'bold', color: colors.textPrimary },
 
   budgetInputWrapper: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder, borderRadius: 20, paddingHorizontal: 16 },
   budgetCurrency: { fontSize: 16, fontWeight: 'bold', color: colors.textSecondary, marginRight: 8 },

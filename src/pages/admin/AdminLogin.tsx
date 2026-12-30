@@ -78,10 +78,10 @@ export default function AdminLogin() {
 
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
-              <label className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1.5 block">Email Address</label>
+              <label htmlFor="admin-login-email-address" className="field-label">Email Address</label>
               <div className="relative">
                 <Mail className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" size={18} />
-                <input aria-label="Email Address"
+                <input id="admin-login-email-address" aria-label="Email Address"
                   type="email"
                   value={email}
                   onChange={e => setEmail(e.target.value)}
@@ -93,10 +93,10 @@ export default function AdminLogin() {
             </div>
 
             <div>
-              <label className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1.5 block">Password</label>
+              <label htmlFor="admin-login-password" className="field-label">Password</label>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" size={18} />
-                <input aria-label="Password"
+                <input id="admin-login-password" aria-label="Password"
                   type="password"
                   value={password}
                   onChange={e => setPassword(e.target.value)}

@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ArrowLeft, ChevronDown, ChevronRight, ChevronUp } from 'lucide-react-native';
 import { guides } from '@/lib/guides';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useThemeColors, shadows } from '@/theme';
+import { Button } from '@/components/ui/Kit';
 
 // These pages are only on the website, or have another address in this app.
 const HERE: Record<string, string> = { '/settings/my-accounts': '/settings/gaming' };
@@ -51,7 +53,7 @@ export default function GuidesScreen() {
                 {s.steps?.map((step, n) => (
                   <View key={step} style={styles.step}><Text style={styles.number}>{n + 1}</Text><Text style={[styles.text, { flex: 1 }]}>{step}</Text></View>
                 ))}
-                {s.to ? <Pressable accessibilityRole="button" onPress={() => go(s.to!)} style={styles.button}><Text style={styles.buttonText}>{s.button}</Text><ChevronRight size={16} color={colors.textPrimary} /></Pressable> : null}
+                {s.to ? <Button kind="secondary" iconAfter={ChevronRight} onPress={() => go(s.to!)} style={{ alignSelf: 'flex-start' }}>{s.button ?? 'Open'}</Button> : null}
               </View>
             )}
           </View>

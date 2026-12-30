@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowRight, Eye, Handshake, Wallet } from 'lucide-react';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { usePageTitle } from '@/hooks/usePageTitle';
+import { Button } from '@/components/ui/Button';
 
 const slides = [
   { title: 'Earn from what you already use', description: 'Games, apps, streaming, your internet. When a provider runs a campaign, you earn NRT for using it as you do every day.', icon: Handshake },
@@ -43,9 +44,9 @@ export default function Onboarding() {
         <div className="flex gap-2" role="img" aria-label={`Step ${index + 1} of ${slides.length}`}>
           {slides.map((s, i) => <span key={s.title} className={`h-2 rounded-full transition-all duration-300 ${i === index ? 'w-8 bg-accent-primary' : 'w-2 bg-text-secondary/30'}`} />)}
         </div>
-        <button onClick={() => go(index + 1)} className="btn btn-primary w-full max-w-sm py-4 text-base">
+        <Button onClick={() => go(index + 1)} className="w-full max-w-sm">
           {index === slides.length - 1 ? 'Get started' : 'Next'} <ArrowRight size={20} />
-        </button>
+        </Button>
       </div>
     </div>
   );

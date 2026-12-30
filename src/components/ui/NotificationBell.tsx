@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Bell, X, Check, ExternalLink, Package, CreditCard, ShieldAlert, MessageCircle } from 'lucide-react';
 import { useNotificationStore, type Notification } from '@/stores/useNotificationStore';
 import { useNavigate } from 'react-router-dom';
+import { Loaded } from '@/components/ServerNotice';
 
 export default function NotificationBell() {
   const navigate = useNavigate();
@@ -45,7 +46,7 @@ export default function NotificationBell() {
       >
         <Bell size={20} className="text-text-primary" />
         {unreadCount > 0 && (
-          <span className="absolute top-0 right-0 min-w-[16px] h-4 px-1 bg-red-500 text-[10px] font-bold text-white flex items-center justify-center rounded-full border-2 border-bg-primary">
+          <span className="absolute top-0 right-0 min-w-[16px] h-4 px-1 bg-red-500 text-xs font-bold text-white flex items-center justify-center rounded-full border-2 border-bg-primary">
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}
@@ -64,7 +65,7 @@ export default function NotificationBell() {
               {unreadCount > 0 && (
                 <button 
                   onClick={markAllAsRead}
-                  className="text-[10px] font-bold text-accent-primary hover:underline"
+                  className="text-xs font-bold text-accent-primary hover:underline"
                 >
                   Mark all as read
                 </button>
@@ -73,12 +74,12 @@ export default function NotificationBell() {
 
             <div className="max-h-[400px] overflow-y-auto">
               {notifications.length === 0 ? (
-                <div className="p-8 text-center space-y-2">
+                <Loaded of="users notifications"><div className="p-8 text-center space-y-2">
                   <div className="w-12 h-12 bg-bg-secondary rounded-full flex items-center justify-center mx-auto opacity-20">
                     <Bell size={24} />
                   </div>
                   <p className="text-xs text-text-secondary">No notifications yet</p>
-                </div>
+                </div></Loaded>
               ) : (
                 <div className="divide-y divide-glass-border">
                   {notifications.map((n) => (
@@ -97,15 +98,15 @@ export default function NotificationBell() {
                           <p className={`text-xs font-bold truncate ${!n.is_read ? 'text-text-primary' : 'text-text-secondary'}`}>
                             {n.title}
                           </p>
-                          <span className="text-[10px] text-text-secondary shrink-0 whitespace-nowrap">
+                          <span className="text-xs text-text-secondary shrink-0 whitespace-nowrap">
                             {new Date(n.created_at).toLocaleDateString()}
                           </span>
                         </div>
-                        <p className="text-[11px] text-text-secondary line-clamp-2 mt-0.5 leading-relaxed">
+                        <p className="text-xs text-text-secondary line-clamp-2 mt-0.5 leading-relaxed">
                           {n.message}
                         </p>
                         {n.link && (
-                          <div className="mt-2 flex items-center gap-1 text-[10px] font-bold text-accent-primary">
+                          <div className="mt-2 flex items-center gap-1 text-xs font-bold text-accent-primary">
                             <span>View Details</span>
                             <ExternalLink size={10} />
                           </div>
@@ -126,7 +127,7 @@ export default function NotificationBell() {
               <div className="p-3 border-t border-glass-border bg-bg-secondary/30 text-center">
                 <button 
                   onClick={() => { setIsOpen(false); navigate('/notifications'); }}
-                  className="text-[10px] font-bold text-text-secondary hover:text-text-primary transition-colors"
+                  className="text-xs font-bold text-text-secondary hover:text-text-primary transition-colors"
                 >
                   View All Notifications
                 </button>

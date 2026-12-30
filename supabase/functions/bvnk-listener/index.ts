@@ -1,4 +1,4 @@
-import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
+import { reportFault, serve } from '../_shared/monitor.ts';
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.21.0";
 import { adminKey } from '../_shared/keys.ts';
 import { hmacHex, safeEqual } from '../_shared/security.ts';
@@ -102,6 +102,7 @@ serve(async (req) => {
     
     if (!isSafe) {
       console.error(`[COMPLIANCE ALERT] Transaction ${transactionId} blocked. High Risk Score: ${riskScore}. Address: ${senderAddress}`);
+      reportFault('bvnk-listener', 'A payment was held back because of its high risk', transactionId);
       // Log failed transaction for compliance officer review
       await supabase.from('compliance_alerts').insert({
         transaction_id: transactionId,

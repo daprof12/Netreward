@@ -68,7 +68,7 @@ export default function LeaderboardCard() {
       className="bg-bg-card border border-glass-border rounded-2xl shadow-lg overflow-hidden relative mb-6"
     >
       <div className="p-4 relative z-10">
-        <div className="flex items-center gap-1.5 text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-2">
+        <div className="flex items-center gap-1.5 text-xs font-bold text-text-secondary uppercase tracking-wider mb-2">
           <span className={`flex items-center gap-1.5 px-2 py-1 rounded-md ${event.status === 'active' ? 'bg-accent-primary/20 text-accent-primary' : 'bg-bg-secondary'}`}>
             {event.status === 'active' ? <Trophy size={12} /> : <Clock size={12} />} {event.status === 'active' ? 'Active Event' : event.status === 'upcoming' ? 'Coming up' : 'Event ended'}
           </span>
@@ -83,19 +83,19 @@ export default function LeaderboardCard() {
             <div className="flex items-center gap-1 text-orange-400 font-black text-lg">
               <Trophy size={14} /> {me ? me.rank.toLocaleString() : '-'}
             </div>
-            <span className="text-[10px] text-text-secondary font-medium">my rank</span>
+            <span className="text-xs text-text-secondary font-medium">my rank</span>
           </div>
           <div className="bg-bg-secondary/50 rounded-xl p-3 flex flex-col items-center justify-center border border-glass-border">
             <div className="flex items-center gap-1 text-emerald-400 font-black text-lg">
               {formatScore(totalPrizes(event))}
             </div>
-            <span className="text-[10px] text-text-secondary font-medium">NRT in prizes</span>
+            <span className="text-xs text-text-secondary font-medium">NRT in prizes</span>
           </div>
           <div className="bg-bg-secondary/50 rounded-xl p-3 flex flex-col items-center justify-center border border-glass-border">
             <div className="flex items-center gap-1 text-accent-primary font-black text-lg">
               {me ? formatScore(me.score) : '-'}
             </div>
-            <span className="text-[10px] text-text-secondary font-medium">{SCORE_LABEL[event.event_type]}</span>
+            <span className="text-xs text-text-secondary font-medium">{SCORE_LABEL[event.event_type]}</span>
           </div>
         </div>
         
@@ -103,7 +103,7 @@ export default function LeaderboardCard() {
         <div className="flex items-center justify-between border-t border-glass-border pt-4">
           <div className="flex items-center -space-x-2">
             {entries.slice(0, 5).map((e) => (
-              <div key={e.id} title={e.display_name} className="w-8 h-8 rounded-full border-2 border-bg-card bg-bg-secondary flex items-center justify-center text-[10px] font-bold text-text-secondary overflow-hidden">
+              <div key={e.id} title={e.display_name} className="w-8 h-8 rounded-full border-2 border-bg-card bg-bg-secondary flex items-center justify-center text-xs font-bold text-text-secondary overflow-hidden">
                 {e.avatar_url ? <img src={e.avatar_url} alt="" className="w-full h-full object-cover" /> : e.display_name[0].toUpperCase()}
               </div>
             ))}

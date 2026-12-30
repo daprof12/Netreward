@@ -2,7 +2,8 @@ import { useSocialSignIn } from '@/hooks/useSocialSignIn';
 import { forgetSignupChoices, signInWith, signupChoices } from '@/lib/socialLogin';
 import { useToastStore } from '@/stores/useToastStore';
 import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, Pressable, StyleSheet, ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, Dimensions, Image } from 'react-native';
+import { View, Text, TextInput, StyleSheet, ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, Dimensions, Image } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { Mail, Lock, User as UserIcon, ArrowRight, AlertCircle, ChevronLeft, CheckCircle2, Eye, EyeOff } from 'lucide-react-native';
 import { useForm, Controller } from 'react-hook-form';
@@ -13,6 +14,7 @@ import { useThemeColors, shadows } from '@/theme';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import CountrySelect from '@/components/CountrySelect';
+import { Button } from '@/components/ui/Kit';
 
 const { width } = Dimensions.get('window');
 
@@ -191,9 +193,7 @@ export default function AuthScreen() {
                 />
               </View>
 
-              <Pressable style={styles.primaryButton} onPress={onForgotSubmit} disabled={isLoading}>
-                {isLoading ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryButtonText}>Send Reset Link</Text>}
-              </Pressable>
+              <Button busy={isLoading} onPress={onForgotSubmit} style={{ marginTop: 20 }}>Send Reset Link</Button>
             </View>
           )}
 
@@ -307,16 +307,7 @@ export default function AuthScreen() {
               )}
 
               {/* Submit Button */}
-              <Pressable style={styles.primaryButton} onPress={handleSubmit(onSubmit)} disabled={isLoading}>
-                {isLoading ? (
-                  <ActivityIndicator color="#fff" />
-                ) : (
-                  <>
-                    <Text style={styles.primaryButtonText}>{isLogin ? 'Sign In' : 'Sign Up'}</Text>
-                    <ArrowRight size={20} color="#fff" />
-                  </>
-                )}
-              </Pressable>
+              <Button iconAfter={ArrowRight} busy={isLoading} onPress={handleSubmit(onSubmit)} style={{ marginTop: 20 }}>{isLogin ? 'Sign In' : 'Sign Up'}</Button>
 
               {/* Security Notice — matching web */}
               {isLogin && (
@@ -325,7 +316,7 @@ export default function AuthScreen() {
                 </Text>
               )}
 
-              {(available.google || available.apple) && (<>
+              {(available?.google || available?.apple) && (<>
               {/* Divider */}
               <View style={styles.dividerContainer}>
                 <View style={styles.dividerLine} />
@@ -335,7 +326,7 @@ export default function AuthScreen() {
 
               {/* Social Buttons */}
               <View style={styles.socialContainer}>
-                {available.google && <Pressable
+                {available?.google && <Pressable
                   style={styles.socialButton}
                   accessibilityRole="button"
                   accessibilityLabel="Continue with Google"
@@ -349,7 +340,7 @@ export default function AuthScreen() {
                     <Path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
                   </Svg>
                 </Pressable>}
-                {available.apple && <Pressable
+                {available?.apple && <Pressable
                   style={styles.socialButton}
                   accessibilityRole="button"
                   accessibilityLabel="Continue with Apple"
@@ -527,7 +518,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   // Security Notice — matching web
   securityNotice: {
     textAlign: 'center',
-    fontSize: 11,
+    fontSize: 12,
     color: colors.textSecondary,
     marginTop: 16,
     lineHeight: 16,

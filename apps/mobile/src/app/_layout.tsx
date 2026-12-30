@@ -1,3 +1,4 @@
+import { atScreen } from '@/lib/errors'; // first, so it also sees errors while the app starts
 import React, { useEffect, useRef, useState } from 'react';
 import { Stack, useGlobalSearchParams, useNavigationContainerRef, usePathname, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -5,7 +6,9 @@ import { useAuthStore } from '@/stores/useAuthStore';
 import BottomNav from '@/components/BottomNav';
 import { useThemeColors } from '@/theme';
 import { useLiveData } from '@/hooks/useLiveData';
+import { useMeasuring } from '@/hooks/useMeasuring';
 import { useSecurityStore } from '@/stores/useSecurityStore';
+import { useSystemStore } from '@/stores/useSystemStore';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -17,16 +20,22 @@ import { madeWithSocial } from '@/lib/socialLogin';
 import ToastHost from '@/components/ui/ToastHost';
 import PushMessages from '@/components/PushMessages';
 import ConfirmHost from '@/components/ui/ConfirmHost';
+import ScreenError from '@/components/ScreenError';
 
 const queryClient = new QueryClient();
 
-function LiveData() { useLiveData(); return null; }
+// A screen that breaks shows this, and the menu stays. The second one is for the layout itself.
+export const unstable_settings = { screenErrorBoundary: ScreenError };
+export { default as ErrorBoundary } from '@/components/ScreenError';
+
+function LiveData() { useLiveData(); useMeasuring(); return null; }
 
 export default function RootLayout() {
   const colors = useThemeColors();
   const { initialize, isLoading, user, isOnboarded } = useAuthStore();
   const segments = useSegments();
   const pathname = usePathname();
+  useEffect(() => atScreen(pathname), [pathname]);
   const { session } = useGlobalSearchParams<{ session?: string }>();
   const wanted = useRef<string | undefined>(undefined);
   const router = useRouter();
@@ -39,6 +48,9 @@ export default function RootLayout() {
   const leftScreen = useRef<ReturnType<typeof navigation.getRootState> | undefined>(undefined);
 
   // Locking takes the screens away. Remember where the person was, to bring them back there.
+  // The cashback shares and other values an admin sets. Without this the app shows its built-in ones.
+  useEffect(() => { if (user?.id) void useSystemStore.getState().fetchSettings(); }, [user?.id]);
+
   useEffect(() => useSecurityStore.subscribe((now, before) => {
     if (before.status === 'unlocked' && now.status === 'locked') leftScreen.current = navigation.getRootState();
   }), [navigation]);

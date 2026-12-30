@@ -15,7 +15,7 @@ export default function LocationSearch({ value, onChange, placeholder = 'Search 
   const [results, setResults] = useState<any[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
-  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -98,7 +98,7 @@ export default function LocationSearch({ value, onChange, placeholder = 'Search 
             if (results.length > 0) setShowDropdown(true);
           }}
           placeholder={placeholder}
-          className={`w-full bg-bg-secondary border ${hasError ? 'border-red-500' : 'border-glass-border'} rounded-xl pl-9 pr-8 py-2.5 text-sm focus:outline-none focus:border-accent-primary transition-colors`}
+          className={`field pl-9 pr-8 ${hasError ? 'border-red-500' : ''}`}
         />
         {isSearching ? (
           <Loader2 size={14} className="absolute right-3 animate-spin text-text-secondary" />

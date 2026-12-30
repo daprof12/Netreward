@@ -2,8 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useSpStore } from '@/stores/useSpStore';
-import { useStoreStore } from '@/stores/useStoreStore';
 import { useIspStore } from '@/stores/useIspStore';
+import { useStoreStore } from '@/stores/useStoreStore';
 
 // Heatmap Data Type
 export interface HeatmapData {
@@ -34,8 +34,8 @@ export interface IspTelemetry {
 export function useTelemetry() {
   const { user, profile, active_role } = useAuthStore();
   const spProfileId = useSpStore(state => state.profileId);
-  const storeProfileId = useStoreStore(state => state.profileId);
   const ispProfileId = useIspStore(state => state.profileId);
+  const storeProfileId = useStoreStore(state => state.profileId);
 
   // 1. User Earnings Heatmap
   const { data: userHeatmap, isLoading: isUserHeatmapLoading } = useQuery({

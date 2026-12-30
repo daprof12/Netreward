@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { Delete } from 'lucide-react-native';
 import { useThemeColors } from '@/theme';
 

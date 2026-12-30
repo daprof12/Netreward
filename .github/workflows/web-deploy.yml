@@ -10,25 +10,28 @@ on:
       - 'package.json'
 
 jobs:
+  money-tests:
+    uses: ./.github/workflows/money-tests.yml
+
   lint-and-typecheck:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - run: npm ci
       - run: npm run lint || echo "Linting failed, but continuing for now"
       - run: npx tsc --noEmit || echo "Typecheck failed, but continuing for now"
 
   deploy:
-    needs: lint-and-typecheck
+    needs: [lint-and-typecheck, money-tests]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - run: npm ci
       - run: npm run build
         env:

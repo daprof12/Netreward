@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
+import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { 
@@ -147,7 +148,7 @@ function CodeBlock({ code, onCopy, colors }: { code: string; onCopy: () => void;
   return (
     <View style={{ backgroundColor: '#0f172a', padding: 16, borderRadius: 12, borderWidth: 1, borderColor: colors.glassBorder, marginTop: 8 }}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-        <Text style={{ fontFamily: 'monospace', fontSize: 11, color: '#10b981', lineHeight: 18 }}>
+        <Text style={{ fontFamily: 'monospace', fontSize: 12, color: '#10b981', lineHeight: 18 }}>
           {code}
         </Text>
       </ScrollView>
@@ -172,9 +173,9 @@ function CredentialDisplay({ label, value, onCopy, colors }: { label: string; va
 
   return (
     <View style={{ backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder, padding: 12, borderRadius: 12 }}>
-      <Text style={{ fontSize: 9, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase', marginBottom: 4 }}>{label}</Text>
+      <Text style={{ fontSize: 12, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase', marginBottom: 4 }}>{label}</Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Text numberOfLines={1} ellipsizeMode="middle" style={{ flex: 1, fontFamily: 'monospace', fontSize: 11, color: value ? colors.accentText : colors.textSecondary }}>
+        <Text numberOfLines={1} ellipsizeMode="middle" style={{ flex: 1, fontFamily: 'monospace', fontSize: 12, color: value ? colors.accentText : colors.textSecondary }}>
           {display}
         </Text>
         {value && (
@@ -195,7 +196,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center' },
   headerTitleContainer: { flex: 1, marginLeft: 12 },
   headerTitle: { fontSize: 16, fontWeight: 'bold', color: colors.textPrimary },
-  headerSubtitle: { fontSize: 11, color: colors.textSecondary, marginTop: 2 },
+  headerSubtitle: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
   
   tabsWrapper: { borderBottomWidth: 1, borderBottomColor: colors.glassBorder, backgroundColor: colors.bgSecondary },
   tabsScrollContent: { paddingHorizontal: 16, paddingVertical: 10, gap: 8 },
@@ -225,7 +226,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   
   warningBox: { backgroundColor: 'rgba(245, 158, 11, 0.1)', borderWidth: 1, borderColor: 'rgba(245, 158, 11, 0.2)', padding: 12, borderRadius: 20, marginTop: 12 },
   warningTitle: { fontSize: 13, fontWeight: 'bold', color: '#d97706' },
-  warningDesc: { fontSize: 11, color: 'rgba(217, 119, 6, 0.8)', marginTop: 4, lineHeight: 16 },
+  warningDesc: { fontSize: 12, color: 'rgba(217, 119, 6, 0.8)', marginTop: 4, lineHeight: 16 },
   
   apiRefButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 24, paddingVertical: 12 },
   apiRefButtonText: { fontSize: 14, fontWeight: 'bold', color: colors.accentText },

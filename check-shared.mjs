@@ -1,7 +1,16 @@
 // These files must be the same in every app. `node check-shared.mjs` compares them, `node check-shared.mjs --copy` copies the web version.
 import fs from 'node:fs';
-const both = ['liveSync', 'designTokens', 'links'], ext = ['gameIds', 'formatNrt'], phone = ['creatorTasks', 'legal', 'paymentDocs', 'merchantWebhooks', 'platformConstants'];
+const both = ['errorReport', 'liveSync', 'designTokens', 'links'], ext = ['gameIds', 'formatNrt'], phone = ['creatorTasks', 'legal', 'paymentDocs', 'merchantWebhooks', 'platformConstants'];
+// Hooks, stores and other logic that the web and the phone app share. What only a browser or only a phone can do is in
+// lib/platform.ts, lib/storage.ts, lib/biometrics.ts, lib/supabase.ts and lib/errors.ts: the same names, but each app has its own version.
+const app = {
+  lib: ['campaignEnd', 'checkout', 'confirm', 'countries', 'deviceRules', 'guides', 'identity', 'kycUtils', 'leaderboard', 'partnerReporting', 'providerKeys', 'readableId', 'reportCsv', 'formatNrt'],
+  hooks: ['useAdminDevices', 'useCampaignAnalytics', 'useCampaigns', 'useDeviceAnalytics', 'useDeviceManager', 'useDevices', 'useDisputes', 'useGettingStarted', 'useLiveData', 'usePageTitle', 'usePaymentsTo', 'useProfile', 'useReferrals', 'useRewardEngine', 'useSocialSignIn', 'useSubscriptions', 'useSupportTickets', 'useTelemetry', 'useTokenPrice', 'useTransactions', 'useWallet', 'useWithdrawals'],
+  stores: ['useAnalyticsStore', 'useCurrencyStore', 'useDisputeStore', 'useFormStore', 'useIspStore', 'useNotificationStore', 'useP2PStore', 'useSpStore', 'useStoreStore', 'useSystemStore', 'useThemeStore', 'useToastStore', 'useWalletStore'],
+};
 const shared = Object.fromEntries([...both, ...ext, ...phone].map((n) => [`src/lib/${n}.ts`, [...(ext.includes(n) ? [] : ['mobile']), ...(both.includes(n) || ext.includes(n) ? ['extension-chrome'] : [])].map((app) => `apps/${app}/src/lib/${n}.ts`)]));
+for (const [dir, names] of Object.entries(app)) for (const n of names) (shared[`src/${dir}/${n}.ts`] ??= []).push(`apps/mobile/src/${dir}/${n}.ts`);
+if (fs.existsSync('apps/landing/src/lib')) shared['src/lib/errorReport.ts'].push('apps/landing/src/lib/errorReport.ts'); // the landing page is not in git
 let bad = 0;
 for (const [from, all] of Object.entries(shared)) for (const to of all) {
   if (process.argv.includes('--copy')) fs.copyFileSync(from, to);

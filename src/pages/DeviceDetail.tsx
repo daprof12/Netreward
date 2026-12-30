@@ -16,6 +16,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import NrtAmount from '@/components/ui/NrtAmount';
 import MarqueeText from '@/components/ui/MarqueeText';
+import { Button } from '@/components/ui/Button';
 
 function SignalBars({ strength }: { strength: number }) {
   return (
@@ -185,7 +186,7 @@ export default function DeviceDetail() {
             <div className="absolute inset-0 flex items-center justify-center border border-glass-border rounded-xl">
               <EmptyState
                 icon={<Activity size={24} />}
-                title="No Device Data"
+                title="No Device Data" of="get_user_device_stats get_device_chart devices"
                 message="Keep your device connected to start tracking data usage and NRT earnings."
                 className="border-none bg-transparent"
               />
@@ -203,8 +204,8 @@ export default function DeviceDetail() {
                     <stop offset="95%" stopColor="#a78bfa" stopOpacity={0} />
                   </linearGradient>
                 </defs>
-                <XAxis dataKey="time" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'var(--text-secondary)' }} dy={10} />
-                <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'var(--text-secondary)' }} />
+                <XAxis dataKey="time" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: 'var(--text-secondary)' }} dy={10} />
+                <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: 'var(--text-secondary)' }} />
                 <Tooltip
                   cursor={{ strokeDasharray: '3 3', stroke: 'var(--glass-border)' }}
                   contentStyle={{ borderRadius: '12px', border: '1px solid var(--glass-border)', background: 'var(--bg-card)', color: 'var(--text-primary)', fontSize: '12px' }}
@@ -317,22 +318,22 @@ export default function DeviceDetail() {
 
               {/* Clear + Apply */}
               <div className="flex gap-3 pt-2">
-                <button
+                <Button
                   onClick={() => {
                     setFilterCategory('All');
                     setFilterISP('All');
                     setFilterStatus('All');
                   }}
-                  className="flex-1 py-3 rounded-xl bg-bg-secondary text-text-primary font-semibold border border-glass-border"
+                  variant="secondary" className="flex-1"
                 >
                   Clear All
-                </button>
-                <button
+                </Button>
+                <Button
                   onClick={() => setShowFilters(false)}
-                  className="flex-1 py-3 rounded-xl bg-accent-primary text-primary-foreground font-semibold shadow-lg shadow-accent-primary/20"
+                  className="flex-1"
                 >
                   Apply
-                </button>
+                </Button>
               </div>
             </ModalFrame>
         )}
@@ -368,7 +369,7 @@ export default function DeviceDetail() {
                       <h4 className="font-semibold text-text-primary text-sm min-w-0 shrink overflow-hidden">
                         <MarqueeText text={app.app_name} />
                       </h4>
-                      <span className={`text-[8px] font-bold uppercase px-1.5 py-0.5 rounded border shrink-0 ${app.service_category === 'Network'
+                      <span className={`text-xs font-bold uppercase px-1.5 py-0.5 rounded border shrink-0 ${app.service_category === 'Network'
                           ? 'bg-purple-500/10 text-purple-500 border-purple-500/20'
                           : 'bg-blue-500/10 text-blue-500 border-blue-500/20'
                         }`}>
@@ -379,7 +380,7 @@ export default function DeviceDetail() {
                   </div>
                 </div>
                 <div className="flex items-center gap-3 shrink-0">
-                  <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-md flex items-center gap-1.5 ${appStatus === 'active'
+                  <span className={`text-xs font-bold uppercase px-2 py-0.5 rounded-md flex items-center gap-1.5 ${appStatus === 'active'
                       ? 'bg-green-500/10 text-green-400'
                       : appStatus === 'idle'
                         ? 'bg-yellow-500/10 text-yellow-400'
@@ -419,11 +420,11 @@ export default function DeviceDetail() {
               <div className="flex items-center justify-between pt-1 border-t border-glass-border/50">
                 <div className="flex items-center gap-4">
                   <div>
-                    <p className="text-[10px] text-text-secondary uppercase tracking-wider">Total</p>
+                    <p className="text-xs text-text-secondary uppercase tracking-wider">Total</p>
                     <p className="text-sm font-bold text-text-primary">{Number(app.total_data_gb).toFixed(6)} GB</p>
                   </div>
                   <div>
-                    <p className="text-[10px] text-text-secondary uppercase tracking-wider">Earned</p>
+                    <p className="text-xs text-text-secondary uppercase tracking-wider">Earned</p>
                     <p className="text-sm font-bold text-accent-primary"><NrtAmount value={app.nrt_earned} /></p>
                   </div>
                 </div>

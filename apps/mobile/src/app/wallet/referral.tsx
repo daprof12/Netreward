@@ -1,6 +1,7 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Share, TextInput } from 'react-native';;
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Share, TextInput } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';;
 import { useRouter } from 'expo-router';
 import { Button, Card } from '@/components/ui/Kit';
 import { ChevronLeft, Gift, Users, TrendingUp, Copy, Check, Share2, ShieldCheck, Zap, Inbox } from 'lucide-react-native';
@@ -156,10 +157,7 @@ export default function ReferralScreen() {
                   </>
                 )}
               </Pressable>
-              <Pressable style={styles.inviteBtn} onPress={handleInvite}>
-                <Share2 size={16} color="#fff" />
-                <Text style={styles.inviteBtnText}>Invite Friends</Text>
-              </Pressable>
+              <Button icon={Share2} onPress={handleInvite} style={{ flex: 1 }}>Invite Friends</Button>
             </View>
           </View>
         </View>
@@ -248,14 +246,14 @@ const createStyles = (colors: any) => StyleSheet.create({
   heroTitle: { fontSize: 28, fontWeight: '900', color: '#fff', marginBottom: 8 },
   heroSubtitle: { fontSize: 13, color: 'rgba(255,255,255,0.9)', textAlign: 'center', marginBottom: 16, paddingHorizontal: 20 },
   conditionBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.2)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20 },
-  conditionText: { color: '#fff', fontSize: 10, fontWeight: 'bold', letterSpacing: 1 },
+  conditionText: { color: '#fff', fontSize: 12, fontWeight: 'bold', letterSpacing: 1 },
 
   statsGrid: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, marginBottom: 32 },
   statCard: { flex: 1, backgroundColor: colors.glass, ...shadows.glass, borderRadius: 16, padding: 16, alignItems: 'center', borderWidth: 1, borderColor: colors.glassBorder },
   statIcon: { marginBottom: 8 },
-  statLabel: { fontSize: 11, color: colors.textSecondary, marginBottom: 4 },
+  statLabel: { fontSize: 12, color: colors.textSecondary, marginBottom: 4 },
   statValue: { fontSize: 14, fontWeight: '900', color: colors.textPrimary },
-  statUnit: { fontSize: 10, color: colors.textSecondary },
+  statUnit: { fontSize: 12, color: colors.textSecondary },
 
   section: { marginBottom: 32 },
   sectionTitle: { fontSize: 14, fontWeight: 'bold', color: colors.textSecondary, marginBottom: 12 },
@@ -286,9 +284,9 @@ const createStyles = (colors: any) => StyleSheet.create({
   referredUserInitials: { fontSize: 14, fontWeight: 'bold', color: colors.accentText },
   referredUserDetails: { flex: 1 },
   referredUserName: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 2 },
-  referredUserDate: { fontSize: 11, color: colors.textSecondary },
+  referredUserDate: { fontSize: 12, color: colors.textSecondary },
   referredUserRight: { alignItems: 'flex-end' },
   referredUserAmount: { fontSize: 14, fontWeight: 'bold', color: colors.accentText, marginBottom: 4 },
   statusBadge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 16 },
-  statusText: { fontSize: 10, fontWeight: 'bold' },
+  statusText: { fontSize: 12, fontWeight: 'bold' },
 });

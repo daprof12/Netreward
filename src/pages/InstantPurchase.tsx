@@ -9,8 +9,9 @@ import { useCurrencyStore } from '@/stores/useCurrencyStore';
 import { supabase } from '@/lib/supabase';
 import { APP_ADDRESS, isDesktopApp } from '@/lib/appAddress';
 import { usePageTitle } from '@/hooks/usePageTitle';
-import { usePaymentGateways, type LiveGateway } from '@/hooks/usePaymentGateways';
+import { usePaymentGateways } from '@/hooks/usePaymentGateways';
 import NrtAmount, { NrtAmountInline } from '@/components/ui/NrtAmount';
+import { Button } from '@/components/ui/Button';
 
 type Step = 'enter' | 'confirm' | 'processing' | 'success';
 
@@ -33,7 +34,7 @@ export default function InstantPurchase() {
     });
   }, []);
 
-  const { gateways, getGatewaysForUser, isLoading: gatewaysLoading } = usePaymentGateways();
+  const { getGatewaysForUser, isLoading: gatewaysLoading, error: gatewaysFailed } = usePaymentGateways();
 
   const [step, setStep] = useState<Step>('enter');
   const [amount, setAmount] = useState('');
@@ -73,68 +74,6 @@ export default function InstantPurchase() {
       setMethod(availableGateways[0].id);
     }
   }, [availableGateways, method]);
-
-  const PAYMENT_INSTRUCTIONS: Record<string, Record<string, any>> = {
-    Nigeria: {
-      bank: {
-        title: 'NetReward GTBank Account',
-        details: 'Account: 0123456789\nBank: GTBank\nName: NetReward Solutions\nNote: Use your email as reference.',
-      },
-      mobile: {
-        title: 'Mobile Money Options',
-        details: 'OPay: *955#\nMoniepoint: *5573#\nFlutterwave: Dial *445# to pay.',
-      },
-      card: {
-        title: 'Secure Card Payment',
-        details: 'Processed via Paystack. Enter your card details in the next step.',
-      }
-    },
-    USA: {
-      bank: {
-        title: 'Chase Bank (ACH/Wire)',
-        details: 'Routing: 123456789\nAccount: 9876543210\nBank: Chase Bank\nNote: Includes $10 wire fee.',
-      },
-      card: {
-        title: 'Stripe Payment',
-        details: 'All major US cards accepted. Securely processed by Stripe.',
-      },
-      mobile: {
-        title: 'Instant Apps',
-        details: 'Zelle: payments@netreward.io\nCashApp: $NetRewardPay',
-      }
-    },
-    UK: {
-      bank: {
-        title: 'Barclays Bank (Faster Payments)',
-        details: 'Sort Code: 20-00-00\nAccount: 12345678\nBank: Barclays UK\nReference: [Your Email]',
-      },
-      card: {
-        title: 'Stripe UK',
-        details: 'Secure checkout for GBP cards.',
-      },
-      mobile: {
-        title: 'Revolut Pay',
-        details: 'Open Revolut App or use @netreward handle.',
-      }
-    },
-    Global: {
-      bank: {
-        title: 'International Wire (SWIFT)',
-        details: 'SWIFT/BIC: NETRXX\nAccount: IBAN 1234 5678 9012\nBank: NetReward Global',
-      },
-      card: {
-        title: 'Global Checkout',
-        details: 'Multiple currencies supported via Stripe Global.',
-      },
-      mobile: {
-        title: 'Crypto Stablecoin',
-        details: 'We accept USDC/USDT on Solana as an alternative deposit.',
-      }
-    }
-  };
-
-  // Legacy instruction mapping - we'll keep this as a fallback or extra info, but rely on gateway description
-  const instruction = PAYMENT_INSTRUCTIONS[userCountry]?.[method] || PAYMENT_INSTRUCTIONS['Global']?.['card'];
 
   const nrt = amount && NRT_RATE > 0 ? (parseFloat(amount) / NRT_RATE) : 0;
   const selectedGateway = availableGateways.find(g => g.id === method) || availableGateways[0];
@@ -252,20 +191,20 @@ export default function InstantPurchase() {
             {/* Amount */}
             <div className="glass rounded-xl border border-glass-border p-4 space-y-4">
               <div>
-                <label className="text-xs text-text-secondary font-medium">You pay ({symbol})</label>
+                <label htmlFor="instant-purchase-you-pay" className="field-label">You pay ({symbol})</label>
                 <div className="flex items-center gap-2 mt-1">
                   <span className="text-text-secondary text-xl font-bold">{symbol}</span>
-                  <input aria-label="You pay"
+                  <input id="instant-purchase-you-pay" aria-label="You pay"
                     type="number"
                     placeholder="0.00"
                     value={amount}
                     onChange={e => setAmount(e.target.value)}
-                    className="flex-1 bg-transparent text-2xl font-bold text-text-primary outline-none placeholder:text-text-secondary/40"
+                    className="flex-1 min-h-11 bg-transparent text-2xl font-bold text-text-primary outline-none placeholder:text-text-secondary/40"
                   />
                 </div>
               </div>
               <div className="border-t border-glass-border/50 pt-3">
-                <label className="text-xs text-text-secondary font-medium">You receive (NRT)</label>
+                <label className="field-label">You receive (NRT)</label>
                 <p className="text-2xl font-bold text-accent-primary mt-1"><NrtAmount value={nrt} /></p>
               </div>
             </div>
@@ -294,7 +233,11 @@ export default function InstantPurchase() {
                 </div>
               ) : availableGateways.length === 0 ? (
                 <div className="p-4 border border-glass-border rounded-xl bg-bg-secondary text-center">
-                  <p className="text-sm text-text-secondary">No payment methods available for your region.</p>
+                  {gatewaysFailed
+                    ? <p role="alert" className="text-sm text-text-secondary">The payment methods did not load. Check your connection, then open this page again.</p>
+                    : <><p className="text-sm font-bold text-text-primary">Card and bank payments are not open yet</p>
+                      <p className="text-xs text-text-secondary mt-1">You can buy NRT from other people instead. NetReward holds the NRT until the seller confirms your payment.</p>
+                      <Button onClick={() => navigate('/wallet/deposit/p2p')} variant="secondary" className="mt-3">See offers from people</Button></>}
                 </div>
               ) : (
                 <div className="space-y-2">
@@ -318,17 +261,14 @@ export default function InstantPurchase() {
                       <div className="flex-1 text-left">
                         <div className="flex items-center gap-2">
                           <span className={`text-sm font-bold ${method === g.id ? 'text-text-primary' : 'text-text-primary'}`}>{g.name}</span>
-                          {!g.enabled && (
-                            <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-red-500/10 text-red-500 uppercase tracking-wider">Offline</span>
-                          )}
                         </div>
-                        <p className="text-[10px] text-text-secondary mt-0.5 flex items-center gap-1">
+                        <p className="text-xs text-text-secondary mt-0.5 flex items-center gap-1">
                           <Globe size={10} /> {g.region}
                         </p>
                       </div>
                       <div className="text-right shrink-0 ml-2">
                         <p className="text-xs font-medium text-text-secondary">Fee: {g.fees}</p>
-                        <p className="text-[10px] text-text-secondary capitalize mt-0.5">{g.method} checkout</p>
+                        <p className="text-xs text-text-secondary capitalize mt-0.5">{g.method} checkout</p>
                       </div>
                     </button>
                   ))}
@@ -336,13 +276,13 @@ export default function InstantPurchase() {
               )}
             </div>
 
-            <button
+            <Button
               onClick={() => { if (parseFloat(amount) > 0) setStep('confirm'); }}
-              disabled={!amount || parseFloat(amount) <= 0}
-              className="w-full py-4 bg-accent-primary text-primary-foreground font-bold rounded-xl shadow-lg shadow-accent-primary/20 disabled:opacity-50"
+              disabled={!amount || parseFloat(amount) <= 0 || !selectedGateway}
+              className="w-full"
             >
               Continue
-            </button>
+            </Button>
           </motion.div>
         )}
 
@@ -369,27 +309,14 @@ export default function InstantPurchase() {
               ))}
             </div>
 
-            {/* Payment Instructions Section */}
-            {instruction && (
-              <div className="bg-accent-primary/5 border border-accent-primary/20 rounded-xl p-4 space-y-2">
-                <p className="text-xs font-black text-accent-primary uppercase tracking-widest">{instruction.title}</p>
-                <div className="text-sm text-text-primary whitespace-pre-line leading-relaxed">
-                  {instruction.details}
-                </div>
-                <p className="text-[10px] text-text-secondary italic mt-2">
-                  * Note: This is legacy instruction info. The gateway will handle the actual payment flow.
-                </p>
-              </div>
-            )}
-
             <div className="flex gap-3">
-              <button onClick={() => setStep('enter')} className="flex-1 py-3 rounded-xl bg-bg-secondary border border-glass-border font-semibold text-text-primary">
+              <Button onClick={() => setStep('enter')} variant="secondary" className="flex-1">
                 Edit
-              </button>
-              <button
+              </Button>
+              <Button
                 onClick={handleConfirm}
                 disabled={!profile}
-                className="flex-2 flex-grow py-3 rounded-xl bg-accent-primary text-primary-foreground font-bold shadow-lg shadow-accent-primary/20 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex-2 flex-grow"
               >
                 {selectedGateway?.id === 'opay' ? (
                   <>
@@ -401,7 +328,7 @@ export default function InstantPurchase() {
                     {selectedGateway?.flag} Pay with {selectedGateway?.name}
                   </>
                 )}
-              </button>
+              </Button>
             </div>
           </motion.div>
         )}
@@ -436,13 +363,13 @@ export default function InstantPurchase() {
               <CheckCircle2 size={56} className="text-emerald-400" />
             </motion.div>
             <div className="space-y-2">
-              <h2 className="text-2xl font-bold">Payment Received</h2>
+              <h2 className="text-2xl font-bold">Confirm it on your phone</h2>
               <NrtAmount value={nrt} className="text-4xl font-black text-accent-primary" unitClassName="text-lg ml-1 font-normal" />
               <p className="text-sm text-text-secondary">Your NRT appears in your wallet once the provider confirms the payment.</p>
             </div>
-            <button onClick={() => navigate('/wallet')} className="w-full py-4 bg-accent-primary text-primary-foreground font-bold rounded-xl shadow-lg shadow-accent-primary/20">
+            <Button onClick={() => navigate('/wallet')} className="w-full">
               Back to Wallet
-            </button>
+            </Button>
           </motion.div>
         )}
       </AnimatePresence>

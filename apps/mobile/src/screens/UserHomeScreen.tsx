@@ -1,6 +1,7 @@
 import GettingStarted from '@/components/GettingStarted';
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, Dimensions, ActivityIndicator, Image, Modal, Animated } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Dimensions, ActivityIndicator, Image, Modal, Animated } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useWallet } from '@/hooks/useWallet';
 import { useUserDeviceStats } from '@/hooks/useDeviceAnalytics';
@@ -29,6 +30,7 @@ import ActiveCampaignCard from '@/components/ui/ActiveCampaignCard';
 import NotificationBell from '@/components/ui/NotificationBell';
 import { useP2PStore } from '@/stores/useP2PStore';
 import { getRoleKycStatus } from '@/lib/kycUtils';
+import { Button } from '@/components/ui/Kit';
 
 // Helper to add alpha to hex safely
 const getRgba = (hex: string, alpha: number) => {
@@ -324,9 +326,7 @@ export default function UserHomeScreen() {
           </View>
           <View style={styles.headerRight}>
             <NotificationBell />
-            <Pressable onPress={() => router.push('/settings')} style={styles.avatar}>
-              <Text style={styles.avatarText}>{displayName[0]?.toUpperCase()}</Text>
-            </Pressable>
+            <Button onPress={() => router.push('/settings')} style={{ width: 40 }}>{displayName[0]?.toUpperCase()}</Button>
           </View>
         </View>
 
@@ -446,7 +446,7 @@ export default function UserHomeScreen() {
               <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 }}>
                 <ActivityIcon size={24} color={colors.textSecondary} style={{ marginBottom: 8 }} />
                 <Text style={{ color: colors.textSecondary, fontSize: 12, textAlign: 'center', fontWeight: 'bold' }}>No Activity Yet</Text>
-                <Text style={{ color: colors.textSecondary, fontSize: 10, textAlign: 'center', marginTop: 4, paddingHorizontal: 12 }}>
+                <Text style={{ color: colors.textSecondary, fontSize: 12, textAlign: 'center', marginTop: 4, paddingHorizontal: 12 }}>
                   Connect a device and join a campaign to start tracking your daily NRT earnings here.
                 </Text>
               </View>
@@ -596,9 +596,9 @@ const createStyles = (colors: any) => StyleSheet.create({
   nameContainer: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   name: { fontSize: 24, fontWeight: 'bold', color: colors.textPrimary, textTransform: 'capitalize' },
   roleBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(5, 150, 105, 0.1)', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(5, 150, 105, 0.2)' },
-  roleText: { color: colors.accentText, fontSize: 10, fontWeight: '900' },
+  roleText: { color: colors.accentText, fontSize: 12, fontWeight: '900' },
   ratingBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(16, 185, 129, 0.1)', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(16, 185, 129, 0.2)' },
-  ratingText: { color: colors.accentText, fontSize: 10, fontWeight: '900' },
+  ratingText: { color: colors.accentText, fontSize: 12, fontWeight: '900' },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   bellContainer: { position: 'relative' },
   avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.accentFill, alignItems: 'center', justifyContent: 'center' },
@@ -634,19 +634,19 @@ const createStyles = (colors: any) => StyleSheet.create({
   quickActionsGrid: { flexDirection: 'row', gap: 12 },
   actionBox: { flex: 1, backgroundColor: colors.glass, ...shadows.glass, borderRadius: 16, padding: 12, alignItems: 'center', borderWidth: 1, borderColor: colors.glassBorder },
   actionIconBox: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
-  actionLabel: { fontSize: 10, fontWeight: '600', color: colors.textSecondary },
+  actionLabel: { fontSize: 12, fontWeight: '600', color: colors.textSecondary },
 
   card: { backgroundColor: colors.glass, ...shadows.glass, padding: 20, borderRadius: 24, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 24 },
   cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
   cardTitle: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary },
 
   heatmapLegend: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  heatmapLegendText: { fontSize: 9, color: colors.textSecondary },
+  heatmapLegendText: { fontSize: 12, color: colors.textSecondary },
   heatmapDot: { width: 10, height: 10, borderRadius: 2 },
   heatmapGrid: { flexDirection: 'row', gap: 4 },
   heatmapDays: { justifyContent: 'space-between', marginRight: 8, gap: 4 },
   heatmapDayWrapper: { flex: 1, justifyContent: 'center' },
-  heatmapDayText: { fontSize: 10, color: colors.textSecondary },
+  heatmapDayText: { fontSize: 12, color: colors.textSecondary },
   heatmapCol: { flex: 1, justifyContent: 'space-between', gap: 4 },
   heatmapCell: { width: '100%', aspectRatio: 1, backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: 3 },
 
@@ -655,12 +655,12 @@ const createStyles = (colors: any) => StyleSheet.create({
   activePulse: { position: 'absolute', bottom: -2, right: -2, width: 10, height: 10, borderRadius: 5, backgroundColor: '#22c55e', borderWidth: 2, borderColor: colors.bgSecondary },
   liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#22c55e' },
   campTitle: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary },
-  campDesc: { fontSize: 10, color: colors.textSecondary, marginTop: 2 },
+  campDesc: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
   campConsumed: { fontSize: 12, fontWeight: 'bold', color: colors.accentText },
-  campConsumedLabel: { fontSize: 8, color: colors.textSecondary, fontWeight: 'bold', marginTop: 2 },
+  campConsumedLabel: { fontSize: 12, color: colors.textSecondary, fontWeight: 'bold', marginTop: 2 },
   campProgressBar: { flex: 1, height: 6, backgroundColor: colors.bgSecondary, borderRadius: 3, marginRight: 16, overflow: 'hidden' },
   campProgressFill: { height: '100%', backgroundColor: colors.accentFill, borderRadius: 3 },
-  campNrt: { fontSize: 10, fontWeight: '900', color: colors.accentText },
+  campNrt: { fontSize: 12, fontWeight: '900', color: colors.accentText },
 
   recentList: { backgroundColor: colors.glass, ...shadows.glass, borderRadius: 20, borderWidth: 1, borderColor: colors.glassBorder, overflow: 'hidden' },
   recentItem: { flexDirection: 'row', alignItems: 'center', padding: 16, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.05)' },
@@ -682,10 +682,10 @@ const createStyles = (colors: any) => StyleSheet.create({
   sheetLogoBox: { width: 48, height: 48, borderRadius: 20, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: 1, borderColor: colors.glassBorder },
   sheetLogoText: { fontSize: 22, fontWeight: 'bold', color: colors.accentText },
   sheetAppName: { fontSize: 16, fontWeight: 'bold', color: colors.textPrimary },
-  sheetAppCat: { fontSize: 11, color: colors.textSecondary },
+  sheetAppCat: { fontSize: 12, color: colors.textSecondary },
   sheetActiveBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(16,185,129,0.1)', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(16,185,129,0.2)' },
   sheetPulseDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#10b981' },
-  sheetActiveBadgeText: { fontSize: 10, fontWeight: '900', color: colors.success },
+  sheetActiveBadgeText: { fontSize: 12, fontWeight: '900', color: colors.success },
 
   sheetDesc: { fontSize: 12, color: colors.textSecondary, lineHeight: 18 },
 
@@ -693,15 +693,15 @@ const createStyles = (colors: any) => StyleSheet.create({
   sheetTrackingText: { fontSize: 12, color: colors.textSecondary },
 
   sheetLocations: { paddingTop: 12, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.05)' },
-  sheetLocationsLabel: { fontSize: 10, fontWeight: 'bold', color: colors.textSecondary, letterSpacing: 0.5 },
+  sheetLocationsLabel: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary, letterSpacing: 0.5 },
   sheetLocChip: { backgroundColor: colors.bgSecondary, borderRadius: 16, paddingHorizontal: 8, paddingVertical: 4, borderWidth: 1, borderColor: colors.glassBorder },
-  sheetLocChipText: { fontSize: 10, color: colors.textPrimary, fontWeight: '500' },
+  sheetLocChipText: { fontSize: 12, color: colors.textPrimary, fontWeight: '500' },
 
   sheetDataRow: { gap: 8, paddingTop: 4 },
   sheetDataText: { fontSize: 12, color: colors.textSecondary },
 
   sheetTotalsRow: { flexDirection: 'row', justifyContent: 'space-between', paddingTop: 12, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.05)' },
-  sheetTotalsLabel: { fontSize: 10, color: colors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 4 },
+  sheetTotalsLabel: { fontSize: 12, color: colors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 4 },
   sheetTotalsValue: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary },
 
   sheetFooter: { flexDirection: 'row', gap: 12, paddingHorizontal: 20, paddingVertical: 16, borderTopWidth: 1, borderTopColor: colors.glassBorder },

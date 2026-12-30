@@ -1,4 +1,4 @@
-import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
+import { reportFault, serve } from '../_shared/monitor.ts';
 // Keep these versions fixed: without them the function never starts on Supabase.
 import { Connection, Keypair, PublicKey, Transaction } from "npm:@solana/web3.js@1.98.4";
 import { createTransferCheckedInstruction, getAssociatedTokenAddressSync, getMint, createAssociatedTokenAccountInstruction, TOKEN_2022_PROGRAM_ID } from "npm:@solana/spl-token@0.4.14";
@@ -121,6 +121,7 @@ serve(async (req) => {
       return json({ success: true, signature });
     } catch (e: any) {
       console.error('dispense-nrt after signing:', signature, e.message);
+      reportFault('dispense-nrt', `A payout was sent but not confirmed: ${e.message}`, signature);
       return json({ success: false, processing: true, signature, error: 'The payment was sent but not confirmed yet. Check again in a minute.' });
     }
   } catch (error: any) {

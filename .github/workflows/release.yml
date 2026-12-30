@@ -6,7 +6,11 @@ on:
       - 'v*.*.*'
 
 jobs:
+  money-tests:
+    uses: ./.github/workflows/money-tests.yml
+
   release:
+    needs: money-tests
     runs-on: ${{ matrix.os }}
     
     strategy:
@@ -20,7 +24,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v3
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Install root dependencies
         run: npm ci

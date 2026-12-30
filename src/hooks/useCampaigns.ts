@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/stores/useAuthStore';
+import { campaignIsOver } from '@/lib/campaignEnd';
 
 // Note: Using standard interfaces that match our Supabase DB schema
 export interface Campaign {
@@ -101,7 +102,7 @@ export function useCampaigns() {
 
       await attachStoreServices(data || []);
 
-      const normalized = (data || []).map((camp: any) => {
+      const normalized = (data || []).filter((camp: any) => !campaignIsOver(camp)).map((camp: any) => {
         const sp = getSingle(camp.sp);
         const isp = getSingle(camp.isp);
         const svc = getSingle(camp.svc);

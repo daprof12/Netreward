@@ -43,8 +43,8 @@ export function TimeChart({ title, note, to, series, data, kind, empty }: { titl
   const none = data.every(d => series.every(s => !d[s.key]));
   const axes = [
     <CartesianGrid key="g" vertical={false} stroke="var(--glass-border)" />,
-    <XAxis key="x" dataKey="time" axisLine={false} tickLine={false} interval="equidistantPreserveStart" minTickGap={16} tick={{ fontSize: 11, fill: 'var(--text-secondary)' }} />,
-    <YAxis key="y" width={44} axisLine={false} tickLine={false} tickFormatter={short} tick={{ fontSize: 11, fill: 'var(--text-secondary)' }} />,
+    <XAxis key="x" dataKey="time" axisLine={false} tickLine={false} interval="equidistantPreserveStart" minTickGap={16} tick={{ fontSize: 12, fill: 'var(--text-secondary)' }} />,
+    <YAxis key="y" width={44} axisLine={false} tickLine={false} tickFormatter={short} tick={{ fontSize: 12, fill: 'var(--text-secondary)' }} />,
     <Tooltip key="t" cursor={kind === 'line' ? { stroke: 'var(--text-secondary)', strokeWidth: 1 } : { fill: 'var(--glass-border)' }} formatter={(v) => `${short(Number(v))} NRT`}
       itemStyle={{ color: 'var(--text-primary)' }} contentStyle={{ borderRadius: 12, border: '1px solid var(--glass-border)', background: 'var(--bg-card)', color: 'var(--text-primary)', fontSize: 12 }} />,
   ];
@@ -52,7 +52,7 @@ export function TimeChart({ title, note, to, series, data, kind, empty }: { titl
     <section className={card} aria-label={title}>
       <Heading title={title} note={note} to={to}>
         {!none && <button onClick={() => setTable(!table)} aria-pressed={table} title={table ? 'Show the chart' : 'Show as a table'} aria-label={table ? 'Show the chart' : 'Show as a table'}
-          className={`p-2 rounded-lg hover:bg-bg-secondary ${table ? 'text-accent-primary' : 'text-text-secondary'}`}><Table2 size={15} /></button>}
+          className={`touch p-2 rounded-lg hover:bg-bg-secondary ${table ? 'text-accent-primary' : 'text-text-secondary'}`}><Table2 size={15} /></button>}
       </Heading>
       <ul className="flex flex-wrap gap-x-4 gap-y-1 mb-3 text-xs text-text-secondary">
         {series.map(s => <li key={s.key} className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm" style={{ background: s.color }} />{s.name}</li>)}

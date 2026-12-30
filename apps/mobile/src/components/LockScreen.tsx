@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Text, StyleSheet, Pressable, ScrollView } from 'react-native';
+import { Text, StyleSheet, ScrollView } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Fingerprint, Lock } from 'lucide-react-native';
 import PinCheck from '@/components/PinCheck';
@@ -7,6 +8,7 @@ import LogoutConfirmModal from '@/components/ui/LogoutConfirmModal';
 import { useSecurityStore } from '@/stores/useSecurityStore';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useThemeColors } from '@/theme';
+import { Button } from '@/components/ui/Kit';
 
 /** Shown instead of the app. Names no account, because whoever holds the phone can see it. */
 export default function LockScreen() {
@@ -49,14 +51,11 @@ export default function LockScreen() {
         </Text>
 
         {unreadable
-          ? <Pressable accessibilityRole="button" style={styles.button} onPress={load}><Text style={styles.buttonText}>Try again</Text></Pressable>
+          ? <Button onPress={load} style={{ width: '100%', maxWidth: 300 }}>Try again</Button>
           : <PinCheck check={unlockWithPin} />}
 
         {biometricsEnabled && !unreadable && (
-          <Pressable accessibilityRole="button" style={styles.button} onPress={askBiometrics}>
-            <Fingerprint size={20} color="#fff" />
-            <Text style={styles.buttonText}>Use fingerprint or face</Text>
-          </Pressable>
+          <Button icon={Fingerprint} onPress={askBiometrics} style={{ width: '100%', maxWidth: 300 }}>Use fingerprint or face</Button>
         )}
 
         {error ? <Text accessibilityLiveRegion="polite" style={styles.error}>{error}</Text> : null}

@@ -11,6 +11,9 @@ import { useStoreStore, type StoreCampaign, type StoreService } from '@/stores/u
 import { useToastStore } from '@/stores/useToastStore';
 import CampaignAnalyticsModal from '@/components/campaigns/CampaignAnalyticsModal';
 import { usePageTitle } from '@/hooks/usePageTitle';
+import { Loaded } from '@/components/ServerNotice';
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Field';
 
 export default function StoreCampaignsView() {
   usePageTitle('Store Campaigns');
@@ -59,7 +62,7 @@ export default function StoreCampaignsView() {
   const getStatusBadge = (service: StoreService) => {
     if (service.status === 'active' && service.verified) {
       return (
-        <span className="flex items-center gap-1 px-2 py-1 bg-green-500/10 text-green-500 text-[10px] font-bold rounded-md uppercase tracking-wider">
+        <span className="flex items-center gap-1 px-2 py-1 bg-green-500/10 text-green-500 text-xs font-bold rounded-md uppercase tracking-wider">
           <CheckCircle2 size={10} />
           Approved
         </span>
@@ -67,14 +70,14 @@ export default function StoreCampaignsView() {
     }
     if (service.status === 'suspended') {
       return (
-        <span className="flex items-center gap-1 px-2 py-1 bg-red-500/10 text-red-500 text-[10px] font-bold rounded-md uppercase tracking-wider">
+        <span className="flex items-center gap-1 px-2 py-1 bg-red-500/10 text-red-500 text-xs font-bold rounded-md uppercase tracking-wider">
           <ShieldAlert size={10} />
           Suspended
         </span>
       );
     }
     return (
-      <span className="flex items-center gap-1 px-2 py-1 bg-amber-500/10 text-amber-500 text-[10px] font-bold rounded-md uppercase tracking-wider">
+      <span className="flex items-center gap-1 px-2 py-1 bg-amber-500/10 text-amber-500 text-xs font-bold rounded-md uppercase tracking-wider">
         <Clock size={10} />
         Pending
       </span>
@@ -173,7 +176,7 @@ export default function StoreCampaignsView() {
           >
             {tab}
             {tab === 'services' && services.length > 0 && (
-              <span className="ml-1.5 text-[10px] bg-accent-primary/10 text-accent-primary px-1.5 py-0.5 rounded-full font-bold">
+              <span className="ml-1.5 text-xs bg-accent-primary/10 text-accent-primary px-1.5 py-0.5 rounded-full font-bold">
                 {services.length}
               </span>
             )}
@@ -198,7 +201,7 @@ export default function StoreCampaignsView() {
           )}
 
           {services.length === 0 ? (
-            <div className="text-center py-12 text-text-secondary text-sm">
+            <Loaded of="services store_profiles"><div className="text-center py-12 text-text-secondary text-sm">
               <Settings size={32} className="mx-auto mb-3 opacity-20" />
               <p className="font-semibold text-text-primary mb-1">No store services yet</p>
               <p className="text-xs mb-4">Create a store service to get your API key and start campaigns.</p>
@@ -208,7 +211,7 @@ export default function StoreCampaignsView() {
               >
                 <Plus size={16} /> Create Store Service
               </Link>
-            </div>
+            </div></Loaded>
           ) : (
             services.map(service => (
               <div key={service.id} className="glass p-4 rounded-xl border border-glass-border">
@@ -243,22 +246,22 @@ export default function StoreCampaignsView() {
                 {/* Platform URL chips */}
                 <div className="flex flex-wrap gap-1.5 mt-3">
                   {service.webUrl && (
-                    <span className="text-[10px] bg-bg-secondary border border-glass-border px-2 py-0.5 rounded-full text-text-secondary font-medium">
+                    <span className="text-xs bg-bg-secondary border border-glass-border px-2 py-0.5 rounded-full text-text-secondary font-medium">
                       🌐 Web
                     </span>
                   )}
                   {service.androidUrl && (
-                    <span className="text-[10px] bg-bg-secondary border border-glass-border px-2 py-0.5 rounded-full text-text-secondary font-medium">
+                    <span className="text-xs bg-bg-secondary border border-glass-border px-2 py-0.5 rounded-full text-text-secondary font-medium">
                       🤖 Android
                     </span>
                   )}
                   {service.iosUrl && (
-                    <span className="text-[10px] bg-bg-secondary border border-glass-border px-2 py-0.5 rounded-full text-text-secondary font-medium">
+                    <span className="text-xs bg-bg-secondary border border-glass-border px-2 py-0.5 rounded-full text-text-secondary font-medium">
                       🍎 iOS
                     </span>
                   )}
                   {service.linuxUrl && (
-                    <span className="text-[10px] bg-bg-secondary border border-glass-border px-2 py-0.5 rounded-full text-text-secondary font-medium">
+                    <span className="text-xs bg-bg-secondary border border-glass-border px-2 py-0.5 rounded-full text-text-secondary font-medium">
                       🐧 Linux
                     </span>
                   )}
@@ -299,12 +302,12 @@ export default function StoreCampaignsView() {
             <div className="space-y-3">
               <div className="relative">
                 <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" />
-                <input
+                <Input
                   type="text"
                   placeholder="Search by name, service, or country..."
                   value={campaignSearch}
                   onChange={e => setCampaignSearch(e.target.value)}
-                  className="w-full bg-bg-secondary border border-glass-border rounded-xl pl-9 pr-4 py-2.5 text-sm focus:outline-none focus:border-accent-primary transition-colors"
+                  className="pl-9 pr-4"
                 />
               </div>
               <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
@@ -375,7 +378,7 @@ export default function StoreCampaignsView() {
                     <div className="h-full bg-accent-primary rounded-full" style={{ width: `${budgetPct}%` }} />
                   </div>
                   
-                  <div className="flex justify-between text-[10px] text-text-secondary font-medium">
+                  <div className="flex justify-between text-xs text-text-secondary font-medium">
                     <span>{campaign.spentNrt} NRT Spent</span>
                     <span>{campaign.budgetNrt} NRT Budget</span>
                   </div>
@@ -448,7 +451,7 @@ export default function StoreCampaignsView() {
                           <Users size={24} />
                         </div>
                         <span className="font-semibold text-sm">Campaign</span>
-                        <span className="text-[9px] text-amber-500 font-bold uppercase tracking-wider">Needs Approved Service</span>
+                        <span className="text-xs text-amber-500 font-bold uppercase tracking-wider">Needs Approved Service</span>
                       </div>
                     )}
                   </button>
@@ -505,7 +508,7 @@ export default function StoreCampaignsView() {
                     </div>
                     <div>
                       <p className="font-semibold text-sm text-text-primary">Stop Campaign</p>
-                      <p className="text-[10px] text-text-secondary">Refunds unspent NRT. Users keep what they earned.</p>
+                      <p className="text-xs text-text-secondary">Refunds unspent NRT. Users keep what they earned.</p>
                     </div>
                   </button>
                 )}
@@ -536,13 +539,13 @@ export default function StoreCampaignsView() {
                 <p className="text-sm text-text-secondary leading-relaxed">{confirmDialog.message}</p>
               </div>
               <div className="p-4 pt-0 flex gap-3">
-                <button
+                <Button
                   onClick={() => setConfirmDialog(null)}
                   disabled={isProcessingAction}
-                  className="flex-1 py-2.5 rounded-xl bg-bg-secondary text-text-primary font-semibold hover:bg-glass-border transition-colors disabled:opacity-50"
+                  variant="secondary" className="flex-1"
                 >
                   Cancel
-                </button>
+                </Button>
                 <button
                   onClick={async () => {
                     if (confirmDialog.onConfirm) {

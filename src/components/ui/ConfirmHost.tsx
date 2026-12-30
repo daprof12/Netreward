@@ -3,6 +3,7 @@ import Modal from '@/components/ui/Modal';
 import PinEntryModal from '@/components/ui/PinEntryModal';
 import { useIdentityStore } from '@/lib/identity';
 import { useConfirmStore, type ConfirmOptions } from '@/lib/confirm';
+import { Button } from '@/components/ui/Button';
 
 function Question({ q }: { q: ConfirmOptions & { answer: (v: string | null) => void } }) {
   const [text, setText] = useState(q.input?.value ?? '');
@@ -10,7 +11,7 @@ function Question({ q }: { q: ConfirmOptions & { answer: (v: string | null) => v
   const id = useId();
   const ready = (!q.input?.required || text.trim() !== '') && (!q.typeToConfirm || typed.trim() === q.typeToConfirm);
   const submit = (e: FormEvent) => { e.preventDefault(); if (ready) q.answer(text.trim()); };
-  const field = 'w-full mt-1.5 bg-bg-secondary border border-glass-border rounded-xl px-4 py-3 text-base text-text-primary focus:outline-none focus:ring-2 focus:ring-accent-primary';
+  const field = 'field mt-1.5';
 
   return (
     <form onSubmit={submit} className="space-y-4">
@@ -23,17 +24,17 @@ function Question({ q }: { q: ConfirmOptions & { answer: (v: string | null) => v
         </dl>
       )}
       {q.input && (
-        <label htmlFor={`${id}i`} className="block text-sm font-medium">{q.input.label}
+        <label htmlFor={`${id}i`} className="field-label">{q.input.label}
           <input id={`${id}i`} data-autofocus type={q.input.type ?? 'text'} step="any" className={field} value={text} placeholder={q.input.placeholder} onChange={(e) => setText(e.target.value)} />
         </label>
       )}
       {q.typeToConfirm && (
-        <label htmlFor={`${id}t`} className="block text-sm font-medium">Type <strong>{q.typeToConfirm}</strong> to go on
+        <label htmlFor={`${id}t`} className="field-label">Type <strong>{q.typeToConfirm}</strong> to go on
           <input id={`${id}t`} data-autofocus autoComplete="off" className={field} value={typed} onChange={(e) => setTyped(e.target.value)} />
         </label>
       )}
       <div className="flex flex-col-reverse sm:flex-row gap-3 pt-1">
-        <button type="button" data-autofocus={q.input || q.typeToConfirm ? undefined : true} onClick={() => q.answer(null)} className="btn btn-secondary flex-1">{q.cancelLabel ?? 'Cancel'}</button>
+        <Button type="button" data-autofocus={q.input || q.typeToConfirm ? undefined : true} onClick={() => q.answer(null)} variant="secondary" className="flex-1">{q.cancelLabel ?? 'Cancel'}</Button>
         <button type="submit" disabled={!ready} className={`btn flex-1 ${q.danger ? 'btn-danger' : 'btn-primary'}`}>{q.confirmLabel ?? 'Confirm'}</button>
       </div>
     </form>

@@ -1,3 +1,5 @@
+> **Out of date.** This text describes plans and numbers that are not true today, such as staking, a price formula, profit estimates or a division of the supply. Do not share it or publish from it. The correct text is [whitepaper.md](whitepaper.md).
+
 # NetReward (NRT) — Go-To-Market & Social Media Content Strategy Playbook
 
 This playbook establishes the brand identity, content frameworks, 4-week weekend content calendar, traction strategies, and localization plans for the **NetReward (NRT)** ecosystem. It provides the structured foundation and raw training data required by the NetReward Content AI Engine to generate contextual social media assets.

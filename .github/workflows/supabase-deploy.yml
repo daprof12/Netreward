@@ -7,7 +7,11 @@ on:
       - 'supabase/**'
 
 jobs:
+  money-tests:
+    uses: ./.github/workflows/money-tests.yml
+
   deploy:
+    needs: money-tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

@@ -1,11 +1,13 @@
 import ToastHost from '@/components/ui/ToastHost';
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, TextInput, Pressable, StyleSheet, ActivityIndicator, Modal, Dimensions, SafeAreaView, ScrollView, Platform } from 'react-native';
+import { View, Text, TextInput, StyleSheet, ActivityIndicator, Modal, Dimensions, SafeAreaView, ScrollView, Platform } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { Search, MapPin, X, CheckCircle2, Map as MapIcon, Crosshair } from 'lucide-react-native';
 import { WebView } from 'react-native-webview';
 import Slider from '@react-native-community/slider';
 import { useThemeColors } from '@/theme';
 import { type TargetLocation } from '@/stores/useSpStore';
+import { Button } from '@/components/ui/Kit';
 
 const { width, height } = Dimensions.get('window');
 
@@ -362,10 +364,7 @@ export default function MapSelectionModal({ isVisible, onClose, onSave, initialL
 
         {/* Footer */}
         <View style={styles.footer}>
-          <Pressable style={styles.saveBtn} onPress={handleSave}>
-            <CheckCircle2 size={18} color="#0f172a" style={{ marginRight: 8 }} />
-            <Text style={styles.saveBtnText}>Confirm Audience Area</Text>
-          </Pressable>
+          <Button icon={CheckCircle2} onPress={handleSave}>Confirm Audience Area</Button>
         </View>
       </SafeAreaView>
       <ToastHost />
@@ -487,7 +486,7 @@ const createStyles = (colors: any) => StyleSheet.create({
     marginBottom: 8,
   },
   radiusLabel: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: 'bold',
     color: colors.textSecondary,
     letterSpacing: 0.5,
@@ -500,7 +499,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   },
   radiusBadgeText: {
     color: colors.accentText,
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: 'bold',
   },
   slider: {
@@ -513,7 +512,7 @@ const createStyles = (colors: any) => StyleSheet.create({
     marginTop: -8,
   },
   sliderLabelText: {
-    fontSize: 10,
+    fontSize: 12,
     color: colors.textTertiary,
   },
   selectedLocationsContainer: {
@@ -521,7 +520,7 @@ const createStyles = (colors: any) => StyleSheet.create({
     minHeight: 100,
   },
   selectedLocationsLabel: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: 'bold',
     color: colors.textSecondary,
     marginBottom: 8,
@@ -577,12 +576,12 @@ const createStyles = (colors: any) => StyleSheet.create({
   },
   locationItemSub: {
     color: colors.textSecondary,
-    fontSize: 10,
+    fontSize: 12,
     marginTop: 2,
   },
   locationItemRadius: {
     color: colors.accentText,
-    fontSize: 10,
+    fontSize: 12,
     marginTop: 2,
   },
   removeBtn: {

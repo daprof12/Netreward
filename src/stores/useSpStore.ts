@@ -1,5 +1,7 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import { newId } from '@/lib/platform';
+import { customStorage } from '@/lib/storage';
 import { supabase } from '@/lib/supabase';
 import { fetchProviderKeys, replaceProviderKey } from '@/lib/providerKeys';
 import { useWalletStore } from './useWalletStore';
@@ -21,8 +23,14 @@ export interface SpService {
   webUrl?: string;
   androidUrl?: string;
   iosUrl?: string;
+  androidPackageName?: string;
+  iosBundleId?: string;
+  webDomain?: string;
+  webhookUrl?: string;
   logoUrl?: string;
   apiKey?: string;
+  secretKey?: string;
+  webhookSecret?: string;
   verified: boolean;
   status: 'pending_verification' | 'active' | 'suspended';
   country?: string;
@@ -47,7 +55,7 @@ export interface SpCampaign {
   startDate: string;
   endDate: string;
   isRecurring: boolean;
-  status: 'active' | 'paused' | 'completed';
+  status: 'active' | 'paused' | 'completed' | 'canceled';
   createdAt: string;
   country?: string;
   spentNrt: number; // Mock tracking
@@ -130,7 +138,7 @@ export const useSpStore = create<SpStore>()(
                 const { data: newStoreProfile } = await supabase.from('store_profiles').upsert({ user_id: spId, store_name: 'Alpha Store' }, { onConflict: 'user_id', ignoreDuplicates: true }).select('id').maybeSingle();
                 if (newStoreProfile) {
                    const { data: { user } } = await supabase.auth.getUser();
-                   const { data: newKey } = await supabase.from('store_api_keys').insert({ store_id: newStoreProfile.id, store_email: user?.email || 'store@example.com', sdk_key: 'sk_live_' + crypto.randomUUID() }).select('sdk_key').single();
+                   const { data: newKey } = await supabase.from('store_api_keys').insert({ store_id: newStoreProfile.id, store_email: user?.email || 'store@example.com', sdk_key: 'sk_live_' + newId() }).select('sdk_key').single();
                    if (newKey) set({ storeApiKey: newKey.sdk_key });
                 }
              } else {
@@ -139,7 +147,7 @@ export const useSpStore = create<SpStore>()(
                    set({ storeApiKey: storeKey.sdk_key });
                 } else {
                    const { data: { user } } = await supabase.auth.getUser();
-                   const { data: newKey } = await supabase.from('store_api_keys').insert({ store_id: storeProfile.id, store_email: user?.email || 'store@example.com', sdk_key: 'sk_live_' + crypto.randomUUID() }).select('sdk_key').single();
+                   const { data: newKey } = await supabase.from('store_api_keys').insert({ store_id: storeProfile.id, store_email: user?.email || 'store@example.com', sdk_key: 'sk_live_' + newId() }).select('sdk_key').single();
                    if (newKey) set({ storeApiKey: newKey.sdk_key });
                 }
              }
@@ -454,7 +462,7 @@ export const useSpStore = create<SpStore>()(
         if (!user) throw new Error('Not authenticated');
 
         const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
-        const ref = crypto.randomUUID();
+        const ref = newId();
 
         const { data, error } = await supabase
           .from('scan2pay_sessions')
@@ -494,6 +502,7 @@ export const useSpStore = create<SpStore>()(
     }),
     {
       name: 'sp-storage',
+      storage: createJSONStorage(() => customStorage),
     }
   )
 );

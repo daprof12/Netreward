@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import { customStorage } from '@/lib/storage';
 
 export type Theme = 'Light' | 'Dark' | 'System';
 
@@ -16,6 +17,7 @@ export const useThemeStore = create<ThemeStore>()(
     }),
     {
       name: 'theme-store',
+      storage: createJSONStorage(() => customStorage),
     }
   )
 );

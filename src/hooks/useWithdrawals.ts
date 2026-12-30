@@ -40,6 +40,18 @@ export function useWithdrawals(open: boolean) {
     retry: 1,
   });
 
+  // Whether this person may withdraw to a bank, and the name on their ID. The database checks it again.
+  const { data: identity } = useQuery({
+    queryKey: ['withdrawal_identity', user?.id],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('my_withdrawal_identity');
+      if (error) throw error;
+      return data as { bank_identity: boolean; verified: boolean; name: string | null };
+    },
+    enabled: !!user && open,
+    retry: 1,
+  });
+
   // 2. Fetch user's saved payment methods
   const { data: paymentMethods, isLoading: isMethodsLoading } = useQuery({
     queryKey: ['payment_methods', user?.id],
@@ -85,6 +97,10 @@ export function useWithdrawals(open: boolean) {
   });
 
   return {
+    /** True: they have to verify their identity before a bank withdrawal. */
+    mustVerify: !!identity?.bank_identity && !identity.verified,
+    /** The name on their ID, when they are verified. A bank account has to be in this name. */
+    verifiedName: identity?.bank_identity && identity.verified ? identity.name : null,
     banks: choice?.banks,
     /** Why no account can be added now, or null. */
     noBanks: choice ? choice.message : banksError?.message ?? null,

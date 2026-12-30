@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { adminKey } from '../_shared/keys.ts';
+import { serve } from '../_shared/monitor.ts';
 import { banksOf, checkName, namesAgree, type Bank } from '../_shared/bankCheck.ts';
 import { corsHeaders, json, readSetting, requireUser } from '../_shared/security.ts';
 
@@ -11,7 +12,7 @@ import { corsHeaders, json, readSetting, requireUser } from '../_shared/security
  */
 const refuse = (error: string, status = 400) => json({ success: false, error }, status);
 
-Deno.serve(async (req) => {
+serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   try {
     const db = createClient(Deno.env.get('SUPABASE_URL')!, adminKey());
@@ -58,6 +59,14 @@ Deno.serve(async (req) => {
     if (check.state === 'refused') return refuse(`${bank.name} does not know this account number. Check the number and the bank.`);
     // The bank's name for the account is not shown: it may be a stranger's.
     if (check.state === 'checked' && !namesAgree(check.name, typed)) return refuse('The bank has another name for this account. Check the number and the name.');
+
+    // Money only goes to an account of the verified person (45_device_rules_player_identity.sql). The withdrawal checks it again.
+    const [{ data: rules, error: rulesError }, { data: match, error: matchError }] = await Promise.all([
+      db.rpc('withdrawal_rules'), db.rpc('identity_match', { p_user: user.id, p_name: check.state === 'checked' ? check.name : typed }),
+    ]);
+    if (rulesError || matchError) throw new Error(`Identity check: ${(rulesError ?? matchError)!.message}`);
+    if (rules.bank_identity && match === 'not_verified') return refuse('Verify your identity first. Your NRT stays in your wallet.', 403);
+    if (rules.bank_identity && match === 'differs') return refuse('This account is not in your verified name. Add an account of your own.');
 
     const { data: account, error } = await db.from('user_payment_methods').upsert({
       user_id: user.id, bank_code: bank.code, bank_name: bank.name, bank_country: country, account_number: number,

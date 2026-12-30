@@ -9,6 +9,8 @@ import { useAuthStore } from '@/stores/useAuthStore';
 import { useToastStore } from '@/stores/useToastStore';
 import NotEnforced from '@/components/admin/NotEnforced';
 import { supabase } from '@/lib/supabase';
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Field';
 
 const TABS = [
   { id: 'security', label: 'Admin rules', icon: Shield },
@@ -184,7 +186,7 @@ export default function AdminFeatures() {
                 onChange={e => setSecurityConfig(prev => ({ ...prev, sessionTimeout: parseInt(e.target.value) }))}
                 className="w-full h-1.5 bg-glass-border rounded-lg appearance-none cursor-pointer accent-accent-primary"
               />
-              <div className="flex justify-between text-[10px] text-text-secondary">
+              <div className="flex justify-between text-xs text-text-secondary">
                 <span>5 min</span><span>30 min</span><span>60 min</span><span>120 min</span>
               </div>
             </div>
@@ -193,20 +195,20 @@ export default function AdminFeatures() {
             <div className="p-4 bg-bg-secondary rounded-xl space-y-2">
               <p className="text-sm font-bold text-text-primary">IP Whitelist (optional)</p>
               <p className="text-xs text-text-secondary">Comma-separated IPs allowed for admin access</p>
-              <input
+              <Input
                 value={securityConfig.ipWhitelist}
                 onChange={e => setSecurityConfig(prev => ({ ...prev, ipWhitelist: e.target.value }))}
                 placeholder="192.168.1.1, 10.0.0.1"
-                className="w-full bg-bg-card border border-glass-border rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-accent-primary font-mono"
+                className="font-mono"
               />
             </div>
 
-            <button
+            <Button
               onClick={saveSecurityConfig}
-              className="w-full py-3 bg-accent-primary text-white font-bold rounded-xl shadow-lg shadow-accent-primary/20"
+              className="w-full"
             >
               Save Security Settings
-            </button>
+            </Button>
           </div>
         </motion.div>
       )}
@@ -227,7 +229,7 @@ export default function AdminFeatures() {
                     <div className="flex items-center gap-2">
                       <h4 className="text-sm font-bold text-text-primary truncate">{f.display_name}</h4>
                       {f.restricted_countries.length > 0 && (
-                        <span className="px-1.5 py-0.5 bg-amber-500/10 text-amber-400 text-[9px] font-bold rounded">
+                        <span className="px-1.5 py-0.5 bg-amber-500/10 text-amber-400 text-xs font-bold rounded">
                           {f.restricted_countries.length} restricted
                         </span>
                       )}
@@ -237,7 +239,7 @@ export default function AdminFeatures() {
                   <div className="flex items-center gap-3 shrink-0">
                     <button
                       onClick={() => { setEditingFeature(f); setCountryInput(''); }}
-                      className="p-1.5 text-text-secondary hover:text-accent-primary hover:bg-accent-primary/10 rounded-lg transition-colors"
+                      className="touch p-1.5 text-text-secondary hover:text-accent-primary hover:bg-accent-primary/10 rounded-lg transition-colors"
                       title="Edit restrictions"
                     >
                       <Globe size={14} />
@@ -290,7 +292,7 @@ export default function AdminFeatures() {
                       <p className="text-sm font-bold text-text-primary">{f.display_name}</p>
                       <div className="flex flex-wrap gap-1 mt-1">
                         {f.restricted_countries.map(c => (
-                          <span key={c} className="px-1.5 py-0.5 bg-red-500/10 text-red-400 text-[9px] font-bold rounded">{c}</span>
+                          <span key={c} className="px-1.5 py-0.5 bg-red-500/10 text-red-400 text-xs font-bold rounded">{c}</span>
                         ))}
                       </div>
                     </div>
@@ -337,19 +339,18 @@ export default function AdminFeatures() {
               </div>
               <div className="p-4 space-y-4">
                 <div className="flex gap-2">
-                  <input
+                  <Input
                     value={countryInput}
                     onChange={e => setCountryInput(e.target.value)}
                     placeholder="Country code (e.g. NG, US, CN)"
-                    className="flex-1 bg-bg-secondary border border-glass-border rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-accent-primary uppercase"
+                    className="flex-1 uppercase"
                     onKeyDown={e => e.key === 'Enter' && addCountry()}
                   />
-                  <button
+                  <Button
                     onClick={addCountry}
-                    className="px-4 py-2.5 bg-accent-primary text-white font-bold rounded-xl text-sm"
                   >
                     Add
-                  </button>
+                  </Button>
                 </div>
                 <div className="flex flex-wrap gap-2 min-h-[40px]">
                   {editingFeature.restricted_countries.length === 0 ? (
@@ -373,12 +374,12 @@ export default function AdminFeatures() {
                 </div>
               </div>
               <div className="p-4 border-t border-glass-border flex gap-3">
-                <button onClick={() => setEditingFeature(null)} className="flex-1 py-2.5 rounded-xl bg-bg-secondary text-text-primary font-bold text-sm border border-glass-border">
+                <Button onClick={() => setEditingFeature(null)} variant="secondary" className="flex-1">
                   Cancel
-                </button>
-                <button onClick={saveFeatureRestrictions} className="flex-1 py-2.5 rounded-xl bg-accent-primary text-white font-bold text-sm">
+                </Button>
+                <Button onClick={saveFeatureRestrictions} className="flex-1">
                   Save Restrictions
-                </button>
+                </Button>
               </div>
             </ModalFrame>
         )}

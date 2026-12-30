@@ -17,6 +17,14 @@
   const newId = () => crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
   const MAX_WAITING = 100;
 
+  // Tells this browser apart from the visitor's other devices, so each one is listed in their NetReward app.
+  let deviceId = null;
+  try {
+    deviceId = localStorage.getItem('nrt_device');
+    if (!deviceId) localStorage.setItem('nrt_device', deviceId = newId());
+  } catch { /* storage is blocked: the report counts without a device */ }
+  const device = deviceId ? { id: deviceId, ...(navigator.webdriver ? { virtual: true } : {}) } : undefined;
+
   class Tracker {
     constructor() {
       this.waiting = []; // reports not accepted yet; resent with the same session_id, so never paid twice
@@ -30,7 +38,9 @@
       this.moved = { download: [0, 0], upload: [0, 0] }; // files, kept apart from real use: they don't earn
 
       setInterval(() => this.flush(), 60000);
-      window.addEventListener('pagehide', () => this.flush(true));
+      // Phones often close a page without 'pagehide', so a hidden page reports too.
+      window.addEventListener('pagehide', () => this.leave());
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') this.leave(); });
     }
 
     report(up, down) {
@@ -89,20 +99,32 @@
       this.sessionStart = Date.now();
     }
 
-    async flush(leaving = false) {
+    /**
+     * The page is closing. A normal request needs a permission check first (CORS), which a closing page doesn't finish, so this one goes
+     * without headers. There is no answer: if the page stays open after all, the next flush sends the same reports and they count once.
+     */
+    leave() {
       this.closeSession();
-      if (this.stopped || !this.waiting.length || (this.sending && !leaving)) return;
+      if (this.stopped || !this.pass || !this.waiting.length) return;
+      const last = this.waiting[this.waiting.length - 1];
+      if (last === this.leftWith) return; // both events fire when a page closes
+      this.leftWith = last;
+      navigator.sendBeacon(endpoint, JSON.stringify({ pass: this.pass, device, events: this.waiting }));
+    }
+
+    async flush() {
+      this.closeSession();
+      if (this.stopped || !this.waiting.length || this.sending) return;
       this.sending = true;
       const events = this.waiting.slice();
       try {
         for (let attempt = 0; attempt < 2; attempt++) {
-          const pass = leaving ? this.pass : await this.getPass();
+          const pass = await this.getPass();
           if (!pass) return; // not signed in, or not linked: nothing is sent
           const res = await pageFetch(endpoint, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'x-nrt-pass': pass },
-            body: JSON.stringify({ events }),
-            keepalive: leaving,
+            body: JSON.stringify({ device, events }),
           });
           if (res.status === 401) { this.pass = null; continue; } // expired: ask for a new one
           if (res.status === 403) { this.stopped = true; console.warn('[NetReward] Reporting is turned off for this service.'); return; }

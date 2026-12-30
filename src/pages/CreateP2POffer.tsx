@@ -12,6 +12,14 @@ import { useToastStore } from '@/stores/useToastStore';
 import { useTokenPrice } from '@/hooks/useTokenPrice';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { useCurrencyStore } from '@/stores/useCurrencyStore';
+import { Loaded } from '@/components/ServerNotice';
+import P2PIdentity from '@/components/P2PIdentity';
+import { getRoleKycStatus } from '@/lib/kycUtils';
+import { confirmAction } from '@/lib/confirm';
+import PercentPick from '@/components/ui/PercentPick';
+import { useWalletStore } from '@/stores/useWalletStore';
+import { Button } from '@/components/ui/Button';
+import { Field, Input } from '@/components/ui/Field';
 
 const SESSION_KEY = 'p2p_create_offer_draft';
 
@@ -42,7 +50,11 @@ export default function CreateP2POffer() {
   const location = useLocation();
   const editOffer = location.state?.editOffer;
 
-  const { user } = useAuthStore();
+  const { user, profile } = useAuthStore();
+  const kyc = (['user', 'sp', 'isp', 'store'] as const).map(r => getRoleKycStatus(profile, r));
+  const isVerified = kyc.includes('verified');
+  const balance = Number(useWalletStore(w => w.balanceNRT)) || 0;
+  const [isSaving, setIsSaving] = useState(false);
   const { addOffer, updateOffer, paymentAccounts } = useP2PStore();
   const { showToast } = useToastStore();
   const NRT_LIVE_PRICE = useTokenPrice();
@@ -97,8 +109,10 @@ export default function CreateP2POffer() {
     ? NRT_LIVE_PRICE * (1 + parseFloat(offset || '0') / 100)
     : parseFloat(fixedPrice || '0');
 
-  const handleSubmit = () => {
-    if (!minAmount || !maxAmount || selectedPayments.length === 0) {
+  const handleSubmit = async () => {
+    // An account that was removed since may still be in the offer or in the draft
+    const methods = selectedPayments.filter(p => paymentAccounts.some(a => a.provider === p));
+    if (!minAmount || !maxAmount || methods.length === 0) {
       showToast('Please fill in all fields', 'warning');
       return;
     }
@@ -113,22 +127,33 @@ export default function CreateP2POffer() {
       offset: parseFloat(offset || '0'),
       minAmount: parseFloat(minAmount),
       maxAmount: parseFloat(maxAmount),
-      paymentMethods: selectedPayments,
+      paymentMethods: methods,
       status: 'active' as const,
-      isVerified: true,
-      completionRate: 100,
     };
 
-    if (editOffer) {
-      updateOffer(editOffer.id, offerData);
-      showToast('Offer updated successfully!', 'success');
-    } else {
-      addOffer(offerData);
-      showToast('Offer created successfully!', 'success');
+    setIsSaving(true);
+    try {
+      await (editOffer ? updateOffer(editOffer.id, offerData) : addOffer(offerData));
+    } catch (e: any) {
+      showToast(e.message || 'Your offer was not saved. Please try again.', 'error');
+      return;
+    } finally {
+      setIsSaving(false);
     }
-
+    showToast(editOffer ? 'Offer updated' : 'Offer posted', 'success');
     clearDraft();
     navigate('/wallet/deposit/p2p');
+  };
+
+  const stopOffer = async () => {
+    if (!(await confirmAction({ title: 'Stop this offer?', message: 'Nobody can start a new trade with it. Open trades go on.', confirmLabel: 'Stop offer', danger: true }))) return;
+    try {
+      await updateOffer(editOffer.id, { status: 'closed' });
+      showToast('Offer stopped', 'success');
+      navigate('/wallet/deposit/p2p');
+    } catch (e: any) {
+      showToast(e.message || 'The offer was not stopped. Please try again.', 'error');
+    }
   };
 
   const togglePayment = (method: string) => {
@@ -163,7 +188,7 @@ export default function CreateP2POffer() {
         {/* Type */}
         <div className="grid grid-cols-1 gap-4">
           <div className="space-y-2">
-            <label className="text-xs font-bold text-text-secondary uppercase tracking-wider">I want to</label>
+            <label className="field-label">I want to</label>
             <div className="flex p-1 bg-bg-secondary rounded-xl">
               <button
                 onClick={() => setType('buy')}
@@ -190,13 +215,13 @@ export default function CreateP2POffer() {
             <div className="flex bg-bg-secondary p-0.5 rounded-lg">
               <button
                 onClick={() => setPriceType('market')}
-                className={`px-3 py-1 text-[10px] font-bold rounded-md transition-all ${priceType === 'market' ? 'bg-bg-card text-text-primary' : 'text-text-secondary'}`}
+                className={`px-3 py-1 text-xs font-bold rounded-md transition-all ${priceType === 'market' ? 'bg-bg-card text-text-primary' : 'text-text-secondary'}`}
               >
                 Market
               </button>
               <button
                 onClick={() => setPriceType('fixed')}
-                className={`px-3 py-1 text-[10px] font-bold rounded-md transition-all ${priceType === 'fixed' ? 'bg-bg-card text-text-primary' : 'text-text-secondary'}`}
+                className={`px-3 py-1 text-xs font-bold rounded-md transition-all ${priceType === 'fixed' ? 'bg-bg-card text-text-primary' : 'text-text-secondary'}`}
               >
                 Fixed
               </button>
@@ -228,7 +253,7 @@ export default function CreateP2POffer() {
                   onChange={(e) => setOffset(e.target.value)}
                   className="w-full h-1.5 bg-bg-secondary rounded-lg appearance-none cursor-pointer accent-accent-primary"
                 />
-                <div className="flex justify-between text-[10px] text-text-secondary px-1">
+                <div className="flex justify-between text-xs text-text-secondary px-1">
                   <span>-20%</span>
                   <span>Market</span>
                   <span>+20%</span>
@@ -238,21 +263,21 @@ export default function CreateP2POffer() {
           ) : (
             <div className="space-y-2">
               <div className="flex items-center justify-between mb-1">
-                <label className="text-xs text-text-secondary">Set Fixed Price (USD)</label>
+                <label htmlFor="create-p2poffer-set-fixed-price-usd" className="text-xs text-text-secondary">Set Fixed Price (USD)</label>
                 <button
                   onClick={() => setFixedPrice(NRT_LIVE_PRICE.toString())}
-                  className="text-[10px] text-accent-primary font-bold"
+                  className="text-xs text-accent-primary font-bold"
                 >
                   Use Market Price
                 </button>
               </div>
               <div className="relative">
                 <span className="absolute left-4 top-1/2 -translate-y-1/2 text-text-secondary font-bold">$</span>
-                <input aria-label="Price in US dollars"
+                <Input id="create-p2poffer-set-fixed-price-usd" aria-label="Price in US dollars"
                   type="number"
                   value={fixedPrice}
                   onChange={(e) => setFixedPrice(e.target.value)}
-                  className="w-full bg-bg-secondary border border-glass-border rounded-xl pl-8 pr-4 py-3 text-lg font-bold text-text-primary focus:outline-none focus:border-accent-primary"
+                  className="pl-8 pr-4 text-lg font-bold"
                 />
               </div>
             </div>
@@ -265,31 +290,30 @@ export default function CreateP2POffer() {
             <ArrowRight size={18} className="text-accent-primary" /> Order Limits
           </h3>
           <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <label className="text-xs text-text-secondary">Min {asset}</label>
-              <input aria-label="Min"
+            <Field label={<>Min {asset}</>}>
+              <Input aria-label="Min"
                 type="number"
                 step="any"
                 placeholder="100"
                 value={minAmount}
                 onChange={(e) => setMinAmount(e.target.value)}
-                className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-3 text-sm font-bold text-text-primary focus:outline-none focus:border-accent-primary"
+                className="font-bold"
               />
-            </div>
-            <div className="space-y-2">
-              <label className="text-xs text-text-secondary">Max {asset}</label>
-              <input aria-label="Max"
+            </Field>
+            <Field label={<>Max {asset}</>}>
+              <Input aria-label="Max"
                 type="number"
                 step="any"
                 placeholder="5000"
                 value={maxAmount}
                 onChange={(e) => setMaxAmount(e.target.value)}
-                className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-3 text-sm font-bold text-text-primary focus:outline-none focus:border-accent-primary"
+                className="font-bold"
               />
-            </div>
+            </Field>
           </div>
+          {type === 'sell' && <PercentPick base={balance} value={maxAmount} onPick={setMaxAmount} caption={`Largest amount, as part of your balance (${balance.toLocaleString(undefined, { maximumFractionDigits: 6 })} NRT)`} />}
           <div className="p-3 bg-bg-secondary/50 rounded-xl border border-glass-border">
-            <p className="text-[10px] text-text-secondary text-center">
+            <p className="text-xs text-text-secondary text-center">
               Value: <span className="text-text-primary font-bold">{symbol}{(parseFloat(minAmount || '0') * calculatedPrice * (rate / 0.005)).toLocaleString(undefined, { maximumFractionDigits: 6 })}</span> to <span className="text-text-primary font-bold">{symbol}{(parseFloat(maxAmount || '0') * calculatedPrice * (rate / 0.005)).toLocaleString(undefined, { maximumFractionDigits: 6 })}</span>
             </p>
           </div>
@@ -320,7 +344,7 @@ export default function CreateP2POffer() {
                     </div>
                     <div className="text-left">
                       <p className="text-xs font-bold text-text-primary">{acc.provider}</p>
-                      <p className="text-[10px] text-text-secondary">{acc.accountNumber}</p>
+                      <p className="text-xs text-text-secondary">{acc.accountNumber}</p>
                     </div>
                   </div>
                   {selectedPayments.includes(acc.provider) && <CheckCircle2 size={16} />}
@@ -328,29 +352,37 @@ export default function CreateP2POffer() {
               ))}
             </div>
           ) : (
-            <div className="text-center py-4 space-y-2">
+            <Loaded of="users payment_accounts"><div className="text-center py-4 space-y-2">
               <p className="text-xs text-text-secondary">No payment accounts found.</p>
-              <button onClick={goToAccounts} className="px-4 py-2 bg-bg-secondary rounded-lg text-xs font-bold border border-glass-border text-text-primary">
+              <Button onClick={goToAccounts} variant="secondary">
                 Setup Payments
-              </button>
-            </div>
+              </Button>
+            </div></Loaded>
           )}
         </div>
 
         {/* Note */}
         <div className="p-4 bg-blue-500/5 border border-blue-500/20 rounded-2xl flex gap-3">
           <Info size={20} className="text-blue-400 shrink-0" />
-          <p className="text-[11px] text-text-secondary leading-relaxed">
+          <p className="text-xs text-text-secondary leading-relaxed">
             By creating this offer, you agree to our P2P trading rules. Your NRT will be placed in escrow upon a trade match.
           </p>
         </div>
 
-        <button
+        {!isVerified && <Loaded of="users"><P2PIdentity pending={kyc.includes('pending')} /></Loaded>}
+
+        <Button
           onClick={handleSubmit}
-          className="w-full py-4 bg-accent-primary text-primary-foreground font-bold rounded-2xl shadow-lg shadow-accent-primary/20 flex items-center justify-center gap-2"
+          disabled={!isVerified || isSaving}
+          className="w-full"
         >
-          {editOffer ? 'Save Changes' : 'Post Offer'}
-        </button>
+          {isSaving ? 'Saving...' : editOffer ? 'Save Changes' : 'Post Offer'}
+        </Button>
+        {editOffer && (
+          <button onClick={stopOffer} className="w-full py-3 rounded-2xl bg-red-500/10 border border-red-500/20 text-red-500 font-bold text-sm">
+            Stop this offer
+          </button>
+        )}
       </div>
     </motion.div>
   );

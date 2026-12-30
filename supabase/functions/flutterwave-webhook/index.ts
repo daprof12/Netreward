@@ -1,4 +1,4 @@
-import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
+import { reportFault, serve } from '../_shared/monitor.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { adminKey } from '../_shared/keys.ts';
 import { safeEqual } from '../_shared/security.ts';
@@ -77,6 +77,7 @@ serve(async (req) => {
       if (!row || paid.status !== 'successful' || paid.tx_ref !== tx_ref || paid.currency !== row.currency
           || !(Number(paid.amount) >= Number(row.amount_fiat))) {
         console.error(`Flutterwave payment ${tx_ref} does not match our record; not credited`);
+        reportFault('flutterwave-webhook', 'A payment does not match our record, so it was not credited', tx_ref);
         return new Response('OK', { status: 200 });
       }
       

@@ -1,5 +1,7 @@
 import { ReactNode } from 'react';
 import { motion } from 'framer-motion';
+import { Loaded } from '@/components/ServerNotice';
+import { useServerState } from '@/lib/serverState';
 
 interface EmptyStateProps {
   icon: ReactNode;
@@ -10,9 +12,13 @@ interface EmptyStateProps {
     onClick: () => void;
   };
   className?: string;
+  /** The tables and functions this list is read from. When one of them failed, the message says so instead. */
+  of?: string;
 }
 
-export default function EmptyState({ icon, title, message, action, className = '' }: EmptyStateProps) {
+export default function EmptyState({ icon, title, message, action, className = '', of }: EmptyStateProps) {
+  const failed = useServerState(s => !!of && of.split(' ').some(n => s.failed[n]));
+  if (failed) return <div className={className}><Loaded of={of!}>{null}</Loaded></div>;
   return (
     <motion.div 
       initial={{ opacity: 0, scale: 0.95 }}

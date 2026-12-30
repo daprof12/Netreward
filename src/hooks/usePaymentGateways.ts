@@ -112,7 +112,7 @@ export function usePaymentGateways() {
 
   /**
    * Returns enabled gateways relevant to a given country, in priority order.
-   * Falls back to Stripe + PayPal for unknown countries.
+   * Empty while no provider is switched on.
    */
   function getGatewaysForUser(country?: string | null): LiveGateway[] {
     const ids = getGatewaysForCountry(country || 'USA');
@@ -120,9 +120,7 @@ export function usePaymentGateways() {
       .map(id => gateways.find(g => g.id === id))
       .filter(Boolean) as LiveGateway[];
 
-    // Filter to enabled only; if none are enabled show all matching ones (fallback UX)
-    const enabled = ordered.filter(g => g.enabled);
-    return enabled.length > 0 ? enabled : ordered;
+    return ordered.filter(g => g.enabled);
   }
 
   return {

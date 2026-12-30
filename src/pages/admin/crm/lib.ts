@@ -53,7 +53,7 @@ export async function server<T = any>(fn: 'crm-ai' | 'crm-connect' | 'crm-worker
   if (data?.error) throw new Error(data.error);
   return data as T;
 }
-export const inputCls = 'w-full min-h-11 bg-bg-secondary border border-glass-border rounded-xl px-3 py-2 text-sm outline-none focus:border-accent-primary';
+export const inputCls = 'field';
 export const labelCls = 'block text-xs font-bold text-text-secondary mb-1';
 export const cardCls = 'bg-bg-card border border-glass-border rounded-2xl';
 

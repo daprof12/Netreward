@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
+import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { useRouter } from 'expo-router';
 import { ChevronLeft, ChevronRight, Users, Zap, ShieldCheck, Wallet } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -132,7 +133,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   methodSubtitle: { fontSize: 12, color: colors.textSecondary },
   
   badge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 20 },
-  badgeText: { fontSize: 10, fontWeight: 'bold' },
+  badgeText: { fontSize: 12, fontWeight: 'bold' },
 
   noticeBox: { backgroundColor: colors.glass, ...shadows.glass, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: colors.glassBorder },
   noticeText: { fontSize: 12, color: colors.textSecondary, lineHeight: 20 },

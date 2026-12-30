@@ -8,7 +8,7 @@ interface Health {
   connections: number; maxConnections: number; databaseBytes: number; cacheHit: number | null; startedAt: string;
   reports: { at: string; paid: number; refused: number }[];
 }
-const axis = { axisLine: false, tickLine: false, tick: { fontSize: 11, fill: 'var(--text-secondary)' } } as const;
+const axis = { axisLine: false, tickLine: false, tick: { fontSize: 12, fill: 'var(--text-secondary)' } } as const;
 const tip = { contentStyle: { borderRadius: 12, border: '1px solid var(--glass-border)', background: 'var(--bg-card)' } };
 
 // Measured now: response time from this browser, and the database's own figures.
@@ -56,7 +56,7 @@ export default function AdminSystemHealth() {
             <div>
               <p className="text-xs text-text-secondary">{label}</p>
               <h3 className="text-lg font-black text-text-primary">{value}</h3>
-              <p className="text-[10px] text-text-secondary">{sub}</p>
+              <p className="text-xs text-text-secondary">{sub}</p>
             </div>
           </div>
         ))}

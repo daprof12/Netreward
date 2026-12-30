@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { useRouter } from 'expo-router';
 import { Bell, ChevronRight, CreditCard, MessageCircle, Package, ShieldAlert } from 'lucide-react-native';
 import { Bone, Button, Card, Chip, Empty, Page } from '@/components/ui/Kit';

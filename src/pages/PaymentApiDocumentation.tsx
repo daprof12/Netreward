@@ -13,7 +13,7 @@ function Code({ children }: { children: string }) {
   };
   return (
     <div className="relative bg-[#0f172a] rounded-xl p-4 pr-12 border border-glass-border/30 overflow-x-auto">
-      <button onClick={copy} title="Copy" className="absolute top-3 right-3 text-gray-400 hover:text-white">{copied ? <Check size={14} /> : <Copy size={14} />}</button>
+      <button onClick={copy} title="Copy" className="absolute top-0 right-0 p-3.5 text-gray-400 hover:text-white touch">{copied ? <Check size={14} /> : <Copy size={14} />}</button>
       <pre className="text-xs font-mono text-gray-300 leading-relaxed">{children}</pre>
     </div>
   );

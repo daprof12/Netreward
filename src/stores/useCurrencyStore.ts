@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import { customStorage } from '@/lib/storage';
 import { getTokenPrice } from '@/hooks/useTokenPrice';
 
 export type Currency = {
@@ -55,6 +56,7 @@ export const useCurrencyStore = create<CurrencyStore>()(
     }),
     {
       name: 'currency-store',
+      storage: createJSONStorage(() => customStorage),
     }
   )
 );

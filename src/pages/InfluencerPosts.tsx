@@ -12,6 +12,7 @@ import { PlatformLogoCircle } from '@/components/ui/PlatformLogos';
 import PostSteps from '@/components/creator/PostSteps';
 import type { LegacyPlatformKey } from '@/hooks/useLinkedAccounts';
 import { useLive } from '@/lib/liveSync';
+import { Button } from '@/components/ui/Button';
 
 interface Post {
   id: string;
@@ -124,7 +125,7 @@ export default function InfluencerPosts() {
                     <dl className="mt-4 grid grid-cols-5 gap-1 rounded-xl bg-bg-secondary p-3 text-center">
                       {RESULTS.map(({ key, label, icon: Icon }) => (
                         <div key={key} className="min-w-0">
-                          <dt className="flex flex-col items-center gap-1 text-[11px] text-text-secondary"><Icon size={15} />{label}</dt>
+                          <dt className="flex flex-col items-center gap-1 text-xs text-text-secondary"><Icon size={15} />{label}</dt>
                           <dd className="truncate text-sm font-bold tabular-nums text-text-primary">{Number(post[key] ?? 0).toLocaleString(undefined, { notation: 'compact' })}</dd>
                         </div>
                       ))}
@@ -134,7 +135,7 @@ export default function InfluencerPosts() {
                   {(link || post.status === 'enrolled' || post.status === 'rejected') && (
                     <div className="mt-4 flex gap-2">
                       {link && <a href={link} target="_blank" rel="noopener noreferrer" className="btn btn-secondary flex-1"><ExternalLink size={16} /> Open my post</a>}
-                      {(post.status === 'enrolled' || post.status === 'rejected') && <button onClick={() => navigate(`/earning-tasks?send=${post.id}`)} className="btn btn-primary flex-1"><Send size={16} /> {post.status === 'rejected' ? 'Send again' : 'Send the link'}</button>}
+                      {(post.status === 'enrolled' || post.status === 'rejected') && <Button onClick={() => navigate(`/earning-tasks?send=${post.id}`)} className="flex-1"><Send size={16} /> {post.status === 'rejected' ? 'Send again' : 'Send the link'}</Button>}
                     </div>
                   )}
                 </li>

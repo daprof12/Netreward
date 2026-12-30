@@ -1,7 +1,9 @@
 import ToastHost from '@/components/ui/ToastHost';
 import React from 'react';
-import { Modal, View, Text, StyleSheet, Pressable, TouchableWithoutFeedback } from 'react-native';
+import { Modal, View, Text, StyleSheet, TouchableWithoutFeedback } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { useThemeColors } from '@/theme';
+import { Button } from '@/components/ui/Kit';
 
 interface LogoutConfirmModalProps {
   isOpen: boolean;
@@ -22,9 +24,7 @@ export default function LogoutConfirmModal({ isOpen, onClose, onConfirm }: Logou
               <Text style={styles.message}>Are you sure you want to log out of your account?</Text>
               
               <View style={styles.buttonRow}>
-                <Pressable onPress={onClose} style={[styles.button, styles.cancelButton]}>
-                  <Text style={styles.cancelText}>Cancel</Text>
-                </Pressable>
+                <Button kind="secondary" onPress={onClose} style={{ flex: 1 }}>Cancel</Button>
                 <Pressable onPress={onConfirm} style={[styles.button, styles.confirmButton]}>
                   <Text style={styles.confirmText}>Log Out</Text>
                 </Pressable>

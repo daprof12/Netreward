@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Keyboard, StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { usePathname, useRouter } from 'expo-router';
 import { FileText, Home, Link2, Megaphone, Settings, Smartphone, Target, Wallet } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -43,5 +44,5 @@ export default function BottomNav() {
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', justifyContent: 'space-around', borderTopWidth: 1, paddingTop: 8, paddingHorizontal: 8 },
   item: { alignItems: 'center', gap: 4, padding: 8, minWidth: 56 },
-  label: { fontSize: 10, letterSpacing: 0.25, lineHeight: 15 },
+  label: { fontSize: 12, letterSpacing: 0.25, lineHeight: 16 },
 });

@@ -1,6 +1,7 @@
 // Parts shared by the pages for creators: how far a post is, and the form for a new channel.
 import React, { useEffect, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { Check, CheckCircle, X } from 'lucide-react-native';
 import { Button, Field, Label, Sheet, type Tone } from '@/components/ui/Kit';
 import { PlatformLogo } from '@/components/ui/PlatformLogos';
@@ -22,9 +23,9 @@ export function PostSteps({ status }: { status: string }) {
             <View key={step} style={{ flex: 1, alignItems: 'center' }}>
               {i > 0 && <View style={{ position: 'absolute', top: 11, right: '50%', width: '100%', height: 2, backgroundColor: done ? c.accentPrimary : c.glassBorder }} />}
               <View style={{ width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: done || stopped ? 0 : 1, borderColor: c.glassBorder, backgroundColor: stopped ? '#DC2626' : done ? c.accentFill : c.bgSecondary }}>
-                {stopped ? <X size={13} color="#fff" /> : done ? <Check size={13} color="#fff" /> : <Text style={{ fontSize: 11, fontWeight: 'bold', color: c.textSecondary }}>{i + 1}</Text>}
+                {stopped ? <X size={13} color="#fff" /> : done ? <Check size={13} color="#fff" /> : <Text style={{ fontSize: 12, fontWeight: 'bold', color: c.textSecondary }}>{i + 1}</Text>}
               </View>
-              <Text style={{ marginTop: 4, fontSize: 11, fontWeight: done || stopped ? '600' : '400', color: done || stopped ? c.textPrimary : c.textSecondary }}>{stopped ? 'Not approved' : step}</Text>
+              <Text style={{ marginTop: 4, fontSize: 12, fontWeight: done || stopped ? '600' : '400', color: done || stopped ? c.textPrimary : c.textSecondary }}>{stopped ? 'Not approved' : step}</Text>
             </View>
           );
         })}

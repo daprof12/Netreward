@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TextInput, Pressable, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TextInput, ActivityIndicator } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useThemeColors, shadows } from '@/theme';
@@ -8,6 +9,7 @@ import * as Crypto from 'expo-crypto';
 import { useSpStore } from '@/stores/useSpStore';
 import { useToastStore } from '@/stores/useToastStore';
 import { useFormStore } from '@/stores/useFormStore';
+import { Button, Input } from '@/components/ui/Kit';
 
 const CATEGORIES = ['Streaming', 'AI Service', 'Gaming', 'Social', 'Browsing', 'Cloud', 'Other'];
 
@@ -102,10 +104,9 @@ export default function CreateServiceScreen() {
 
           <View style={styles.inputGroup}>
             <Text style={styles.label}>Service Name</Text>
-            <TextInput
-              style={styles.input}
+            <Input
+              
               placeholder="e.g. Netflix, Spotify"
-              placeholderTextColor={colors.textSecondary}
               value={name}
               onChangeText={(v) => updateServiceDraft({ name: v })}
             />
@@ -113,10 +114,9 @@ export default function CreateServiceScreen() {
 
           <View style={styles.inputGroup}>
             <Text style={styles.label}>Description</Text>
-            <TextInput
-              style={[styles.input, { height: 80, textAlignVertical: 'top' }]}
+            <Input
+              style={{ height: 80, textAlignVertical: 'top' }}
               placeholder="Briefly describe your service..."
-              placeholderTextColor={colors.textSecondary}
               value={description}
               onChangeText={(v) => updateServiceDraft({ description: v })}
               multiline
@@ -142,17 +142,17 @@ export default function CreateServiceScreen() {
           
           <View style={styles.urlGroup}>
             <View style={styles.urlHeader}><Globe size={14} color={colors.accentText} /><Text style={styles.urlLabel}>Web Platform</Text></View>
-            <TextInput style={styles.input} placeholder="https://..." placeholderTextColor={colors.textSecondary} value={webUrl} onChangeText={(v) => updateServiceDraft({ webUrl: v })} keyboardType="url" autoCapitalize="none" />
+            <Input placeholder="https://..." value={webUrl} onChangeText={(v) => updateServiceDraft({ webUrl: v })} keyboardType="url" autoCapitalize="none" />
           </View>
 
           <View style={styles.urlGroup}>
             <View style={styles.urlHeader}><Smartphone size={14} color="#3DDC84" /><Text style={styles.urlLabel}>Android Platform</Text></View>
-            <TextInput style={styles.input} placeholder="Play Store URL" placeholderTextColor={colors.textSecondary} value={androidUrl} onChangeText={(v) => updateServiceDraft({ androidUrl: v })} keyboardType="url" autoCapitalize="none" />
+            <Input placeholder="Play Store URL" value={androidUrl} onChangeText={(v) => updateServiceDraft({ androidUrl: v })} keyboardType="url" autoCapitalize="none" />
           </View>
 
           <View style={styles.urlGroup}>
             <View style={styles.urlHeader}><Play size={14} color="#007AFF" /><Text style={styles.urlLabel}>iOS Platform</Text></View>
-            <TextInput style={styles.input} placeholder="App Store URL" placeholderTextColor={colors.textSecondary} value={iosUrl} onChangeText={(v) => updateServiceDraft({ iosUrl: v })} keyboardType="url" autoCapitalize="none" />
+            <Input placeholder="App Store URL" value={iosUrl} onChangeText={(v) => updateServiceDraft({ iosUrl: v })} keyboardType="url" autoCapitalize="none" />
           </View>
 
           {isGaming && (
@@ -164,29 +164,22 @@ export default function CreateServiceScreen() {
 
               <View style={styles.urlGroup}>
                 <Text style={styles.urlLabel}>PlayStation Store</Text>
-                <TextInput style={[styles.input, { borderColor: '#003791' }]} placeholder="https://store.playstation.com/..." placeholderTextColor={colors.textSecondary} value={playstationUrl} onChangeText={(v) => updateServiceDraft({ playstationUrl: v })} keyboardType="url" autoCapitalize="none" />
+                <Input style={{ borderColor: '#003791' }} placeholder="https://store.playstation.com/..." value={playstationUrl} onChangeText={(v) => updateServiceDraft({ playstationUrl: v })} keyboardType="url" autoCapitalize="none" />
               </View>
 
               <View style={styles.urlGroup}>
                 <Text style={styles.urlLabel}>Xbox Store</Text>
-                <TextInput style={[styles.input, { borderColor: '#107C10' }]} placeholder="https://www.xbox.com/games/..." placeholderTextColor={colors.textSecondary} value={xboxUrl} onChangeText={(v) => updateServiceDraft({ xboxUrl: v })} keyboardType="url" autoCapitalize="none" />
+                <Input style={{ borderColor: '#107C10' }} placeholder="https://www.xbox.com/games/..." value={xboxUrl} onChangeText={(v) => updateServiceDraft({ xboxUrl: v })} keyboardType="url" autoCapitalize="none" />
               </View>
 
               <View style={styles.urlGroup}>
                 <Text style={styles.urlLabel}>Steam Store</Text>
-                <TextInput style={[styles.input, { borderColor: '#1B2838' }]} placeholder="https://store.steampowered.com/app/..." placeholderTextColor={colors.textSecondary} value={steamUrl} onChangeText={(v) => updateServiceDraft({ steamUrl: v })} keyboardType="url" autoCapitalize="none" />
+                <Input style={{ borderColor: '#1B2838' }} placeholder="https://store.steampowered.com/app/..." value={steamUrl} onChangeText={(v) => updateServiceDraft({ steamUrl: v })} keyboardType="url" autoCapitalize="none" />
               </View>
             </View>
           )}
 
-          <Pressable 
-            onPress={handleContinue} 
-            disabled={!canContinue}
-            style={[styles.continueBtn, !canContinue && { opacity: 0.5 }]}
-          >
-            <Text style={styles.continueText}>Continue & Verify</Text>
-            <ArrowRight size={18} color="#fff" />
-          </Pressable>
+          <Button iconAfter={ArrowRight} disabled={!canContinue} onPress={handleContinue} style={{ marginTop: 12 }}>Continue & Verify</Button>
         </ScrollView>
       )}
 
@@ -218,12 +211,10 @@ export default function CreateServiceScreen() {
 
           <View style={styles.securityNote}>
             <ShieldCheck size={20} color={colors.accentText} style={{ marginRight: 12 }} />
-            <Text style={{ flex: 1, fontSize: 11, color: colors.textSecondary, lineHeight: 16 }}>This key names your service in usage reports and payments. To report usage, open Edit Service and create a signing secret.</Text>
+            <Text style={{ flex: 1, fontSize: 12, color: colors.textSecondary, lineHeight: 16 }}>This key names your service in usage reports and payments. To report usage, open Edit Service and create a signing secret.</Text>
           </View>
 
-          <Pressable onPress={handleFinish} style={[styles.continueBtn, { width: '100%', marginTop: 'auto' }]}>
-            <Text style={styles.continueText}>Finish & Exit</Text>
-          </Pressable>
+          <Button onPress={handleFinish} style={{ marginTop: 'auto', width: '100%' }}>Finish & Exit</Button>
         </View>
       )}
     </SafeAreaView>
@@ -237,10 +228,10 @@ const createStyles = (colors: any) => StyleSheet.create({
   backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center' },
   
   imageUpload: { alignSelf: 'center', width: 96, height: 96, borderRadius: 24, borderWidth: 2, borderStyle: 'dashed', borderColor: colors.glassBorder, alignItems: 'center', justifyContent: 'center', marginBottom: 24, backgroundColor: colors.bgSecondary },
-  imageUploadText: { fontSize: 10, fontWeight: 'bold', color: colors.textSecondary, marginTop: 4 },
+  imageUploadText: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary, marginTop: 4 },
 
   inputGroup: { marginBottom: 20 },
-  label: { fontSize: 11, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase', marginBottom: 8 },
+  label: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase', marginBottom: 8 },
   input: { backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 14, color: colors.textPrimary, fontSize: 14 },
   
   categoryChip: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 20, backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder },
@@ -251,7 +242,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   sectionTitle: { fontSize: 16, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 16 },
   urlGroup: { marginBottom: 16 },
   urlHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 8 },
-  urlLabel: { fontSize: 11, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase', marginLeft: 6 },
+  urlLabel: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase', marginLeft: 6 },
 
   continueBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentFill, paddingVertical: 16, borderRadius: 16, marginTop: 12 },
   continueText: { color: '#fff', fontSize: 16, fontWeight: 'bold', marginRight: 8 },

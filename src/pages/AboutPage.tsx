@@ -95,7 +95,7 @@ export default function AboutPage() {
           <div className="inline-flex items-center gap-2 px-4 py-2 bg-bg-secondary rounded-full border border-glass-border text-xs text-text-secondary font-medium mb-4">
             <Star size={14} className="text-amber-500" /> Version 1.0.0
           </div>
-          <p className="text-[10px] text-text-secondary opacity-60 uppercase tracking-widest font-bold">
+          <p className="text-xs text-text-secondary opacity-60 uppercase tracking-widest font-bold">
             © 2026 NetReward. All rights reserved.
           </p>
         </div>

@@ -24,7 +24,8 @@ export default function AdminEarnings() {
   const [params, setParams] = useSearchParams();
   const tab = (['people', 'campaigns', 'cashback'].find(t => t === params.get('tab')) ?? 'people') as 'people' | 'campaigns' | 'cashback';
   const joined = useRows(loadJoined, ['user_campaigns']), paid = useRows(loadPaid, ['transactions']);
-  const rows = joined.rows ?? [];
+  const shares = useRows(() => loadAll<{ id: string; owner_id: string | null; earned: number; paid: number }>((a, b) => supabase.from('partner_shares').select('id, owner_id, earned, paid').order('id').range(a, b)), ['user_campaigns']);
+  const rows = joined.rows ?? [], noOwner = sum((shares.rows ?? []).filter(s => !s.owner_id), s => Number(s.earned) - Number(s.paid));
   const campaigns = useMemo<Rows<Campaign>>(() => {
     const by = new Map<string, Campaign>();
     const who = new Map<string, Set<string>>();
@@ -38,12 +39,12 @@ export default function AdminEarnings() {
   const waiting = sum(rows, r => r.unclaimed_nrt), cash = (paid.rows ?? []).filter(p => p.status === 'completed');
   return (
     <div className="space-y-5">
-      <PageHead title="Earnings & Cashback" sub="What people earn by using data in campaigns, and the cashback providers get from it. Cashback is paid when the person collects the reward." busy={joined.busy || paid.busy} reload={() => { void joined.reload(); void paid.reload(); }} />
+      <PageHead title="Earnings & Cashback" sub="What people earn by using data in campaigns, and the cashback providers get from it. Cashback is paid when the person or the provider collects it." busy={joined.busy || paid.busy} reload={() => { void joined.reload(); void paid.reload(); }} />
       <Stats ready={!!joined.rows && !!paid.rows} items={[
         { label: 'Earned by people', value: nrt(sum(rows, r => r.nrt_earned)), note: `${count(new Set(rows.map(r => r.user_id)).size, 'person', 'people')}, all campaigns` },
         { label: 'Not collected yet', value: nrt(waiting), note: 'Still waits for the person' },
         { label: 'Cashback paid', value: nrt(sum(cash, p => p.amount)), note: count(cash.length, 'payment') },
-        { label: 'Cashback waiting', value: nrt(sum(rows, cashback)), note: 'Paid when people collect' },
+        { label: 'Cashback waiting', value: nrt(Math.max(sum(rows, cashback) - noOwner, 0)), note: noOwner > 0 ? `And ${nrt(noOwner)} for networks or services that are not on NetReward yet` : 'Paid when people or providers collect' },
       ]} />
       <Tabs label="Earnings" on={tab} pick={k => setParams({ tab: k }, { replace: true })} items={[['people', 'People'], ['campaigns', 'Campaigns'], ['cashback', 'Cashback paid']]} />
       {tab === 'people' && <List key="p" data={joined} name="Earnings of people" id={r => r.id} hint="Person or campaign" date={r => r.enrolled_at}

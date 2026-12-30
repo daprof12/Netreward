@@ -23,6 +23,8 @@ import WithdrawModal from '@/components/wallet/WithdrawModal';
 import { useWalletAutomation } from '@/hooks/useWalletAutomation';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import NrtAmount from '@/components/ui/NrtAmount';
+import { Loaded } from '@/components/ServerNotice';
+import { Button } from '@/components/ui/Button';
 
 function WalletSkeleton() {
   return (
@@ -134,7 +136,7 @@ export default function WalletPage() {
               <div className={`w-10 h-10 rounded-full ${bg} flex items-center justify-center`}>
                 <Icon size={18} style={{ color }} />
               </div>
-              <span className="text-[10px] font-semibold text-text-secondary">{label}</span>
+              <span className="text-xs font-semibold text-text-secondary">{label}</span>
             </motion.div>
           );
           
@@ -160,7 +162,7 @@ export default function WalletPage() {
             </div>
             <div>
               <h3 className="font-bold text-sm">Solana Network</h3>
-              <Link to="/token-info" className="text-[10px] text-accent-primary hover:underline font-semibold">
+              <Link to="/token-info" className="text-xs text-accent-primary hover:underline font-semibold">
                 Token-2022 Standard • View Stats
               </Link>
             </div>
@@ -190,7 +192,7 @@ export default function WalletPage() {
                   initial={{ opacity: 0, scale: 0.5 }}
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.5 }}
-                  className="flex items-center gap-1 text-[10px] font-bold text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-full"
+                  className="flex items-center gap-1 text-xs font-bold text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-full"
                 >
                   <Check size={10} strokeWidth={3} /> Copied
                 </motion.div>
@@ -224,10 +226,10 @@ export default function WalletPage() {
 
         <div className="glass rounded-xl border border-glass-border divide-y divide-glass-border/50 overflow-hidden">
           {transactions.length === 0 && (
-            <div className="p-8 text-center text-text-secondary">
+            <Loaded of="wallets transactions"><div className="p-8 text-center text-text-secondary">
               <History size={32} className="mx-auto mb-3 opacity-20" />
               <p className="text-sm">No transactions yet</p>
-            </div>
+            </div></Loaded>
           )}
           {transactions.map((tx, i) => (
             <motion.div role="button" tabIndex={0} onKeyDown={pressOnKey}
@@ -290,7 +292,7 @@ export default function WalletPage() {
                 </p>
                 <p className="text-sm text-text-secondary font-medium mt-1">{readableText(receipt.description)}</p>
                 <div className="mt-4">
-                  <span className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                  <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${
                     receipt.status === 'completed' ? 'bg-emerald-500/10 text-emerald-400' :
                     receipt.status === 'pending' ? 'bg-amber-400/10 text-amber-400' :
                     receipt.status === 'failed' ? 'bg-red-500/10 text-red-400' :
@@ -324,7 +326,7 @@ export default function WalletPage() {
                       Reported by User
                     </div>
                   ) : receipt.amount < 0 ? (
-                    <button 
+                    <Button 
                       onClick={async () => {
                         const reason = await askText({ title: 'Report this payment', message: 'Our support team and the merchant look at it.', input: { label: 'What went wrong?', placeholder: 'For example: I paid, but my plan did not start', required: true }, confirmLabel: 'Send report' });
                         if (!reason) return;
@@ -346,17 +348,17 @@ export default function WalletPage() {
                         }
                       }}
                       disabled={reportLoading}
-                      className="w-full flex items-center justify-center gap-2 py-3 bg-red-500 text-white font-bold text-xs rounded-2xl active:scale-[0.98] transition-all disabled:opacity-50"
+                      variant="danger" className="w-full"
                     >
                       <AlertCircle size={16} />
                       {reportLoading ? 'Reporting...' : 'Report Transaction'}
-                    </button>
+                    </Button>
                   ) : null}
                 </div>
               )}
 
               <div className="p-6 border-t border-glass-border">
-                <button onClick={() => setReceipt(null)} className="w-full py-3.5 rounded-2xl bg-bg-secondary font-bold text-sm border border-glass-border hover:bg-glass-border transition-colors">Close</button>
+                <Button onClick={() => setReceipt(null)} variant="secondary" className="w-full">Close</Button>
               </div>
             </ModalFrame>
         )}

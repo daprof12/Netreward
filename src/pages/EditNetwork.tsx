@@ -12,6 +12,8 @@ import MerchantWebhookCard from '@/components/MerchantWebhookCard';
 import LocationSearch from '@/components/LocationSearch';
 import * as z from 'zod';
 import { usePageTitle } from '@/hooks/usePageTitle';
+import { Button } from '@/components/ui/Button';
+import { Field, Input } from '@/components/ui/Field';
 
 const CATEGORIES = ['Telecommunication', 'Satellite', 'Fiber', 'Mobile Network', 'Broadband', 'Other'];
 
@@ -148,7 +150,7 @@ export default function EditNetwork() {
             initial={{ opacity: 0, scale: 0.5 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.5 }}
-            className="flex items-center gap-1 text-[8px] font-bold text-emerald-500 bg-emerald-500/10 px-1.5 py-0.5 rounded-full"
+            className="flex items-center gap-1 text-xs font-bold text-emerald-500 bg-emerald-500/10 px-1.5 py-0.5 rounded-full"
           >
             <Check size={8} strokeWidth={3} /> Copied
           </motion.div>
@@ -177,14 +179,13 @@ export default function EditNetwork() {
           <ChevronLeft size={24} />
         </button>
         <h1 className="text-xl font-bold">Edit Network</h1>
-        <button
+        <Button
           onClick={handleSave}
           disabled={!canSave || isSaving}
-          className="flex items-center gap-1.5 px-4 py-2 bg-accent-primary text-primary-foreground rounded-lg font-bold text-sm disabled:opacity-50 active:scale-95 transition-all"
         >
           {isSaving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
           Save
-        </button>
+        </Button>
       </div>
 
       <div className="p-4 space-y-6">
@@ -213,7 +214,7 @@ export default function EditNetwork() {
             ) : (
               <>
                 <ImageIcon size={28} className="mb-1" />
-                <span className="text-[10px] font-bold uppercase tracking-wider">Logo</span>
+                <span className="text-xs font-bold uppercase tracking-wider">Logo</span>
               </>
             )}
           </div>
@@ -222,8 +223,8 @@ export default function EditNetwork() {
         {/* Basic Info */}
         <div className="space-y-4">
           <div>
-            <label className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-2 block">Network Name *</label>
-            <input aria-label="Network Name" 
+            <label htmlFor="edit-network-network-name" className="field-label">Network Name *</label>
+            <input id="edit-network-network-name" aria-label="Network Name" 
               type="text" 
               value={name}
               onChange={e => setName(e.target.value)}
@@ -235,7 +236,7 @@ export default function EditNetwork() {
 
           {/* Category Dropdown */}
           <div className="relative">
-            <label className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-2 block">Category</label>
+            <label className="field-label">Category</label>
             <div role="button" tabIndex={0} onKeyDown={pressOnKey} 
               onClick={() => setShowCategoryDropdown(!showCategoryDropdown)}
               className={`w-full bg-bg-secondary border ${errors.category ? 'border-red-500' : 'border-glass-border'} rounded-xl px-4 py-3.5 text-sm text-text-primary flex justify-between items-center cursor-pointer font-medium hover:border-glass-border-hover transition-colors`}
@@ -275,7 +276,7 @@ export default function EditNetwork() {
 
           {/* Location Search */}
           <div className="relative">
-            <label className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-2 block">Location *</label>
+            <label className="field-label">Location *</label>
             <LocationSearch
               value={country}
               onChange={(val) => setCountry(val)}
@@ -287,11 +288,11 @@ export default function EditNetwork() {
 
           {/* Signal Strength Slider */}
           <div>
-            <label className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-2 block">
+            <label htmlFor="edit-network-signal-strength" className="field-label">
               <span className="flex items-center gap-1.5"><Signal size={14} /> Signal Strength</span>
             </label>
             <div className="flex items-center gap-4">
-              <input aria-label="Signal Strength" 
+              <input id="edit-network-signal-strength" aria-label="Signal Strength" 
                 type="range" 
                 min="0" 
                 max="100" 
@@ -306,18 +307,14 @@ export default function EditNetwork() {
           </div>
 
           {/* Coverage */}
-          <div>
-            <label className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-2 block">
-              <span className="flex items-center gap-1.5"><Globe size={14} /> Coverage Regions</span>
-            </label>
-            <input aria-label="Coverage Regions" 
+          <Field label={<><span className="flex items-center gap-1.5"><Globe size={14} /> Coverage Regions</span></>}>
+            <Input aria-label="Coverage Regions" 
               type="text" 
               value={coverage}
               onChange={e => setCoverage(e.target.value)}
               placeholder="e.g. North America, Europe, Asia-Pacific"
-              className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-3.5 text-sm text-text-primary focus:outline-none focus:border-accent-primary transition-colors placeholder:text-text-secondary/50 font-medium"
             />
-          </div>
+          </Field>
         </div>
 
         {/* Credentials Card (View Only) */}
@@ -330,7 +327,7 @@ export default function EditNetwork() {
           <div className="glass p-4 rounded-xl border border-glass-border space-y-3">
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="text-[10px] font-bold text-text-secondary uppercase tracking-wider flex items-center gap-1"><Key size={12} /> API Key</label>
+                <label className="field-label flex items-center gap-1 !mb-0"><Key size={12} /> API Key</label>
                 <CopyButton text={apiKey} id="api-key" />
               </div>
               <p className="text-xs font-mono text-text-primary break-all bg-bg-secondary rounded-lg px-3 py-2">{apiKey || 'Not available'}</p>
@@ -353,8 +350,8 @@ export default function EditNetwork() {
           
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-1.5 block">ASN</label>
-              <input aria-label="ASN" 
+              <label htmlFor="edit-network-asn" className="field-label">ASN</label>
+              <input id="edit-network-asn" aria-label="ASN" 
                 type="text" 
                 value={asn}
                 onChange={e => setAsn(e.target.value)}
@@ -364,8 +361,8 @@ export default function EditNetwork() {
               {errors.asn && <p className="text-red-500 text-xs mt-1 flex items-center gap-1"><AlertCircle size={12} /> {errors.asn}</p>}
             </div>
             <div>
-              <label className="text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-1.5 block">Handshake URL</label>
-              <input aria-label="Handshake URL" 
+              <label htmlFor="edit-network-handshake-url" className="field-label">Handshake URL</label>
+              <input id="edit-network-handshake-url" aria-label="Handshake URL" 
                 type="text" 
                 value={handshakeUrl}
                 onChange={e => setHandshakeUrl(e.target.value)}
@@ -377,8 +374,8 @@ export default function EditNetwork() {
           </div>
           
           <div>
-            <label className="text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-1.5 block">IP Ranges (CIDR blocks, one per line)</label>
-            <textarea aria-label="IP Ranges (CIDR blocks, one per line)" 
+            <label htmlFor="edit-network-ip-ranges-cidr-blocks-one-per-line" className="field-label">IP Ranges (CIDR blocks, one per line)</label>
+            <textarea id="edit-network-ip-ranges-cidr-blocks-one-per-line" aria-label="IP Ranges (CIDR blocks, one per line)" 
               value={ipRanges}
               onChange={e => setIpRanges(e.target.value)}
               placeholder={"197.210.0.0/16\n102.89.0.0/16"}
@@ -391,16 +388,13 @@ export default function EditNetwork() {
         </div>
 
         <div className="pt-6">
-          <button
+          <Button
             onClick={handleSave}
             disabled={!canSave || isSaving}
-            className={`w-full py-4 font-bold rounded-xl shadow-lg flex items-center justify-center gap-2 transition-all ${canSave
-                ? 'bg-accent-primary text-primary-foreground shadow-accent-primary/20 active:scale-[0.98]'
-                : 'bg-bg-secondary text-text-secondary cursor-not-allowed opacity-50'
-              }`}
+            className="w-full"
           >
             {isSaving ? <Loader2 size={18} className="animate-spin" /> : <><Save size={18} /> Save Changes</>}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

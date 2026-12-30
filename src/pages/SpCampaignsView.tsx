@@ -21,6 +21,8 @@ import {
   Tooltip, 
   ResponsiveContainer 
 } from 'recharts';
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Field';
 
 export default function SpCampaignsView() {
   usePageTitle('SP Campaigns');
@@ -197,10 +199,10 @@ export default function SpCampaignsView() {
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className={`px-2 py-1 text-[10px] font-bold rounded-md uppercase tracking-wider ${service.verified && service.status === 'active' ? 'bg-green-500/10 text-green-500' : 'bg-amber-500/10 text-amber-500'}`}>
+                  <span className={`px-2 py-1 text-xs font-bold rounded-md uppercase tracking-wider ${service.verified && service.status === 'active' ? 'bg-green-500/10 text-green-500' : 'bg-amber-500/10 text-amber-500'}`}>
                     {service.status === 'suspended' ? 'Suspended' : service.verified && service.status === 'active' ? 'Verified' : 'In review'}
                   </span>
-                  <Link aria-label="Edit" to={`/campaigns/edit-service/${service.id}`} className="p-1.5 text-text-secondary hover:text-accent-primary hover:bg-accent-primary/10 rounded-lg transition-colors">
+                  <Link aria-label="Edit" to={`/campaigns/edit-service/${service.id}`} className="touch p-1.5 text-text-secondary hover:text-accent-primary hover:bg-accent-primary/10 rounded-lg transition-colors">
                     <Edit size={16} />
                   </Link>
                   <button aria-label="Delete" onClick={() => handleDeleteService(service.id)} className="p-1.5 text-destructive hover:bg-destructive/10 rounded-lg transition-colors">
@@ -221,12 +223,12 @@ export default function SpCampaignsView() {
             <div className="space-y-3">
               <div className="relative">
                 <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" />
-                <input
+                <Input
                   type="text"
                   placeholder="Search by name, service, or country..."
                   value={campaignSearch}
                   onChange={e => setCampaignSearch(e.target.value)}
-                  className="w-full bg-bg-secondary border border-glass-border rounded-xl pl-9 pr-4 py-2.5 text-sm focus:outline-none focus:border-accent-primary transition-colors"
+                  className="pl-9 pr-4"
                 />
               </div>
               <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
@@ -300,7 +302,7 @@ export default function SpCampaignsView() {
                     <div className="h-full bg-accent-primary rounded-full" style={{ width: `${budgetPct}%` }} />
                   </div>
                   
-                  <div className="flex justify-between text-[10px] text-text-secondary font-medium">
+                  <div className="flex justify-between text-xs text-text-secondary font-medium">
                     <span>{campaign.spentNrt} NRT Spent</span>
                     <span>{campaign.budgetNrt} NRT Budget</span>
                   </div>
@@ -409,7 +411,7 @@ export default function SpCampaignsView() {
                     </div>
                     <div>
                       <p className="font-semibold text-sm text-text-primary">Stop Campaign</p>
-                      <p className="text-[10px] text-text-secondary">Refunds unspent NRT. Users keep what they earned.</p>
+                      <p className="text-xs text-text-secondary">Refunds unspent NRT. Users keep what they earned.</p>
                     </div>
                   </button>
                 )}
@@ -447,13 +449,13 @@ export default function SpCampaignsView() {
                 <p className="text-sm text-text-secondary leading-relaxed">{confirmDialog.message}</p>
               </div>
               <div className="p-4 pt-0 flex gap-3">
-                <button
+                <Button
                   onClick={() => setConfirmDialog(null)}
                   disabled={isProcessingAction}
-                  className="flex-1 py-2.5 rounded-xl bg-bg-secondary text-text-primary font-semibold hover:bg-glass-border transition-colors disabled:opacity-50"
+                  variant="secondary" className="flex-1"
                 >
                   Cancel
-                </button>
+                </Button>
                 <button
                   onClick={async () => {
                     if (confirmDialog.onConfirm) {

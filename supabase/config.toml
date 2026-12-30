@@ -67,3 +67,7 @@ verify_jwt = false
 
 [functions.crm-worker]
 verify_jwt = false
+
+# Woken by the database every minute; admins sign in for the rest.
+[functions.account-emails]
+verify_jwt = false

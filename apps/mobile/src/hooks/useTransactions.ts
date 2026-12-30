@@ -15,6 +15,7 @@ export interface Transaction {
   tx_type: TransactionType;
   description: string;
   status?: string;
+  is_reported?: boolean;
   created_at: string;
 }
 

@@ -1,7 +1,8 @@
 import ToastHost from '@/components/ui/ToastHost';
 import { GAME_IDS, gameIdProblem, gameAccountError } from '@/lib/gameIds';
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Pressable, ScrollView, TextInput, ActivityIndicator, Modal } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TextInput, ActivityIndicator, Modal } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ChevronLeft, Gamepad2, Plus, Pencil, Trash2, X, Check, Link2, AlertTriangle } from 'lucide-react-native';
@@ -10,6 +11,8 @@ import { useThemeColors, shadows } from '@/theme';
 import { useGamingAccounts, GAMING_PLATFORMS, type GamingPlatform } from '@/hooks/useGamingAccounts';
 import { useToastStore } from '@/stores/useToastStore';
 import BottomSheet from '@/components/ui/BottomSheet';
+import PartnerAccounts from '@/components/PartnerAccounts';
+import { Button, Input } from '@/components/ui/Kit';
 
 const ALL_PLATFORMS = Object.keys(GAMING_PLATFORMS) as GamingPlatform[];
 
@@ -79,7 +82,7 @@ export default function GamingScreen() {
         <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} style={styles.backBtn}>
           <ChevronLeft size={24} color={colors.textPrimary} />
         </Pressable>
-        <Text style={styles.headerTitle}>Gaming Accounts</Text>
+        <Text style={styles.headerTitle}>My Accounts</Text>
         <Pressable accessibilityRole="button" accessibilityLabel="Add" 
           style={styles.addBtn}
           onPress={() => {
@@ -96,6 +99,10 @@ export default function GamingScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.content}>
+        <Text style={styles.infoTitle}>Partners</Text>
+        <Text style={[styles.infoDesc, { marginBottom: 12 }]}>Sign in at the partner once. Nothing to type, and your player ID comes with it.</Text>
+        <PartnerAccounts />
+        <Text style={[styles.infoTitle, { marginTop: 28, marginBottom: 12 }]}>Game IDs</Text>
         <View style={styles.infoBox}>
           <View style={styles.infoIcon}>
             <Gamepad2 size={20} color={colors.accentText} />
@@ -103,7 +110,7 @@ export default function GamingScreen() {
           <View style={styles.infoTextContainer}>
             <Text style={styles.infoTitle}>How it works</Text>
             <Text style={styles.infoDesc}>
-              Link your gaming accounts once and they'll be automatically detected when you join Gaming campaigns.
+              For games on platforms without sign-in. The game confirms your ID the first time you play.
             </Text>
           </View>
         </View>
@@ -113,19 +120,14 @@ export default function GamingScreen() {
         ) : gamingAccounts.length === 0 ? (
           <View style={styles.emptyState}>
             <Gamepad2 size={48} color={colors.textSecondary} style={{ marginBottom: 16 }} />
-            <Text style={styles.emptyTitle}>No Accounts Linked</Text>
-            <Text style={styles.emptyDesc}>Link your PlayStation, Xbox, Steam, etc. to earn NRT on gaming campaigns.</Text>
+            <Text style={styles.emptyTitle}>No game IDs</Text>
+            <Text style={styles.emptyDesc}>Playing on Steam, PlayStation, Xbox or another platform? Add your ID there.</Text>
             
-            <Pressable 
-              style={styles.primaryBtn}
-              onPress={() => {
+            <Button onPress={() => {
                 setSelectedPlatform(availablePlatforms[0]);
                 setUsernameInput('');
                 setShowLinkSheet(true);
-              }}
-            >
-              <Text style={styles.primaryBtnText}>Link Gaming Account</Text>
-            </Pressable>
+              }} style={{ width: '100%' }}>Add game ID</Button>
           </View>
         ) : (
           <View style={styles.listContainer}>
@@ -146,18 +148,17 @@ export default function GamingScreen() {
                       <Text style={styles.platformName}>{meta.label}</Text>
                       <View style={styles.linkedBadge}>
                         <Link2 size={10} color="#22c55e" />
-                        <Text style={styles.linkedText}>Linked</Text>
+                        <Text style={styles.linkedText}>{account.verified ? 'Confirmed' : 'Added'}</Text>
                       </View>
                     </View>
 
                     {isEditing ? (
                       <View style={styles.editRow}>
-                        <TextInput 
+                        <Input 
                           value={editUsername}
                           onChangeText={setEditUsername}
                           placeholder={GAME_IDS[account.platform]?.example}
-                          placeholderTextColor="rgba(255,255,255,0.3)"
-                          style={styles.editInput}
+                          style={{ flex: 1 }}
                           autoFocus
                         />
                         <Pressable accessibilityRole="button" accessibilityLabel="Copy" style={styles.saveAction} onPress={() => gameIdProblem(account.platform, editUsername) ? showToast(GAME_IDS[account.platform].help, 'warning') : handleUpdate(account.id)} disabled={isUpdating}>
@@ -198,7 +199,7 @@ export default function GamingScreen() {
         )}
       </ScrollView>
 
-      <BottomSheet visible={showLinkSheet} onClose={() => setShowLinkSheet(false)} title="Link Account">
+      <BottomSheet visible={showLinkSheet} onClose={() => setShowLinkSheet(false)} title="Add game ID">
         <View style={styles.sheetContent}>
           <Text style={styles.sheetLabel}>Select Platform</Text>
           <View style={styles.platformGrid}>
@@ -224,12 +225,11 @@ export default function GamingScreen() {
           {selectedPlatform && (
             <View style={styles.usernameContainer}>
               <Text style={styles.sheetLabel}>{GAME_IDS[selectedPlatform].label}</Text>
-              <TextInput 
+              <Input 
                 value={usernameInput}
                 onChangeText={setUsernameInput}
                 placeholder={GAME_IDS[selectedPlatform].example}
-                placeholderTextColor="rgba(255,255,255,0.3)"
-                style={styles.sheetInput}
+                
                 autoCapitalize="none"
                 autoCorrect={false}
               />
@@ -237,14 +237,7 @@ export default function GamingScreen() {
             </View>
           )}
 
-          <Pressable 
-            style={[styles.primaryBtn, { marginTop: 24 }, (isLinking || !selectedPlatform || !usernameInput.trim() || !!gameIdProblem(selectedPlatform, usernameInput)) && { opacity: 0.5 }]}
-            disabled={isLinking || !selectedPlatform || !usernameInput.trim() || !!gameIdProblem(selectedPlatform, usernameInput)}
-            onPress={handleLink}
-          >
-            {isLinking ? <ActivityIndicator size="small" color="#fff" /> : <Link2 size={20} color="#fff" />}
-            <Text style={styles.primaryBtnText}>{isLinking ? 'Linking...' : 'Link Account'}</Text>
-          </Pressable>
+          <Button icon={Link2} busy={isLinking} disabled={!selectedPlatform || !usernameInput.trim() || !!gameIdProblem(selectedPlatform, usernameInput)} onPress={handleLink} style={{ width: '100%', marginTop: 24 }}>{isLinking ? 'Linking...' : 'Link Account'}</Button>
         </View>
       </BottomSheet>
 
@@ -258,12 +251,8 @@ export default function GamingScreen() {
             <Text style={styles.modalDesc}>This gaming platform will no longer be detected when joining campaigns.</Text>
             
             <View style={styles.modalBtns}>
-              <Pressable style={styles.modalCancel} onPress={() => setRemovingId(null)} disabled={isUnlinking}>
-                <Text style={styles.modalCancelText}>Cancel</Text>
-              </Pressable>
-              <Pressable style={styles.modalDanger} onPress={handleUnlink} disabled={isUnlinking}>
-                {isUnlinking ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.modalDangerText}>Unlink</Text>}
-              </Pressable>
+              <Button kind="secondary" disabled={isUnlinking} onPress={() => setRemovingId(null)} style={{ flex: 1 }}>Cancel</Button>
+              <Button kind="danger" busy={isUnlinking} onPress={handleUnlink} style={{ flex: 1 }}>Unlink</Button>
             </View>
           </View>
         </View>
@@ -301,7 +290,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
   platformName: { fontSize: 16, fontWeight: 'bold', color: colors.textPrimary },
   linkedBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(34, 197, 94, 0.1)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 14 },
-  linkedText: { fontSize: 10, fontWeight: 'bold', color: colors.green, textTransform: 'uppercase' },
+  linkedText: { fontSize: 12, fontWeight: 'bold', color: colors.green, textTransform: 'uppercase' },
   usernameText: { fontSize: 12, color: colors.textSecondary },
 
   editRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
@@ -314,7 +303,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   actionBtnDanger: { width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(239, 68, 68, 0.1)', alignItems: 'center', justifyContent: 'center' },
 
   sheetContent: { paddingBottom: 20 },
-  sheetLabel: { fontSize: 10, fontWeight: '900', color: colors.textSecondary, textTransform: 'uppercase', marginBottom: 12 },
+  sheetLabel: { fontSize: 12, fontWeight: '900', color: colors.textSecondary, textTransform: 'uppercase', marginBottom: 12 },
   platformGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 24 },
   platformOpt: { width: '48%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder, borderRadius: 20, padding: 12 },
   platformOptActive: { backgroundColor: 'rgba(139, 92, 246, 0.1)', borderColor: colors.accentPrimary },

@@ -1,11 +1,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import * as Clipboard from 'expo-clipboard';
 import { useRouter } from 'expo-router';
 import { useThemeColors, shadows } from '@/theme';
 import { createSigningSecret, getReportingSettings, setBrowserReporting, type ReportingSettings } from '@/lib/partnerReporting';
 import type { ProviderKeyKind } from '@/lib/providerKeys';
 import { useToastStore } from '@/stores/useToastStore';
+import { Input } from '@/components/ui/Kit';
 
 /** Where a service or network owner sets up usage reports from their own server. */
 export default function UsageReportingCard({ kind, id }: { kind: ProviderKeyKind; id: string }) {
@@ -87,7 +89,7 @@ export default function UsageReportingCard({ kind, id }: { kind: ProviderKeyKind
               </View>
               <Text style={styles.text}>Easier to set up, but a user can inflate numbers measured in their own browser. The limit below caps that.</Text>
               <View style={[styles.row, { marginTop: 10 }]}>
-                <TextInput accessibilityLabel="Daily limit in MB" style={styles.input} value={dailyMb} onChangeText={setDailyMb} keyboardType="number-pad" />
+                <Input accessibilityLabel="Daily limit in MB" style={{ width: 90 }} value={dailyMb} onChangeText={setDailyMb} keyboardType="number-pad" />
                 <Text style={[styles.text, { flex: 1 }]}>MB per user per day</Text>
                 <Pressable onPress={saveBrowser} disabled={busy || unchanged} style={{ opacity: busy || unchanged ? 0.4 : 1 }}><Text style={[styles.link, { marginTop: 0 }]}>Save limit</Text></Pressable>
               </View>
@@ -102,7 +104,7 @@ export default function UsageReportingCard({ kind, id }: { kind: ProviderKeyKind
 
 const createStyles = (colors: any) => StyleSheet.create({
   card: { width: '100%', backgroundColor: colors.glass, ...shadows.glass, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 12 },
-  label: { fontSize: 10, fontWeight: 'bold', color: colors.textSecondary, marginBottom: 8 },
+  label: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary, marginBottom: 8 },
   text: { fontSize: 12, lineHeight: 18, color: colors.textSecondary },
   secret: { fontFamily: 'monospace', fontSize: 12, color: colors.textPrimary, backgroundColor: colors.bgSecondary, borderRadius: 16, padding: 10, marginBottom: 6 },
   link: { color: colors.accentText, fontSize: 12, fontWeight: '700', marginTop: 12 },

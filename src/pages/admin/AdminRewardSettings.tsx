@@ -4,6 +4,8 @@ import { Save, Settings, DollarSign, Gift, Users, Clock, Info, Activity } from '
 import { useToastStore } from '@/stores/useToastStore';
 import { supabase } from '@/lib/supabase';
 import { usePageTitle } from '@/hooks/usePageTitle';
+import { Button } from '@/components/ui/Button';
+import { Field, Input, Select } from '@/components/ui/Field';
 
 /** Supabase returns errors instead of throwing them; without this a refused save looks like a success. */
 async function must<T extends { error: any }>(query: PromiseLike<T>): Promise<T> {
@@ -82,14 +84,13 @@ function ReferralTab() {
           <h2 className="text-xl font-bold">Referral Program</h2>
           <p className="text-sm text-text-secondary">Configure the user referral bonus and payout rules</p>
         </div>
-        <button
+        <Button
           onClick={handleSave}
           disabled={saving}
-          className="flex items-center gap-2 px-4 py-2 bg-accent-primary text-white rounded-xl text-sm font-bold shadow-lg shadow-accent-primary/20 hover:opacity-90 transition-opacity disabled:opacity-60"
         >
           {saving ? <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : <Save size={16} />}
           Save Changes
-        </button>
+        </Button>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -102,16 +103,16 @@ function ReferralTab() {
           </div>
 
           <div>
-            <label className="text-xs font-bold text-text-secondary mb-1 block uppercase tracking-wider">NRT Amount</label>
+            <label htmlFor="referral-bonus-nrt" className="field-label">NRT Amount</label>
             <div className="flex items-center gap-3">
-              <input
+              <Input
                 id="referral-bonus-nrt"
                 type="number"
                 min="0"
                 step="0.5"
                 value={referralForm.bonusNrt}
                 onChange={e => setReferralForm(f => ({ ...f, bonusNrt: Number(e.target.value) }))}
-                className="flex-1 bg-bg-secondary border border-glass-border rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-accent-primary"
+                className="flex-1"
               />
               <span className="text-sm font-bold text-text-secondary">NRT</span>
             </div>
@@ -119,7 +120,7 @@ function ReferralTab() {
           </div>
 
           <div>
-            <label className="text-xs font-bold text-text-secondary mb-1 block uppercase tracking-wider">Payout Conditions (Apply all that apply)</label>
+            <label className="field-label">Payout Conditions (Apply all that apply)</label>
             <div className="space-y-2 mt-2">
               <label className="flex items-center gap-2 text-sm text-text-primary cursor-pointer">
                 <input
@@ -178,40 +179,34 @@ function ReferralTab() {
               <p className="text-xs text-text-secondary">When a referred influencer completes tasks, the referrer earns these NRT bonuses.</p>
               
               <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="text-xs font-bold text-text-secondary mb-1 block uppercase tracking-wider">Base Pay</label>
-                  <input aria-label="Base Pay"
+                <Field label="Base Pay">
+                  <Input aria-label="Base Pay"
                     type="number" min="0" step="0.5"
                     value={referralForm.influencerBasePayNrt}
                     onChange={e => setReferralForm(f => ({ ...f, influencerBasePayNrt: Number(e.target.value) }))}
-                    className="w-full bg-bg-secondary border border-glass-border rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-accent-primary"
                   />
-                </div>
-                <div>
-                  <label className="text-xs font-bold text-text-secondary mb-1 block uppercase tracking-wider">24h Bonus</label>
-                  <input aria-label="24h Bonus"
+                </Field>
+                <Field label="24h Bonus">
+                  <Input aria-label="24h Bonus"
                     type="number" min="0" step="0.5"
                     value={referralForm.influencer24hBonusNrt}
                     onChange={e => setReferralForm(f => ({ ...f, influencer24hBonusNrt: Number(e.target.value) }))}
-                    className="w-full bg-bg-secondary border border-glass-border rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-accent-primary"
                   />
-                </div>
-                <div>
-                  <label className="text-xs font-bold text-text-secondary mb-1 block uppercase tracking-wider">7-Day Bonus</label>
-                  <input aria-label="7-Day Bonus"
+                </Field>
+                <Field label="7-Day Bonus">
+                  <Input aria-label="7-Day Bonus"
                     type="number" min="0" step="0.5"
                     value={referralForm.influencer7dBonusNrt}
                     onChange={e => setReferralForm(f => ({ ...f, influencer7dBonusNrt: Number(e.target.value) }))}
-                    className="w-full bg-bg-secondary border border-glass-border rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-accent-primary"
                   />
-                </div>
+                </Field>
               </div>
             </div>
           )}
 
           {/* Live Preview */}
           <div className="bg-amber-500/5 rounded-lg p-3 border border-amber-500/10">
-            <p className="text-[10px] font-bold text-amber-400 uppercase tracking-wider mb-1">Live Preview</p>
+            <p className="text-xs font-bold text-amber-400 uppercase tracking-wider mb-1">Live Preview</p>
             <p className="text-sm text-text-primary font-bold">Standard Bonus: <span className="text-amber-400">{referralForm.bonusNrt} NRT</span></p>
             {referralForm.conditions.includes('influencer_earning_tasks') && (
               <p className="text-sm text-text-primary font-bold mt-1">Influencer Task Bonus: <span className="text-amber-400">{referralForm.influencerBasePayNrt} NRT</span> base</p>
@@ -228,16 +223,16 @@ function ReferralTab() {
           </div>
 
           <div>
-            <label className="text-xs font-bold text-text-secondary mb-1 block uppercase tracking-wider">Max Referrals Per User</label>
+            <label htmlFor="referral-max-per-user" className="field-label">Max Referrals Per User</label>
             <div className="flex items-center gap-3">
-              <input
+              <Input
                 id="referral-max-per-user"
                 type="number"
                 min="0"
                 step="1"
                 value={referralForm.maxReferralsPerUser}
                 onChange={e => setReferralForm(f => ({ ...f, maxReferralsPerUser: Number(e.target.value) }))}
-                className="flex-1 bg-bg-secondary border border-glass-border rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-accent-primary"
+                className="flex-1"
               />
               <span className="text-sm font-bold text-text-secondary">{referralForm.maxReferralsPerUser === 0 ? 'Unlimited' : 'max'}</span>
             </div>
@@ -245,16 +240,16 @@ function ReferralTab() {
           </div>
 
           <div>
-            <label className="text-xs font-bold text-text-secondary mb-1 block uppercase tracking-wider">Cooldown Between Payouts (Days)</label>
+            <label htmlFor="referral-cooldown-days" className="field-label">Cooldown Between Payouts (Days)</label>
             <div className="flex items-center gap-3">
-              <input
+              <Input
                 id="referral-cooldown-days"
                 type="number"
                 min="0"
                 step="1"
                 value={referralForm.cooldownDays}
                 onChange={e => setReferralForm(f => ({ ...f, cooldownDays: Number(e.target.value) }))}
-                className="flex-1 bg-bg-secondary border border-glass-border rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-accent-primary"
+                className="flex-1"
               />
               <span className="text-sm font-bold text-text-secondary">{referralForm.cooldownDays === 0 ? 'Off' : 'days'}</span>
             </div>
@@ -264,8 +259,8 @@ function ReferralTab() {
           <div className="bg-blue-500/5 rounded-lg p-3 border border-blue-500/10 flex gap-2">
             <Info size={14} className="text-blue-400 shrink-0 mt-0.5" />
             <div>
-              <p className="text-[10px] font-bold text-blue-400 uppercase tracking-wider mb-1">Industry Standard</p>
-              <p className="text-[11px] text-text-secondary leading-relaxed">
+              <p className="text-xs font-bold text-blue-400 uppercase tracking-wider mb-1">Industry Standard</p>
+              <p className="text-xs text-text-secondary leading-relaxed">
                 Most referral programs use <strong className="text-text-primary">"First Reward Earned"</strong> as the condition
                 with no hard cap to maximise organic growth. Cooldowns are optional fraud mitigations.
               </p>
@@ -279,7 +274,7 @@ function ReferralTab() {
 
 function RewardTab() {
   const { showToast } = useToastStore();
-  const [form, setForm] = useState({ gbPerNrt: 1, nrtUsdValue: 0.042, spCashbackPct: 5, ispCashbackPct: 3, storeCashbackPct: 5, targetReachCostUsd: 0.10, instantPurchasePrice: 0.005 });
+  const [form, setForm] = useState({ gbPerNrt: 1, nrtUsdValue: 0.042, spCashbackPct: 10, ispCashbackPct: 5, storeCashbackPct: 5, targetReachCostUsd: 0.10, instantPurchasePrice: 0.005 });
   // Saving is possible only once the saved rates were read, so that default numbers never replace them.
   const [loaded, setLoaded] = useState(false);
 
@@ -289,7 +284,7 @@ function RewardTab() {
         const { data: rewards } = await must(supabase.from('kv_settings').select('value').eq('key', 'reward_config').maybeSingle());
         const { data: token } = await must(supabase.from('kv_settings').select('value').eq('key', 'token_config').maybeSingle());
         
-        let initialForm = { gbPerNrt: 1, nrtUsdValue: 0.042, spCashbackPct: 5, ispCashbackPct: 3, storeCashbackPct: 5, targetReachCostUsd: 0.10, instantPurchasePrice: 0.005 };
+        let initialForm = { gbPerNrt: 1, nrtUsdValue: 0.042, spCashbackPct: 10, ispCashbackPct: 5, storeCashbackPct: 5, targetReachCostUsd: 0.10, instantPurchasePrice: 0.005 };
         
         if (rewards?.value) { 
           try { initialForm = { ...initialForm, ...JSON.parse(rewards.value) }; } catch {} 
@@ -342,9 +337,9 @@ function RewardTab() {
           <h2 className="text-xl font-bold">Reward Settings</h2>
           <p className="text-sm text-text-secondary">Configure global platform reward rates</p>
         </div>
-        <button onClick={handleSave} disabled={!loaded} className="flex items-center gap-2 px-4 py-2 bg-accent-primary text-white rounded-xl text-sm font-bold shadow-lg shadow-accent-primary/20 hover:opacity-90 transition-opacity disabled:opacity-50">
+        <Button onClick={handleSave} disabled={!loaded}>
           <Save size={16} /> Save Changes
-        </button>
+        </Button>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -352,21 +347,21 @@ function RewardTab() {
           <h3 className="font-bold border-b border-glass-border pb-3">Data to NRT Rate</h3>
           
           <div>
-            <label className="text-xs font-bold text-text-secondary mb-1 block uppercase tracking-wider">GB per NRT</label>
+            <label htmlFor="admin-reward-settings-gb-per-nrt" className="field-label">GB per NRT</label>
             <div className="flex items-center gap-3">
-              <input aria-label="GB per NRT" type="number" value={form.gbPerNrt} onChange={e => setForm({ ...form, gbPerNrt: Number(e.target.value) })}
-                className="flex-1 bg-bg-secondary border border-glass-border rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-accent-primary" />
+              <Input id="admin-reward-settings-gb-per-nrt" aria-label="GB per NRT" type="number" value={form.gbPerNrt} onChange={e => setForm({ ...form, gbPerNrt: Number(e.target.value) })}
+                className="flex-1" />
               <span className="text-sm font-bold text-text-secondary">GB = 1 NRT</span>
             </div>
             <p className="text-xs text-text-secondary mt-1">Amount of data consumed to earn 1 NRT.</p>
           </div>
 
           <div>
-            <label className="text-xs font-bold text-text-secondary mb-1 block uppercase tracking-wider">NRT Base USD Value (Reference)</label>
+            <label htmlFor="admin-reward-settings-nrt-base-usd-value-referen" className="field-label">NRT Base USD Value (Reference)</label>
             <div className="flex items-center gap-3">
               <span className="text-sm font-bold text-text-secondary">1 NRT = $</span>
-              <input aria-label="1 NRT = $" type="number" step="0.001" value={form.nrtUsdValue} onChange={e => setForm({ ...form, nrtUsdValue: Number(e.target.value) })}
-                className="flex-1 bg-bg-secondary border border-glass-border rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-accent-primary" />
+              <Input id="admin-reward-settings-nrt-base-usd-value-referen" aria-label="1 NRT = $" type="number" step="0.001" value={form.nrtUsdValue} onChange={e => setForm({ ...form, nrtUsdValue: Number(e.target.value) })}
+                className="flex-1" />
             </div>
             <p className="text-xs text-text-secondary mt-1">Global reference value for earnings display.</p>
           </div>
@@ -376,18 +371,18 @@ function RewardTab() {
           <h3 className="font-bold border-b border-glass-border pb-3">Instant Purchase Settlement</h3>
           
           <div>
-            <label className="text-xs font-bold text-text-secondary mb-1 block uppercase tracking-wider">Instant Purchase Price (USD)</label>
+            <label htmlFor="admin-reward-settings-instant-purchase-price-usd" className="field-label">Instant Purchase Price (USD)</label>
             <div className="flex items-center gap-3">
               <span className="text-sm font-bold text-text-secondary">1 NRT = $</span>
-              <input aria-label="1 NRT = $" type="number" step="0.0001" value={(form as any).instantPurchasePrice ?? ''} onChange={e => setForm({ ...form, instantPurchasePrice: Number(e.target.value) } as any)}
-                className="flex-1 bg-bg-secondary border border-glass-border rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-accent-primary" />
+              <Input id="admin-reward-settings-instant-purchase-price-usd" aria-label="1 NRT = $" type="number" step="0.0001" value={(form as any).instantPurchasePrice ?? ''} onChange={e => setForm({ ...form, instantPurchasePrice: Number(e.target.value) } as any)}
+                className="flex-1" />
             </div>
             <p className="text-xs text-text-secondary mt-1">The actual rate used for the user side "Instant Purchase" flow.</p>
           </div>
 
           <div className="pt-2">
             <div className="bg-accent-primary/5 rounded-lg p-3 border border-accent-primary/10">
-              <p className="text-[10px] font-bold text-accent-primary uppercase tracking-wider mb-1">Live Preview</p>
+              <p className="text-xs font-bold text-accent-primary uppercase tracking-wider mb-1">Live Preview</p>
               <p className="text-sm text-text-primary font-bold">$100.00 USD ≈ {((100 / (form as any).instantPurchasePrice)).toLocaleString(undefined, { maximumFractionDigits: 2 })} NRT</p>
             </div>
           </div>
@@ -397,30 +392,30 @@ function RewardTab() {
           <h3 className="font-bold border-b border-glass-border pb-3">Cashback / Revenue Share</h3>
           
           <div>
-            <label className="text-xs font-bold text-text-secondary mb-1 block uppercase tracking-wider">SP Cashback %</label>
+            <label htmlFor="admin-reward-settings-sp-cashback" className="field-label">SP Cashback %</label>
             <div className="flex items-center gap-3">
-              <input aria-label="SP Cashback %" type="number" value={form.spCashbackPct} onChange={e => setForm({ ...form, spCashbackPct: Number(e.target.value) })}
-                className="flex-1 bg-bg-secondary border border-glass-border rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-accent-primary" />
+              <Input id="admin-reward-settings-sp-cashback" aria-label="SP Cashback %" type="number" value={form.spCashbackPct} onChange={e => setForm({ ...form, spCashbackPct: Number(e.target.value) })}
+                className="flex-1" />
               <span className="text-sm font-bold text-text-secondary">%</span>
             </div>
             <p className="text-xs text-text-secondary mt-1">Percentage of NRT earned by users returned to SP.</p>
           </div>
 
           <div>
-            <label className="text-xs font-bold text-text-secondary mb-1 block uppercase tracking-wider">ISP Cashback %</label>
+            <label htmlFor="admin-reward-settings-isp-cashback" className="field-label">ISP Cashback %</label>
             <div className="flex items-center gap-3">
-              <input aria-label="ISP Cashback %" type="number" value={form.ispCashbackPct} onChange={e => setForm({ ...form, ispCashbackPct: Number(e.target.value) })}
-                className="flex-1 bg-bg-secondary border border-glass-border rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-accent-primary" />
+              <Input id="admin-reward-settings-isp-cashback" aria-label="ISP Cashback %" type="number" value={form.ispCashbackPct} onChange={e => setForm({ ...form, ispCashbackPct: Number(e.target.value) })}
+                className="flex-1" />
               <span className="text-sm font-bold text-text-secondary">%</span>
             </div>
             <p className="text-xs text-text-secondary mt-1">Percentage of NRT earned by users returned to ISP.</p>
           </div>
 
           <div>
-            <label className="text-xs font-bold text-text-secondary mb-1 block uppercase tracking-wider">Store/Platform Cashback %</label>
+            <label htmlFor="admin-reward-settings-store-platform-cashback" className="field-label">Store/Platform Cashback %</label>
             <div className="flex items-center gap-3">
-              <input aria-label="Store/Platform Cashback %" type="number" value={form.storeCashbackPct} onChange={e => setForm({ ...form, storeCashbackPct: Number(e.target.value) })}
-                className="flex-1 bg-bg-secondary border border-glass-border rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-accent-primary" />
+              <Input id="admin-reward-settings-store-platform-cashback" aria-label="Store/Platform Cashback %" type="number" value={form.storeCashbackPct} onChange={e => setForm({ ...form, storeCashbackPct: Number(e.target.value) })}
+                className="flex-1" />
               <span className="text-sm font-bold text-text-secondary">%</span>
             </div>
             <p className="text-xs text-text-secondary mt-1">Percentage of NRT returned to integrating Store platforms (e.g. PlayStation, Steam).</p>
@@ -431,20 +426,20 @@ function RewardTab() {
           <h3 className="font-bold border-b border-glass-border pb-3">Network Health Score (NHS)</h3>
           
           <div>
-            <label className="text-xs font-bold text-text-secondary mb-1 block uppercase tracking-wider">Base NHS Multiplier</label>
+            <label htmlFor="admin-reward-settings-base-nhs-multiplier" className="field-label">Base NHS Multiplier</label>
             <div className="flex items-center gap-3">
-              <input aria-label="Base NHS Multiplier" type="number" step="0.1" value={(form as any).nhsMultiplier || 1.0} onChange={e => setForm({ ...form, nhsMultiplier: Number(e.target.value) } as any)}
-                className="flex-1 bg-bg-secondary border border-glass-border rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-accent-primary" />
+              <Input id="admin-reward-settings-base-nhs-multiplier" aria-label="Base NHS Multiplier" type="number" step="0.1" value={(form as any).nhsMultiplier || 1.0} onChange={e => setForm({ ...form, nhsMultiplier: Number(e.target.value) } as any)}
+                className="flex-1" />
               <span className="text-sm font-bold text-text-secondary">x</span>
             </div>
             <p className="text-xs text-text-secondary mt-1">Manual scaling factor for global rewards. 1.0 is neutral.</p>
           </div>
 
           <div>
-            <label className="text-xs font-bold text-text-secondary mb-1 block uppercase tracking-wider">Target NHS Score</label>
+            <label htmlFor="admin-reward-settings-target-nhs-score" className="field-label">Target NHS Score</label>
             <div className="flex items-center gap-3">
-              <input aria-label="Target NHS Score" type="number" value={(form as any).targetNhsScore || 65} onChange={e => setForm({ ...form, targetNhsScore: Number(e.target.value) } as any)}
-                className="flex-1 bg-bg-secondary border border-glass-border rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-accent-primary" />
+              <Input id="admin-reward-settings-target-nhs-score" aria-label="Target NHS Score" type="number" value={(form as any).targetNhsScore || 65} onChange={e => setForm({ ...form, targetNhsScore: Number(e.target.value) } as any)}
+                className="flex-1" />
               <span className="text-sm font-bold text-text-secondary">/ 100</span>
             </div>
             <p className="text-xs text-text-secondary mt-1">Desired ecosystem health score. Impacts dynamic inflation.</p>
@@ -452,8 +447,8 @@ function RewardTab() {
 
           <div className="pt-2">
             <div className="bg-blue-500/5 rounded-lg p-3 border border-blue-500/10">
-              <p className="text-[10px] font-bold text-blue-400 uppercase tracking-wider mb-1">Calculation Logic</p>
-              <p className="text-[11px] text-text-secondary leading-relaxed">
+              <p className="text-xs font-bold text-blue-400 uppercase tracking-wider mb-1">Calculation Logic</p>
+              <p className="text-xs text-text-secondary leading-relaxed">
                 NRT Earned = (Data GB / Rate) × <span className="text-blue-400 font-bold">{ (form as any).nhsMultiplier || 1.0 }</span>
                 <br/>
                 <span>Higher multipliers encourage usage during periods of high demand.</span>
@@ -466,19 +461,19 @@ function RewardTab() {
           <h3 className="font-bold border-b border-glass-border pb-3">Campaign Reach Strategy</h3>
           
           <div>
-            <label className="text-xs font-bold text-text-secondary mb-1 block uppercase tracking-wider">Target User Incentive (USD)</label>
+            <label htmlFor="admin-reward-settings-target-user-incentive-usd" className="field-label">Target User Incentive (USD)</label>
             <div className="flex items-center gap-3">
               <span className="text-sm font-bold text-text-secondary">$</span>
-              <input aria-label="Target User Incentive (USD)" type="number" step="0.01" value={form.targetReachCostUsd} onChange={e => setForm({ ...form, targetReachCostUsd: Number(e.target.value) })}
-                className="flex-1 bg-bg-secondary border border-glass-border rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-accent-primary" />
+              <Input id="admin-reward-settings-target-user-incentive-usd" aria-label="Target User Incentive (USD)" type="number" step="0.01" value={form.targetReachCostUsd} onChange={e => setForm({ ...form, targetReachCostUsd: Number(e.target.value) })}
+                className="flex-1" />
             </div>
             <p className="text-xs text-text-secondary mt-1">Average reward value given to a user to count as 1 "reach".</p>
           </div>
 
           <div className="pt-2">
             <div className="bg-emerald-500/5 rounded-lg p-3 border border-emerald-500/10">
-              <p className="text-[10px] font-bold text-emerald-400 uppercase tracking-wider mb-1">Reach Calculation Logic</p>
-              <p className="text-[11px] text-text-secondary leading-relaxed">
+              <p className="text-xs font-bold text-emerald-400 uppercase tracking-wider mb-1">Reach Calculation Logic</p>
+              <p className="text-xs text-text-secondary leading-relaxed">
                 Estimated Reach = (Budget NRT × NRT Price) / <span className="text-emerald-400 font-bold">${form.targetReachCostUsd}</span>
                 <br/>
                 <span>This helps SPs estimate how many users they can incentivize with their budget.</span>
@@ -539,9 +534,9 @@ function FeesTab() {
           <h2 className="text-xl font-bold">Processing Fees</h2>
           <p className="text-sm text-text-secondary">Configure flat and percentage-based fees</p>
         </div>
-        <button onClick={handleSave} className="flex items-center gap-2 px-4 py-2 bg-accent-primary text-white rounded-xl text-sm font-bold shadow-lg shadow-accent-primary/20 hover:opacity-90 transition-opacity">
+        <Button onClick={handleSave}>
           <Save size={16} /> Save Changes
-        </button>
+        </Button>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -550,26 +545,25 @@ function FeesTab() {
             <h3 className="font-bold border-b border-glass-border pb-3">{fee.type} Fee</h3>
             
             <div className="flex gap-4">
-              <div className="flex-1">
-                <label className="text-xs font-bold text-text-secondary mb-1 block uppercase tracking-wider">Fee Type</label>
-                <select aria-label="Fee Type" value={fee.feeType} onChange={e => {
+              <Field label="Fee Type" className="flex-1">
+                <Select aria-label="Fee Type" value={fee.feeType} onChange={e => {
                   const newFees = [...fees];
                   newFees[i].feeType = e.target.value as 'flat' | 'percent';
                   setFees(newFees);
-                }} className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-2.5 text-sm outline-none">
+                }}>
                   <option value="percent">Percentage (%)</option>
                   <option value="flat">Flat Rate (NRT)</option>
-                </select>
-              </div>
+                </Select>
+              </Field>
 
               <div className="flex-1">
-                <label className="text-xs font-bold text-text-secondary mb-1 block uppercase tracking-wider">Amount / Rate</label>
+                <label className="field-label">Amount / Rate</label>
                 <div className="flex items-center gap-3">
-                  <input aria-label="Amount / Rate" type="number" step={fee.feeType === 'percent' ? '0.1' : '1'} value={fee.value} onChange={e => {
+                  <Input aria-label="Amount / Rate" type="number" step={fee.feeType === 'percent' ? '0.1' : '1'} value={fee.value} onChange={e => {
                     const newFees = [...fees];
                     newFees[i].value = Number(e.target.value);
                     setFees(newFees);
-                  }} className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-accent-primary" />
+                  }} />
                   <span className="font-bold text-text-secondary text-sm">{fee.feeType === 'percent' ? '%' : 'NRT'}</span>
                 </div>
               </div>
@@ -584,9 +578,9 @@ function FeesTab() {
         <div className="bg-bg-card border border-glass-border rounded-xl p-5 space-y-4">
           <h4 className="font-bold border-b border-glass-border pb-3">Placement Fee</h4>
           <div>
-            <label className="text-xs font-bold text-text-secondary mb-1 block uppercase tracking-wider">Fee (NRT)</label>
+            <label htmlFor="admin-reward-settings-fee-nrt" className="field-label">Fee (NRT)</label>
             <div className="flex items-center gap-3">
-              <input aria-label="Fee (NRT)" type="number" step="1" value={featuredConfig.feeNrt} onChange={e => setFeaturedConfig(f => ({ ...f, feeNrt: Number(e.target.value) }))} className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-accent-primary" />
+              <Input id="admin-reward-settings-fee-nrt" aria-label="Fee (NRT)" type="number" step="1" value={featuredConfig.feeNrt} onChange={e => setFeaturedConfig(f => ({ ...f, feeNrt: Number(e.target.value) }))} />
             </div>
             <p className="text-xs text-text-secondary mt-1">Cost to feature a campaign.</p>
           </div>
@@ -595,9 +589,9 @@ function FeesTab() {
         <div className="bg-bg-card border border-glass-border rounded-xl p-5 space-y-4">
           <h4 className="font-bold border-b border-glass-border pb-3">Duration</h4>
           <div>
-            <label className="text-xs font-bold text-text-secondary mb-1 block uppercase tracking-wider">Days</label>
+            <label htmlFor="admin-reward-settings-days" className="field-label">Days</label>
             <div className="flex items-center gap-3">
-              <input aria-label="Days" type="number" step="1" value={featuredConfig.durationDays} onChange={e => setFeaturedConfig(f => ({ ...f, durationDays: Number(e.target.value) }))} className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-accent-primary" />
+              <Input id="admin-reward-settings-days" aria-label="Days" type="number" step="1" value={featuredConfig.durationDays} onChange={e => setFeaturedConfig(f => ({ ...f, durationDays: Number(e.target.value) }))} />
             </div>
             <p className="text-xs text-text-secondary mt-1">How long the campaign stays featured.</p>
           </div>
@@ -606,9 +600,9 @@ function FeesTab() {
         <div className="bg-bg-card border border-glass-border rounded-xl p-5 space-y-4">
           <h4 className="font-bold border-b border-glass-border pb-3">Max Slots</h4>
           <div>
-            <label className="text-xs font-bold text-text-secondary mb-1 block uppercase tracking-wider">Slots</label>
+            <label htmlFor="admin-reward-settings-slots" className="field-label">Slots</label>
             <div className="flex items-center gap-3">
-              <input aria-label="Slots" type="number" step="1" value={featuredConfig.maxFeaturedSlots} onChange={e => setFeaturedConfig(f => ({ ...f, maxFeaturedSlots: Number(e.target.value) }))} className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-accent-primary" />
+              <Input id="admin-reward-settings-slots" aria-label="Slots" type="number" step="1" value={featuredConfig.maxFeaturedSlots} onChange={e => setFeaturedConfig(f => ({ ...f, maxFeaturedSlots: Number(e.target.value) }))} />
             </div>
             <p className="text-xs text-text-secondary mt-1">Max number of featured campaigns active at once.</p>
           </div>
@@ -690,14 +684,13 @@ function CategoryLimitsTab() {
           <h2 className="text-xl font-bold">Category Limits</h2>
           <p className="text-sm text-text-secondary">How much use earns, per user and campaign, for every service and network category</p>
         </div>
-        <button
+        <Button
           onClick={handleSave}
           disabled={saving || !limits}
-          className="flex items-center gap-2 px-4 py-2 bg-accent-primary text-white rounded-xl text-sm font-bold shadow-lg shadow-accent-primary/20 hover:opacity-90 transition-opacity disabled:opacity-60"
         >
           {saving ? <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : <Save size={16} />}
           Save Changes
-        </button>
+        </Button>
       </div>
 
       <div className="bg-bg-card border border-glass-border rounded-xl overflow-x-auto">
@@ -719,11 +712,11 @@ function CategoryLimitsTab() {
                 </td>
                 {LIMIT_FIELDS.map(([field, name]) => (
                   <td key={field} className="p-3">
-                    <input
+                    <Input
                       type="number" step="any" min="0" aria-label={`${label}: ${name}`}
                       value={limits[category][field]}
                       onChange={e => { const v = e.target.value; setLimits(l => l && ({ ...l, [category]: { ...l[category], [field]: v } })); }}
-                      className="w-24 bg-bg-secondary border border-glass-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-accent-primary"
+                      className="w-24"
                     />
                   </td>
                 ))}
@@ -735,8 +728,8 @@ function CategoryLimitsTab() {
 
       <label className="flex flex-wrap items-center gap-3 text-sm">
         <span className="font-bold">Impossible speed (MB/s)</span>
-        <input aria-label="Impossible speed (MB/s)" type="number" step="any" min="0" value={maxSpeed} onChange={e => setMaxSpeed(e.target.value)}
-          className="w-24 bg-bg-secondary border border-glass-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-accent-primary" />
+        <Input aria-label="Impossible speed (MB/s)" type="number" step="any" min="0" value={maxSpeed} onChange={e => setMaxSpeed(e.target.value)}
+          className="w-24" />
         <span className="text-xs text-text-secondary">Use reported faster than this is refused and flagged.</span>
       </label>
 

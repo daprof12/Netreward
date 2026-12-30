@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { Search, Filter, Clock, User, Shield, Info, ArrowRight, Calendar } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useToastStore } from '@/stores/useToastStore';
+import { Input, Select } from '@/components/ui/Field';
 
 interface AuditLog {
   id: string;
@@ -91,18 +92,17 @@ export default function AdminAudit() {
       <div className="flex flex-col md:flex-row gap-4">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" size={16} />
-          <input 
+          <Input 
             value={search}
             onChange={e => setSearch(e.target.value)}
             placeholder="Search by action, resource, or admin..."
-            className="w-full bg-bg-card border border-glass-border rounded-xl pl-10 pr-4 py-2 text-sm focus:outline-none focus:border-accent-primary"
+            className="pl-10 pr-4"
           />
         </div>
         <div className="flex gap-2">
-          <select aria-label="Action"
+          <Select aria-label="Action"
             value={filterAction}
             onChange={e => setFilterAction(e.target.value)}
-            className="bg-bg-card border border-glass-border rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-accent-primary"
           >
             <option value="all">All Actions</option>
             <option value="kyc_submissions">KYC Reviews</option>
@@ -110,7 +110,7 @@ export default function AdminAudit() {
             <option value="users">Users</option>
             <option value="withdrawal_requests">Withdrawals</option>
             <option value="delete">Deletions</option>
-          </select>
+          </Select>
           <button aria-label="Refresh" onClick={fetchLogs} className="p-2 bg-bg-card border border-glass-border rounded-xl hover:bg-bg-secondary transition-colors">
             <Clock size={18} className="text-text-secondary" />
           </button>
@@ -122,11 +122,11 @@ export default function AdminAudit() {
           <table className="w-full text-left text-sm border-collapse">
             <thead>
               <tr className="bg-bg-secondary/50 border-b border-glass-border">
-                <th className="px-6 py-4 font-bold text-text-secondary uppercase tracking-wider text-[10px]">Timestamp</th>
-                <th className="px-6 py-4 font-bold text-text-secondary uppercase tracking-wider text-[10px]">Admin</th>
-                <th className="px-6 py-4 font-bold text-text-secondary uppercase tracking-wider text-[10px]">Action</th>
-                <th className="px-6 py-4 font-bold text-text-secondary uppercase tracking-wider text-[10px]">Resource</th>
-                <th className="px-6 py-4 font-bold text-text-secondary uppercase tracking-wider text-[10px]">Details</th>
+                <th className="px-6 py-4 font-bold text-text-secondary uppercase tracking-wider text-xs">Timestamp</th>
+                <th className="px-6 py-4 font-bold text-text-secondary uppercase tracking-wider text-xs">Admin</th>
+                <th className="px-6 py-4 font-bold text-text-secondary uppercase tracking-wider text-xs">Action</th>
+                <th className="px-6 py-4 font-bold text-text-secondary uppercase tracking-wider text-xs">Resource</th>
+                <th className="px-6 py-4 font-bold text-text-secondary uppercase tracking-wider text-xs">Details</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-glass-border">
@@ -135,22 +135,22 @@ export default function AdminAudit() {
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="flex flex-col">
                       <span className="font-medium">{new Date(log.created_at).toLocaleDateString()}</span>
-                      <span className="text-[10px] text-text-secondary">{new Date(log.created_at).toLocaleTimeString()}</span>
+                      <span className="text-xs text-text-secondary">{new Date(log.created_at).toLocaleTimeString()}</span>
                     </div>
                   </td>
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-2">
-                      <div className="w-7 h-7 rounded-full bg-accent-primary/10 flex items-center justify-center text-accent-primary text-[10px] font-bold">
+                      <div className="w-7 h-7 rounded-full bg-accent-primary/10 flex items-center justify-center text-accent-primary text-xs font-bold">
                         {log.admin?.display_name?.[0] || 'A'}
                       </div>
                       <div className="flex flex-col">
                         <span className="font-semibold text-text-primary">{log.admin?.display_name || 'Admin'}</span>
-                        <span className="text-[10px] text-text-secondary">{log.admin?.email}</span>
+                        <span className="text-xs text-text-secondary">{log.admin?.email}</span>
                       </div>
                     </div>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
-                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                    <span className={`px-2 py-0.5 rounded-full text-xs font-black uppercase ${
                       log.action.includes('approve') ? 'bg-green-500/10 text-green-500' :
                       log.action.includes('reject') ? 'bg-red-500/10 text-red-500' :
                       'bg-accent-primary/10 text-accent-primary'

@@ -11,6 +11,9 @@ import { useSupportTickets } from '@/hooks/useSupportTickets';
 import { useToastStore } from '@/stores/useToastStore';
 import { Skeleton } from '@/components/ui/skeleton';
 import { usePageTitle } from '@/hooks/usePageTitle';
+import { Loaded } from '@/components/ServerNotice';
+import { Button } from '@/components/ui/Button';
+import { Input, Select } from '@/components/ui/Field';
 
 const supportSchema = z.object({
   category: z.string().min(1, 'Please select a category'),
@@ -132,11 +135,11 @@ export default function Support() {
             <h3 className="font-semibold text-lg mt-6">Your Tickets</h3>
             
             {tickets.length === 0 ? (
-              <div className="glass rounded-xl border border-glass-border p-8 text-center">
+              <Loaded of="support_tickets"><div className="glass rounded-xl border border-glass-border p-8 text-center">
                 <Inbox size={32} className="mx-auto mb-3 text-text-secondary opacity-20" />
                 <p className="text-sm text-text-secondary">No support tickets yet</p>
                 <p className="text-xs text-text-secondary mt-1">Tap + to create your first ticket</p>
-              </div>
+              </div></Loaded>
             ) : (
               tickets.map((ticket, i) => {
                 const statusLabel = ticket.status === 'open' ? 'Open' : 
@@ -163,16 +166,15 @@ export default function Support() {
                       <div className="mt-3 pt-3 border-t border-glass-border space-y-2 cursor-default" onClick={e => e.stopPropagation()}>
                         {ticket.messages.map(m => (
                           <div key={m.id} className={`p-3 rounded-xl text-sm ${m.is_admin ? 'bg-accent-primary/10 text-text-primary' : 'bg-bg-secondary text-text-secondary'}`}>
-                            <p className="text-[10px] font-bold mb-1">{m.is_admin ? 'Support' : 'You'}</p>
+                            <p className="text-xs font-bold mb-1">{m.is_admin ? 'Support' : 'You'}</p>
                             <p className="whitespace-pre-wrap break-words">{m.message}</p>
                           </div>
                         ))}
                         {ticket.status !== 'resolved' && ticket.status !== 'closed' && (
                           <div className="flex gap-2">
-                            <input value={reply} onChange={e => setReply(e.target.value)} placeholder="Write a reply..." maxLength={2000}
-                              className="flex-1 min-w-0 bg-bg-secondary border border-glass-border rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-accent-primary" />
-                            <button onClick={() => sendReply(ticket.id)} disabled={!reply.trim() || isReplying}
-                              className="px-4 py-2 rounded-xl bg-accent-primary text-primary-foreground text-sm font-bold disabled:opacity-50">Send</button>
+                            <Input value={reply} onChange={e => setReply(e.target.value)} placeholder="Write a reply..." maxLength={2000}
+                              className="flex-1 min-w-0" />
+                            <Button onClick={() => sendReply(ticket.id)} disabled={!reply.trim() || isReplying}>Send</Button>
                           </div>
                         )}
                       </div>
@@ -193,17 +195,16 @@ export default function Support() {
             <h3 className="font-semibold text-lg mb-4">Create New Ticket</h3>
             <form className="space-y-4" onSubmit={handleSubmit(onSubmit)}>
               <div>
-                <label className="block text-sm font-medium text-text-secondary mb-1">Category</label>
-                <select aria-label="Category" 
+                <label htmlFor="support-category" className="field-label">Category</label>
+                <Select id="support-category" aria-label="Category" 
                   {...register('category')}
-                  className="w-full bg-bg-secondary border border-glass-border rounded-xl p-3 text-text-primary outline-none focus:border-accent-primary appearance-none"
                 >
                   <option value="Rewards & Earnings">Rewards & Earnings</option>
                   <option value="Device Connection">Device Connection</option>
                   <option value="Account Settings">Account Settings</option>
                   <option value="P2P Dispute">P2P Dispute</option>
                   <option value="Other">Other</option>
-                </select>
+                </Select>
                 {errors.category && (
                   <p className="text-red-500 text-xs mt-1 flex items-center gap-1">
                     <AlertCircle size={12} /> {errors.category.message}
@@ -212,8 +213,8 @@ export default function Support() {
               </div>
               
               <div>
-                <label className="block text-sm font-medium text-text-secondary mb-1">Subject</label>
-                <input aria-label="Subject" 
+                <label htmlFor="support-subject" className="field-label">Subject</label>
+                <input id="support-subject" aria-label="Subject" 
                   type="text" 
                   placeholder="Brief summary of your issue"
                   {...register('subject')}
@@ -227,8 +228,8 @@ export default function Support() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-text-secondary mb-1">Description</label>
-                <textarea aria-label="Description" 
+                <label htmlFor="support-description" className="field-label">Description</label>
+                <textarea id="support-description" aria-label="Description" 
                   placeholder="Please provide as much detail as possible..."
                   rows={5}
                   {...register('description')}
@@ -242,24 +243,24 @@ export default function Support() {
               </div>
 
               <div className="flex gap-3 pt-4">
-                <button 
+                <Button 
                   type="button"
                   onClick={() => {
                     reset();
                     setView('list');
                   }}
-                  className="flex-1 bg-bg-secondary text-text-primary font-semibold py-3.5 rounded-xl border border-glass-border"
+                  variant="secondary" className="flex-1"
                 >
                   Cancel
-                </button>
-                <button 
+                </Button>
+                <Button 
                   type="submit"
                   disabled={isCreating}
-                  className="flex-1 flex items-center justify-center gap-2 bg-accent-primary text-primary-foreground font-semibold py-3.5 rounded-xl shadow-lg shadow-accent-primary/20 disabled:opacity-50"
+                  className="flex-1"
                 >
                   {isCreating ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
                   {isCreating ? 'Submitting...' : 'Submit'}
-                </button>
+                </Button>
               </div>
             </form>
           </motion.div>

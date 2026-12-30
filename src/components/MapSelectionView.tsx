@@ -7,6 +7,8 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
 import { type TargetLocation } from '@/stores/useSpStore';
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Field';
 
 interface MapSelectionModalProps {
   isOpen: boolean;
@@ -58,7 +60,7 @@ export default function MapSelectionModal({ isOpen, onClose, onSave, initialLoca
   const [hoveredLoc, setHoveredLoc] = useState<string | null>(null);
   const [mapCenter, setMapCenter] = useState<[number, number] | null>(null);
   
-  const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Load initial locations
   useEffect(() => {
@@ -167,12 +169,12 @@ export default function MapSelectionModal({ isOpen, onClose, onSave, initialLoca
             {/* Search Input */}
             <div className="relative">
               <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" />
-              <input 
+              <Input 
                 type="text" 
                 value={searchInput}
                 onChange={e => setSearchInput(e.target.value)}
                 placeholder="Search country, state, city..."
-                className="w-full bg-bg-primary border border-glass-border rounded-xl pl-9 pr-4 py-2.5 text-sm focus:outline-none focus:border-accent-primary transition-colors"
+                className="pl-9 pr-4"
               />
               {isSearching && (
                 <div className="absolute right-3 top-1/2 -translate-y-1/2">
@@ -207,12 +209,12 @@ export default function MapSelectionModal({ isOpen, onClose, onSave, initialLoca
             {/* Radius Slider */}
             <div className="bg-bg-primary p-3 rounded-xl border border-glass-border">
               <div className="flex justify-between items-center mb-2">
-                <label className="text-xs font-bold text-text-secondary uppercase">Capture Radius</label>
+                <label htmlFor="map-selection-view-capture-radius" className="field-label !mb-0">Capture Radius</label>
                 <span className="text-xs font-bold text-accent-primary bg-accent-primary/10 px-2 py-0.5 rounded-full">
                   {activeRadius} km
                 </span>
               </div>
-              <input 
+              <input id="map-selection-view-capture-radius" 
                 type="range" 
                 min="1" 
                 max="1000" 
@@ -225,7 +227,7 @@ export default function MapSelectionModal({ isOpen, onClose, onSave, initialLoca
                 }}
                 className="w-full accent-accent-primary h-1.5 bg-bg-secondary rounded-lg appearance-none cursor-pointer"
               />
-              <div className="flex justify-between text-[10px] text-text-secondary mt-1">
+              <div className="flex justify-between text-xs text-text-secondary mt-1">
                 <span>1km</span>
                 <span>1,000km</span>
               </div>
@@ -261,8 +263,8 @@ export default function MapSelectionModal({ isOpen, onClose, onSave, initialLoca
                           </div>
                           <div className="truncate">
                             <p className="text-sm font-semibold truncate text-text-primary">{loc.name.split(',')[0]}</p>
-                            <p className="text-[10px] text-text-secondary truncate">{loc.name}</p>
-                            <p className="text-[10px] text-accent-primary mt-0.5">Radius: {loc.radiusKm}km</p>
+                            <p className="text-xs text-text-secondary truncate">{loc.name}</p>
+                            <p className="text-xs text-accent-primary mt-0.5">Radius: {loc.radiusKm}km</p>
                           </div>
                         </div>
                         <button aria-label="Close" 
@@ -283,12 +285,12 @@ export default function MapSelectionModal({ isOpen, onClose, onSave, initialLoca
           </div>
 
           <div className="p-4 border-t border-glass-border bg-bg-primary">
-            <button 
+            <Button 
               onClick={handleSave}
-              className="w-full py-3 bg-accent-primary text-primary-foreground rounded-xl font-bold text-sm shadow-lg shadow-accent-primary/20 hover:opacity-90 active:scale-95 transition-all flex items-center justify-center gap-2"
+              className="w-full"
             >
               <CheckCircle2 size={16} /> Confirm Audience Area
-            </button>
+            </Button>
           </div>
         </div>
         )}

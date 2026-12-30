@@ -10,6 +10,8 @@ import { Loader2 } from 'lucide-react';
 import { useSpStore } from '@/stores/useSpStore';
 import { useIspStore } from '@/stores/useIspStore';
 import { usePageTitle } from '@/hooks/usePageTitle';
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Field';
 
 export default function ProfileSettings() {
   usePageTitle('Profile');
@@ -268,14 +270,14 @@ export default function ProfileSettings() {
           {activeTab === 'profile' ? (
             <form onSubmit={handleSaveProfile} className="space-y-4">
               <div className="space-y-1.5">
-                <label className="text-sm font-medium text-text-secondary ml-1">
+                <label htmlFor="profile-settings" className="field-label">
                   {role === 'sp' || role === 'isp' ? 'Company / Merchant Name' : 'Display Name'}
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                     <User size={18} className="text-text-secondary" />
                   </div>
-                  <input 
+                  <input id="profile-settings" 
                     type="text" 
                     value={displayName}
                     onChange={e => setDisplayName(e.target.value)}
@@ -319,104 +321,104 @@ export default function ProfileSettings() {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-sm font-medium text-text-secondary ml-1">Email Address</label>
+                <label htmlFor="profile-settings-email-address" className="field-label">Email Address</label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                     <Mail size={18} className="text-text-secondary" />
                   </div>
-                  <input aria-label="Email Address" 
+                  <Input id="profile-settings-email-address" aria-label="Email Address" 
                     type="email" 
                     value={user?.email || ''}
                     readOnly
-                    className="w-full bg-bg-secondary/50 border border-glass-border rounded-xl py-3.5 pl-11 pr-4 text-text-secondary cursor-not-allowed"
+                    className="bg-bg-secondary/50 pl-11 pr-4 text-text-secondary cursor-not-allowed"
                   />
                 </div>
                 <p className="text-xs text-accent-primary ml-1">Contact support to change email</p>
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-sm font-medium text-text-secondary ml-1">Phone Number</label>
+                <label htmlFor="profile-settings-phone-number" className="field-label">Phone Number</label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                     <Phone size={18} className="text-text-secondary" />
                   </div>
-                  <input aria-label="Phone Number" 
+                  <Input id="profile-settings-phone-number" aria-label="Phone Number" 
                     type="tel" 
                     value={phone}
                     onChange={e => setPhone(e.target.value)}
                     placeholder="+1 (555) 000-0000"
-                    className="w-full bg-bg-secondary border border-glass-border rounded-xl py-3.5 pl-11 pr-4 text-text-primary placeholder:text-text-secondary/50 focus:outline-none focus:ring-2 focus:ring-accent-primary/50"
+                    className="pl-11 pr-4"
                   />
                 </div>
               </div>
 
-              <button 
+              <Button 
                 type="submit"
                 disabled={isUpdating || !!nameError || isCheckingName}
-                className="w-full mt-6 py-4 bg-accent-primary text-primary-foreground font-bold rounded-xl shadow-lg shadow-accent-primary/20 flex items-center justify-center gap-2 active:scale-[0.98] transition-transform disabled:opacity-50"
+                className="w-full mt-6"
               >
                 {isUpdating ? <Loader2 size={20} className="animate-spin" /> : <Save size={20} />}
                 {isUpdating ? 'Saving...' : 'Save Changes'}
-              </button>
+              </Button>
             </form>
           ) : (
             <form onSubmit={handleSavePassword} className="space-y-4">
               <div className="space-y-1.5">
-                <label className="text-sm font-medium text-text-secondary ml-1">Current Password</label>
+                <label htmlFor="profile-settings-current-password" className="field-label">Current Password</label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                     <Lock size={18} className="text-text-secondary" />
                   </div>
-                  <input aria-label="Current Password" 
+                  <Input id="profile-settings-current-password" aria-label="Current Password" 
                     type="password" 
                     value={currentPassword}
                     onChange={e => setCurrentPassword(e.target.value)}
                     placeholder="Enter current password"
-                    className="w-full bg-bg-secondary border border-glass-border rounded-xl py-3.5 pl-11 pr-4 text-text-primary placeholder:text-text-secondary/50 focus:outline-none focus:ring-2 focus:ring-accent-primary/50"
+                    className="pl-11 pr-4"
                   />
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-sm font-medium text-text-secondary ml-1">New Password</label>
+                <label htmlFor="profile-settings-new-password" className="field-label">New Password</label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                     <Lock size={18} className="text-text-secondary" />
                   </div>
-                  <input aria-label="New Password" 
+                  <Input id="profile-settings-new-password" aria-label="New Password" 
                     type="password" 
                     value={newPassword}
                     onChange={e => setNewPassword(e.target.value)}
                     placeholder="Enter new password"
-                    className="w-full bg-bg-secondary border border-glass-border rounded-xl py-3.5 pl-11 pr-4 text-text-primary placeholder:text-text-secondary/50 focus:outline-none focus:ring-2 focus:ring-accent-primary/50"
+                    className="pl-11 pr-4"
                   />
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-sm font-medium text-text-secondary ml-1">Confirm New Password</label>
+                <label htmlFor="profile-settings-confirm-new-password" className="field-label">Confirm New Password</label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                     <Lock size={18} className="text-text-secondary" />
                   </div>
-                  <input aria-label="Confirm New Password" 
+                  <Input id="profile-settings-confirm-new-password" aria-label="Confirm New Password" 
                     type="password" 
                     value={confirmPassword}
                     onChange={e => setConfirmPassword(e.target.value)}
                     placeholder="Confirm new password"
-                    className="w-full bg-bg-secondary border border-glass-border rounded-xl py-3.5 pl-11 pr-4 text-text-primary placeholder:text-text-secondary/50 focus:outline-none focus:ring-2 focus:ring-accent-primary/50"
+                    className="pl-11 pr-4"
                   />
                 </div>
               </div>
 
-              <button 
+              <Button 
                 type="submit"
                 disabled={isUpdatingPassword}
-                className="w-full mt-6 py-4 bg-accent-primary text-primary-foreground font-bold rounded-xl shadow-lg shadow-accent-primary/20 flex items-center justify-center gap-2 active:scale-[0.98] transition-transform disabled:opacity-50"
+                className="w-full mt-6"
               >
                 {isUpdatingPassword ? <Loader2 size={20} className="animate-spin" /> : <Lock size={20} />}
                 {isUpdatingPassword ? 'Updating...' : 'Update Password'}
-              </button>
+              </Button>
             </form>
           )}
         </motion.div>

@@ -107,7 +107,7 @@ button.item:hover, .tap:hover { background: var(--bg-secondary); }
 .tabs { display: flex; background: var(--bg-secondary); padding: 4px; border-radius: 20px; }
 .tabs button { flex: 1; padding: 8px; border-radius: 16px; font-size: 14px; font-weight: 500; color: var(--text-secondary); }
 .tabs button[aria-selected='true'] { background: var(--bg-primary); color: var(--text-primary); box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
-.badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; font-size: 10px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; border: 1px solid var(--glass-border); color: var(--text-secondary); background: var(--bg-secondary); white-space: nowrap; }
+.badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; border: 1px solid var(--glass-border); color: var(--text-secondary); background: var(--bg-secondary); white-space: nowrap; }
 .chip { font-size: 12px; font-weight: 600; color: var(--accent-text); background: var(--bg-secondary); border: 1px solid var(--glass-border); padding: 5px 10px; border-radius: 999px; }
 .note { font-size: 12px; line-height: 18px; color: var(--text-secondary); padding: 10px 12px; border-radius: 16px; background: var(--bg-secondary); border: 1px solid var(--glass-border); }
 .note.bad { color: var(--red); }
@@ -119,7 +119,7 @@ button.item:hover, .tap:hover { background: var(--bg-secondary); }
 
 /* Menu */
 .nav { display: flex; justify-content: space-around; padding: 8px; background: var(--glass-bg); border-top: 1px solid var(--glass-border); box-shadow: 0 4px 30px rgba(0,0,0,0.1); }
-.nav button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 10px; border-radius: 16px; font-size: 10px; font-weight: 500; letter-spacing: 0.025em; color: var(--text-secondary); }
+.nav button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 10px; border-radius: 16px; font-size: 12px; font-weight: 500; letter-spacing: 0.025em; color: var(--text-secondary); }
 .nav button:hover, .nav button[aria-current] { color: var(--accent-text); }
 .nav button[aria-current] { font-weight: 700; }
 

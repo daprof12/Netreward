@@ -1,12 +1,14 @@
 import ToastHost from '@/components/ui/ToastHost';
 import { readableId } from '@/lib/readableId';
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, Modal, KeyboardAvoidingView, Platform, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TextInput, Modal, KeyboardAvoidingView, Platform, ActivityIndicator } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { useRouter } from 'expo-router';
 import { ChevronLeft, AlertCircle, CheckCircle2, MessageSquare, ShieldAlert, Search, ChevronRight, X, Send, Inbox } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useDisputes, type P2PDispute } from '@/hooks/useDisputes';
 import { useThemeColors, shadows } from '@/theme';
+import { Input } from '@/components/ui/Kit';
 
 export default function DisputesScreen() {
   const router = useRouter();
@@ -227,12 +229,11 @@ export default function DisputesScreen() {
 
                 {/* Input */}
                 <View style={styles.inputSection}>
-                  <TextInput
-                    style={styles.chatInput}
+                  <Input
+                    style={{ flex: 1, marginRight: 12 }}
                     value={reply}
                     onChangeText={setReply}
                     placeholder="Reply to the investigation..."
-                    placeholderTextColor={colors.textTertiary}
                   />
                   <Pressable accessibilityRole="button" accessibilityLabel="Send" 
                     style={[styles.sendBtn, (!reply.trim() || isSending) && styles.sendBtnDisabled]} 
@@ -277,19 +278,19 @@ const createStyles = (colors: any) => StyleSheet.create({
   cardHeaderLeft: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   iconWrapper: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(16, 185, 129, 0.1)', alignItems: 'center', justifyContent: 'center' },
   tradeIdText: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary },
-  dateText: { fontSize: 11, color: colors.textSecondary, marginTop: 2 },
+  dateText: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
   statusBadge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 14, borderWidth: 1 },
-  statusText: { fontSize: 10, fontWeight: '900', textTransform: 'uppercase' },
+  statusText: { fontSize: 12, fontWeight: '900', textTransform: 'uppercase' },
   
   cardBody: { marginBottom: 16 },
   reasonText: { fontSize: 13, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 4 },
-  descText: { fontSize: 11, color: colors.textSecondary, lineHeight: 16 },
+  descText: { fontSize: 12, color: colors.textSecondary, lineHeight: 16 },
 
   cardFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.glassBorder },
   footerLeft: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  msgCountText: { fontSize: 11, fontWeight: 'bold', color: colors.textSecondary },
+  msgCountText: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary },
   footerRight: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  viewDetailsText: { fontSize: 11, fontWeight: 'bold', color: colors.accentText },
+  viewDetailsText: { fontSize: 12, fontWeight: 'bold', color: colors.accentText },
 
   emptyContainer: { alignItems: 'center', justifyContent: 'center', paddingVertical: 60, backgroundColor: 'rgba(255,255,255,0.02)', borderRadius: 24, borderWidth: 1, borderColor: colors.glassBorder, borderStyle: 'dashed' },
   emptyTitle: { fontSize: 16, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 4 },
@@ -301,16 +302,16 @@ const createStyles = (colors: any) => StyleSheet.create({
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: colors.glassBorder, backgroundColor: colors.bgPrimary },
   modalHeaderLeft: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   modalTitle: { fontSize: 18, fontWeight: 'bold', color: colors.textPrimary },
-  modalDateText: { fontSize: 11, fontWeight: 'bold', color: colors.textSecondary },
+  modalDateText: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary },
   closeBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center' },
 
   modalScroll: { flex: 1 },
   detailsBox: { backgroundColor: colors.bgSecondary, borderRadius: 20, padding: 16, borderWidth: 1, borderColor: colors.glassBorder },
-  sectionLabel: { fontSize: 11, fontWeight: '900', color: colors.textSecondary, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 12 },
+  sectionLabel: { fontSize: 12, fontWeight: '900', color: colors.textSecondary, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 12 },
   detailReason: { fontSize: 15, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 8 },
   detailDesc: { fontSize: 13, color: colors.textSecondary, lineHeight: 20, marginBottom: 12 },
   categoryBadge: { alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 6, backgroundColor: 'rgba(16, 185, 129, 0.1)', borderRadius: 16 },
-  categoryText: { fontSize: 11, fontWeight: 'bold', color: colors.accentText },
+  categoryText: { fontSize: 12, fontWeight: 'bold', color: colors.accentText },
 
   emptyChatText: { textAlign: 'center', fontSize: 13, color: colors.textSecondary },
   
@@ -318,8 +319,8 @@ const createStyles = (colors: any) => StyleSheet.create({
   msgRight: { alignSelf: 'flex-end' },
   msgLeft: { alignSelf: 'flex-start' },
   msgMeta: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, marginBottom: 4, paddingHorizontal: 8 },
-  msgSender: { fontSize: 11, fontWeight: 'bold', color: colors.textSecondary },
-  msgTime: { fontSize: 9, color: colors.textTertiary },
+  msgSender: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary },
+  msgTime: { fontSize: 12, color: colors.textTertiary },
   
   msgBubble: { paddingHorizontal: 16, paddingVertical: 12, borderRadius: 20 },
   msgBubbleUser: { backgroundColor: colors.accentFill, borderTopRightRadius: 4 },
@@ -333,7 +334,7 @@ const createStyles = (colors: any) => StyleSheet.create({
 
   waitBadgeWrapper: { alignItems: 'center', marginTop: 16, marginBottom: 24 },
   waitBadge: { backgroundColor: colors.bgSecondary, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20 },
-  waitBadgeText: { fontSize: 10, fontWeight: 'bold', color: colors.textSecondary, letterSpacing: 1 },
+  waitBadgeText: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary, letterSpacing: 1 },
 
   inputSection: { flexDirection: 'row', alignItems: 'center', padding: 16, borderTopWidth: 1, borderTopColor: colors.glassBorder, backgroundColor: colors.glass, ...shadows.glass },
   attachBtn: { width: 44, height: 44, borderRadius: 20, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.glassBorder, marginRight: 12 },

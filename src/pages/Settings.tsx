@@ -39,6 +39,9 @@ interface MenuGroup {
 }
 
 import { getRoleKycStatus, type KycTargetRole } from '@/lib/kycUtils';
+import { Loaded } from '@/components/ServerNotice';
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Field';
 
 export default function Settings() {
   usePageTitle('Settings');
@@ -68,7 +71,6 @@ export default function Settings() {
   // Sheet states
   const [showUpgradeSheet, setShowUpgradeSheet] = useState(false);
   const [showCurrencySheet, setShowCurrencySheet] = useState(false);
-  const [showLanguageSheet, setShowLanguageSheet] = useState(false);
   const [showThemeSheet, setShowThemeSheet] = useState(false);
   
   // Upgrade Flow states
@@ -83,7 +85,6 @@ export default function Settings() {
   
   // Preference states
   const { selectedCurrency, setCurrency } = useCurrencyStore();
-  const [language, setLanguage] = useState('English (US)');
   const { theme, setTheme } = useThemeStore();
 
   const { showToast } = useToastStore();
@@ -121,7 +122,7 @@ export default function Settings() {
             initial={{ opacity: 0, scale: 0.5 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.5 }}
-            className="flex items-center gap-1 text-[8px] font-bold text-emerald-500 bg-emerald-500/10 px-1.5 py-0.5 rounded-full"
+            className="flex items-center gap-1 text-xs font-bold text-emerald-500 bg-emerald-500/10 px-1.5 py-0.5 rounded-full"
           >
             <Check size={8} strokeWidth={3} /> Copied
           </motion.div>
@@ -145,7 +146,7 @@ export default function Settings() {
       items: [
         { icon: User, label: 'Profile Information', value: user?.email || 'demo@netreward.online', to: '/settings/profile' },
         { icon: ShieldCheck, label: 'KYC Verification', value: kycLabel, highlight: kycHighlight, to: '/settings/kyc', onClick: () => navigate('/settings/kyc', { state: { targetRole } }) },
-        { icon: Lock, label: 'Security & 2FA', to: '/settings/security' },
+        { icon: Lock, label: 'Security', to: '/settings/security' },
         { icon: UserCog, label: 'Switch Account Type', onClick: () => setShowUpgradeSheet(true) },
         { icon: Gamepad2, label: 'My Accounts', value: linkedAccounts.length > 0 ? `${linkedAccounts.length} Linked` : 'None', highlight: linkedAccounts.length === 0, to: '/settings/gaming' },
       ]
@@ -163,7 +164,6 @@ export default function Settings() {
       title: 'Preferences',
       items: [
         { icon: Banknote, label: 'Default Currency', value: selectedCurrency, onClick: () => setShowCurrencySheet(true) },
-        { icon: Globe, label: 'Language', value: language, onClick: () => setShowLanguageSheet(true) },
         { icon: Moon, label: 'Theme', value: theme, onClick: () => setShowThemeSheet(true) },
         { icon: Bell, label: 'Notifications', value: 'Enabled', to: '/settings/notifications' },
       ]
@@ -262,7 +262,7 @@ export default function Settings() {
           <h2 className="text-lg font-bold text-text-primary truncate">{profile?.display_name || 'Demo User'}</h2>
           <p className="text-sm text-text-secondary truncate">{user?.email || 'demo@netreward.online'}</p>
         </div>
-        <div className="bg-bg-secondary px-3 py-1.5 rounded-full text-[10px] font-bold text-accent-primary border border-accent-primary/20 uppercase tracking-wider shrink-0 text-center">
+        <div className="bg-bg-secondary px-3 py-1.5 rounded-full text-xs font-bold text-accent-primary border border-accent-primary/20 uppercase tracking-wider shrink-0 text-center">
           {displayRole}
         </div>
       </div>
@@ -335,7 +335,6 @@ export default function Settings() {
 
       {/* Sheets */}
       {renderSheet(showCurrencySheet, setShowCurrencySheet, 'Default Currency', ['USD ($)', 'EUR (€)', 'GBP (£)', 'NGN (₦)'], selectedCurrency, setCurrency)}
-      {renderSheet(showLanguageSheet, setShowLanguageSheet, 'Language', ['English (US)', 'English (UK)', 'Español', 'Français'], language, setLanguage)}
       {renderSheet(showThemeSheet, setShowThemeSheet, 'Theme', ['System', 'Light', 'Dark'], theme, (v) => setTheme(v as Theme))}
 
       {/* Switch Account Type Bottom Sheet */}
@@ -437,7 +436,7 @@ export default function Settings() {
                         {selectedUpgradeRole === 'influencer' && <Check size={18} className="text-accent-primary" />}
                       </button>
 
-                      <button 
+                      <Button 
                         onClick={async () => {
                           if (selectedUpgradeRole === 'user' || selectedUpgradeRole === 'influencer') {
                             try {
@@ -466,11 +465,11 @@ export default function Settings() {
                           }
                         }}
                         disabled={isSwitchingRole}
-                        className="w-full mt-6 py-3.5 bg-accent-primary text-primary-foreground font-bold rounded-xl shadow-lg shadow-accent-primary/20 flex items-center justify-center gap-2 disabled:opacity-50"
+                        className="w-full mt-6"
                       >
                         {isSwitchingRole && <Loader2 size={18} className="animate-spin" />}
                         {selectedUpgradeRole === 'user' ? 'Switch to Standard User' : selectedUpgradeRole === 'influencer' ? 'Switch to Influencer' : 'Continue'}
-                      </button>
+                      </Button>
                     </motion.div>
                   ) : (
                     <motion.div
@@ -515,7 +514,7 @@ export default function Settings() {
                               ].map((doc) => (
                                 <div key={doc} className="p-3 flex items-center justify-between">
                                   <span className="text-sm font-medium">{doc}</span>
-                                  <span className="text-[10px] uppercase tracking-wider font-bold text-orange-500 bg-orange-500/10 px-2 py-1 rounded-md">Required</span>
+                                  <span className="text-xs uppercase tracking-wider font-bold text-orange-500 bg-orange-500/10 px-2 py-1 rounded-md">Required</span>
                                 </div>
                               ))}
                             </div>
@@ -525,24 +524,24 @@ export default function Settings() {
                       })()}
 
                       <div className="flex gap-3 pt-2">
-                        <button 
+                        <Button 
                           onClick={() => setUpgradeStep('select')}
-                          className="flex-1 py-3.5 bg-bg-secondary text-text-primary font-bold rounded-xl"
+                          variant="secondary" className="flex-1"
                         >
                           Back
-                        </button>
+                        </Button>
                         {(() => {
                           const targetKycStatus = getRoleKycStatus(profile, selectedUpgradeRole as KycTargetRole);
                           return targetKycStatus !== 'pending' && (
-                            <button 
+                            <Button 
                               onClick={() => { 
                                 setShowUpgradeSheet(false); 
                                 navigate('/settings/kyc', { state: { targetRole: selectedUpgradeRole } }); 
                               }}
-                              className="flex-1 py-3.5 bg-accent-primary text-primary-foreground font-bold rounded-xl shadow-lg shadow-accent-primary/20"
+                              className="flex-1"
                             >
                               Start KYC
-                            </button>
+                            </Button>
                           )
                         })()}
                       </div>
@@ -570,23 +569,23 @@ export default function Settings() {
                   <button aria-label="Close" onClick={() => setShowServiceDetail(false)} className="p-1.5 bg-bg-secondary rounded-full"><X size={16} /></button>
                 </div>
                 {services.length === 0 ? (
-                  <div className="text-center py-8 text-text-secondary text-sm">No services registered yet.</div>
+                  <Loaded of="services sp_profiles"><div className="text-center py-8 text-text-secondary text-sm">No services registered yet.</div></Loaded>
                 ) : services.map(svc => (
                   <div key={svc.id} className="glass p-4 rounded-xl border border-glass-border space-y-3">
                     <div className="flex items-center gap-3">
                       {svc.logoUrl ? <img src={svc.logoUrl} className="w-10 h-10 rounded-xl object-cover" /> : <div className="w-10 h-10 rounded-xl bg-accent-primary/10 flex items-center justify-center text-accent-primary"><Code size={20} /></div>}
                       <div className="flex-1 min-w-0">
                         <h4 className="font-bold text-sm truncate">{svc.name}</h4>
-                        <p className="text-[10px] text-text-secondary">{svc.category} • {svc.status}</p>
+                        <p className="text-xs text-text-secondary">{svc.category} • {svc.status}</p>
                       </div>
-                      <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${svc.verified ? 'bg-green-500/10 text-green-500' : 'bg-amber-500/10 text-amber-500'}`}>{svc.verified ? 'Verified' : 'Pending'}</span>
+                      <span className={`px-2 py-0.5 rounded-md text-xs font-bold uppercase ${svc.verified ? 'bg-green-500/10 text-green-500' : 'bg-amber-500/10 text-amber-500'}`}>{svc.verified ? 'Verified' : 'Pending'}</span>
                     </div>
                     {svc.webUrl && <div className="text-xs text-text-secondary"><span className="font-semibold text-text-primary">Web:</span> {svc.webUrl}</div>}
                     {svc.androidUrl && <div className="text-xs text-text-secondary"><span className="font-semibold text-text-primary">Android:</span> {svc.androidUrl}</div>}
                     {svc.iosUrl && <div className="text-xs text-text-secondary"><span className="font-semibold text-text-primary">iOS:</span> {svc.iosUrl}</div>}
                     {svc.apiKey && (
                       <div className="bg-bg-secondary rounded-lg px-3 py-2 flex items-center justify-between gap-2 overflow-hidden">
-                        <span className="text-[10px] font-mono text-text-secondary truncate flex-1">{svc.apiKey}</span>
+                        <span className="text-xs font-mono text-text-secondary truncate flex-1">{svc.apiKey}</span>
                         <CopyButton text={svc.apiKey} id={`svc-${svc.id}`} />
                       </div>
                     )}
@@ -607,16 +606,16 @@ export default function Settings() {
                   <button aria-label="Close" onClick={() => setShowNetworkDetail(false)} className="p-1.5 bg-bg-secondary rounded-full"><X size={16} /></button>
                 </div>
                 {networks.length === 0 ? (
-                  <div className="text-center py-8 text-text-secondary text-sm">No networks registered yet.</div>
+                  <Loaded of="networks isp_profiles"><div className="text-center py-8 text-text-secondary text-sm">No networks registered yet.</div></Loaded>
                 ) : networks.map(net => (
                   <div key={net.id} className="glass p-4 rounded-xl border border-glass-border space-y-3">
                     <div className="flex items-center gap-3">
                       {net.logoUrl ? <img src={net.logoUrl} className="w-10 h-10 rounded-xl object-cover" /> : <div className="w-10 h-10 rounded-xl bg-blue-500/10 flex items-center justify-center text-blue-400"><Signal size={20} /></div>}
                       <div className="flex-1 min-w-0">
                         <h4 className="font-bold text-sm truncate">{net.name}</h4>
-                        <p className="text-[10px] text-text-secondary">{net.category} • {net.country || 'N/A'}</p>
+                        <p className="text-xs text-text-secondary">{net.category} • {net.country || 'N/A'}</p>
                       </div>
-                      <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${net.verified ? 'bg-green-500/10 text-green-500' : 'bg-amber-500/10 text-amber-500'}`}>{net.verified ? 'Verified' : 'Pending'}</span>
+                      <span className={`px-2 py-0.5 rounded-md text-xs font-bold uppercase ${net.verified ? 'bg-green-500/10 text-green-500' : 'bg-amber-500/10 text-amber-500'}`}>{net.verified ? 'Verified' : 'Pending'}</span>
                     </div>
                     {net.signalStrength !== undefined && (
                       <div className="flex items-center gap-2">
@@ -629,7 +628,7 @@ export default function Settings() {
                     {net.asn && <div className="text-xs text-text-secondary"><span className="font-semibold text-text-primary">ASN:</span> {net.asn}</div>}
                     {net.apiKey && (
                       <div className="bg-bg-secondary rounded-lg px-3 py-2 flex items-center justify-between gap-2 overflow-hidden">
-                        <span className="text-[10px] font-mono text-text-secondary truncate flex-1">{net.apiKey}</span>
+                        <span className="text-xs font-mono text-text-secondary truncate flex-1">{net.apiKey}</span>
                         <CopyButton text={net.apiKey} id={`net-${net.id}`} />
                       </div>
                     )}
@@ -669,7 +668,7 @@ export default function Settings() {
                     {/* Service Selector */}
                     {services.length > 1 && (
                       <div className="space-y-2">
-                        <label className="text-[10px] font-black text-text-secondary uppercase tracking-wider">Select Service</label>
+                        <label className="field-label">Select Service</label>
                         <div className="flex gap-2 overflow-x-auto pb-1">
                           {services.map((svc, idx) => (
                             <button
@@ -684,7 +683,7 @@ export default function Settings() {
                               {svc.logoUrl ? (
                                 <img src={svc.logoUrl} alt="" className="w-5 h-5 rounded-full object-cover" />
                               ) : (
-                                <div className="w-5 h-5 rounded-full bg-accent-primary/20 flex items-center justify-center text-[8px] font-bold text-accent-primary uppercase">{svc.name[0]}</div>
+                                <div className="w-5 h-5 rounded-full bg-accent-primary/20 flex items-center justify-center text-xs font-bold text-accent-primary uppercase">{svc.name[0]}</div>
                               )}
                               {svc.name}
                             </button>
@@ -707,7 +706,7 @@ export default function Settings() {
                               <span className={`text-sm font-bold ${svc.verified ? 'text-green-700 dark:text-green-500' : 'text-amber-700 dark:text-amber-500'}`}>
                                 {svc.verified ? 'Payment Ready' : 'Pending Verification'}
                               </span>
-                              <p className="text-[10px] text-text-secondary">{svc.name} • {svc.category}</p>
+                              <p className="text-xs text-text-secondary">{svc.name} • {svc.category}</p>
                             </div>
                           </div>
 
@@ -715,8 +714,8 @@ export default function Settings() {
                           {svc.apiKey && (
                             <div className="bg-bg-secondary rounded-xl px-3 py-2.5 flex items-center justify-between gap-2 overflow-hidden">
                               <div className="min-w-0 flex-1">
-                                <p className="text-[10px] text-text-secondary font-bold uppercase">Service API Key</p>
-                                <p className="text-[11px] font-mono text-text-primary truncate">{svc.apiKey}</p>
+                                <p className="text-xs text-text-secondary font-bold uppercase">Service API Key</p>
+                                <p className="text-xs font-mono text-text-primary truncate">{svc.apiKey}</p>
                               </div>
                               <CopyButton text={svc.apiKey} id={`pay-svc-key-${svc.id}`} />
                             </div>
@@ -731,16 +730,14 @@ export default function Settings() {
                               </h4>
                               <div className="space-y-3">
                                 <div className="space-y-1">
-                                  <label className="text-[10px] font-black text-text-secondary uppercase">Amount (NRT)</label>
-                                  <input type="number" id="test-payment-amount" placeholder="15.00"
-                                    className="w-full bg-bg-secondary border border-glass-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-accent-primary" />
+                                  <label htmlFor="test-payment-amount" className="field-label">Amount (NRT)</label>
+                                  <Input type="number" id="test-payment-amount" placeholder="15.00" />
                                 </div>
                                 <div className="space-y-1">
-                                  <label className="text-[10px] font-black text-text-secondary uppercase">Description</label>
-                                  <input type="text" id="test-payment-desc" placeholder="Netflix Subscription"
-                                    className="w-full bg-bg-secondary border border-glass-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-accent-primary" />
+                                  <label htmlFor="test-payment-desc" className="field-label">Description</label>
+                                  <Input type="text" id="test-payment-desc" placeholder="Netflix Subscription" />
                                 </div>
-                                <button
+                                <Button
                                   onClick={async (e) => {
                                     e.preventDefault();
                                     const amountInput = document.getElementById('test-payment-amount') as HTMLInputElement;
@@ -757,21 +754,21 @@ export default function Settings() {
                                       showToast(err.message || 'Failed', 'danger');
                                     }
                                   }}
-                                  className="w-full py-2.5 bg-accent-primary text-primary-foreground font-bold rounded-xl text-xs shadow-lg shadow-accent-primary/10 active:scale-95 transition-all"
+                                  className="w-full"
                                 >
                                   Generate Test QR Code
-                                </button>
+                                </Button>
                               </div>
 
                               {checkoutSessions.length > 0 && (
                                 <div className="pt-4 border-t border-glass-border space-y-3">
-                                  <p className="text-[10px] font-black text-text-secondary uppercase">Active Sessions</p>
+                                  <p className="text-xs font-black text-text-secondary uppercase">Active Sessions</p>
                                   <div className="space-y-2">
                                     {checkoutSessions.map(session => (
                                       <div key={session.id} className="flex items-center justify-between bg-bg-secondary/50 p-2 rounded-lg border border-glass-border">
                                         <div className="min-w-0">
-                                          <p className="text-[11px] font-bold truncate">{session.description}</p>
-                                          <p className="text-[10px] text-text-secondary">{session.amountNrt} NRT</p>
+                                          <p className="text-xs font-bold truncate">{session.description}</p>
+                                          <p className="text-xs text-text-secondary">{session.amountNrt} NRT</p>
                                         </div>
                                         <button aria-label="Show QR code" onClick={() => { setActiveQrSession(session); }} className="p-1.5 bg-accent-primary/10 text-accent-primary rounded-md">
                                           <QrCode size={14} />
@@ -817,7 +814,7 @@ export default function Settings() {
 
               <div className="space-y-1">
                 <p className="text-2xl font-black text-accent-primary">{activeQrSession.amountNrt} NRT</p>
-                <p className="text-[10px] text-text-secondary uppercase font-bold tracking-widest">Pay with NetReward App</p>
+                <p className="text-xs text-text-secondary uppercase font-bold tracking-widest">Pay with NetReward App</p>
               </div>
 
               <div className="bg-accent-primary/10 border border-accent-primary/20 rounded-2xl p-4 flex items-start gap-3 text-left">
@@ -827,12 +824,12 @@ export default function Settings() {
                 </p>
               </div>
 
-              <button
+              <Button
                 onClick={() => setActiveQrSession(null)}
-                className="w-full py-4 bg-bg-secondary text-text-primary font-bold rounded-2xl border border-glass-border"
+                variant="secondary" className="w-full"
               >
                 Done
-              </button>
+              </Button>
             </ModalFrame>
         )}
       </AnimatePresence>

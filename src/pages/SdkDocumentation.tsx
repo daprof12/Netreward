@@ -50,7 +50,7 @@ function KeyDisplay({ label, value, masked = true }: { label: string; value: str
 
   return (
     <div className="bg-bg-secondary border border-glass-border rounded-xl p-3">
-      <p className="text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-1">{label}</p>
+      <p className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-1">{label}</p>
       <div className="flex items-center gap-2">
         <code className={`flex-1 text-xs font-mono break-all ${value ? 'text-accent-primary' : 'text-text-secondary italic'}`}>
           {display}
@@ -60,7 +60,7 @@ function KeyDisplay({ label, value, masked = true }: { label: string; value: str
             {masked && (
               <button
                 onClick={() => setVisible(v => !v)}
-                className="p-1.5 rounded-lg hover:bg-glass-border transition-colors text-text-secondary"
+                className="touch p-1.5 rounded-lg hover:bg-glass-border transition-colors text-text-secondary"
                 title={visible ? 'Hide' : 'Reveal'}
               >
                 {visible ? <EyeOff size={14} /> : <Eye size={14} />}
@@ -68,7 +68,7 @@ function KeyDisplay({ label, value, masked = true }: { label: string; value: str
             )}
             <button
               onClick={copy}
-              className="p-1.5 rounded-lg hover:bg-glass-border transition-colors text-text-secondary"
+              className="touch p-1.5 rounded-lg hover:bg-glass-border transition-colors text-text-secondary"
               title="Copy"
             >
               {copied ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
@@ -161,7 +161,7 @@ export default function SdkDocumentation() {
               <Snippet code={docs.server} />
               <p className="text-xs text-text-secondary mt-2">Sign each request when you send it: a timestamp more than 5 minutes off is refused.</p>
             </div>
-            <div><h2 className="text-xl font-bold mb-2">2. Link a member</h2><Snippet code={docs.link} /></div>
+            <div><h2 className="text-xl font-bold mb-2">2. Connect a member</h2><p className="text-sm text-text-secondary mb-3">Users connect with one tap. Save the address of this page as your connect address, on the Edit page of your {isp ? 'network' : 'service'}.</p><Snippet code={docs.connect} /><p className="text-sm text-text-secondary my-3">Or with a code they type in:</p><Snippet code={docs.link} /></div>
             <div><h2 className="text-xl font-bold mb-2">3. Report usage</h2><Snippet code={docs.report} /></div>
           </div>
         )}

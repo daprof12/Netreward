@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, KeyboardAvoidingView, Platform, Linking } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TextInput, KeyboardAvoidingView, Platform, Linking } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { useRouter } from 'expo-router';
 import { ChevronLeft, Zap } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,6 +8,7 @@ import { useThemeColors, shadows } from '@/theme';
 import { useSystemStore } from '@/stores/useSystemStore';
 import { useToastStore } from '@/stores/useToastStore';
 import NrtAmount from '@/components/ui/NrtAmount';
+import { Button } from '@/components/ui/Kit';
 
 export default function InstantPurchaseScreen() {
   const router = useRouter();
@@ -83,12 +85,7 @@ export default function InstantPurchaseScreen() {
           </View>
 
           <Text style={styles.toggleSubtitle}>Card payment happens on the NetReward website. Sign in there with the same account; the NRT is added to your balance, also in this app.</Text>
-          <Pressable
-            style={[styles.submitBtn, { marginTop: 16 }]}
-            onPress={() => Linking.openURL('https://netreward.online/wallet/deposit/instant').catch(() => showToast('Could not open the website', 'danger'))}
-          >
-            <Text style={styles.submitBtnText}>Continue on the website</Text>
-          </Pressable>
+          <Button onPress={() => Linking.openURL('https://netreward.online/wallet/deposit/instant').catch(() => showToast('Could not open the website', 'danger'))} style={{ width: '100%', marginTop: 16 }}>Continue on the website</Button>
 
         </ScrollView>
       </KeyboardAvoidingView>
@@ -134,14 +131,14 @@ const createStyles = (colors: any) => StyleSheet.create({
   methodIcon: { width: 40, height: 40, borderRadius: 20 },
   methodDetails: { flex: 1 },
   methodName: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 4 },
-  methodSub: { fontSize: 10, color: colors.textSecondary },
+  methodSub: { fontSize: 12, color: colors.textSecondary },
   methodRight: { alignItems: 'flex-end' },
-  methodFee: { fontSize: 11, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 4 },
-  methodType: { fontSize: 10, color: colors.textSecondary },
+  methodFee: { fontSize: 12, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 4 },
+  methodType: { fontSize: 12, color: colors.textSecondary },
 
   toggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 16, marginBottom: 32 },
   toggleTitle: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 4 },
-  toggleSubtitle: { fontSize: 11, color: colors.textSecondary, lineHeight: 16 },
+  toggleSubtitle: { fontSize: 12, color: colors.textSecondary, lineHeight: 16 },
 
   submitBtn: { width: '100%', paddingVertical: 18, borderRadius: 16, backgroundColor: colors.accentFill, alignItems: 'center', shadowColor: colors.accentPrimary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 6 },
   submitBtnDisabled: { backgroundColor: colors.textTertiary, shadowOpacity: 0, elevation: 0 },

@@ -1,12 +1,14 @@
 import ToastHost from '@/components/ui/ToastHost';
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, Modal, Image, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Modal, Image, ActivityIndicator } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { useThemeColors } from '@/theme';
 import { X, Globe, Wifi, MapPin, ArrowDownToLine, Clock, CheckCircle2 } from 'lucide-react-native';
 import { formatNrtText } from '@/lib/formatNrt';
 import NrtAmount from './ui/NrtAmount';
 import PulseDot from './ui/PulseDot';
 import { useNetworkStatus } from '@/hooks/useNetworkStatus';
+import { Button } from '@/components/ui/Kit';
 
 interface EarningsDetailModalProps {
   earningCampaign: any;
@@ -185,21 +187,8 @@ export default function EarningsDetailModal({
 
           {/* Pinned bottom actions */}
           <View style={styles.sheetFooter}>
-            <Pressable style={styles.sheetCloseBtn} onPress={onClose}>
-              <Text style={styles.sheetCloseBtnText}>Close</Text>
-            </Pressable>
-            <Pressable
-              style={[styles.sheetClaimBtn, (!isClaiming && (enrollment?.unclaimed_nrt || 0) <= 0) && { opacity: 0.4 }]}
-              onPress={handleClaim}
-              disabled={isClaiming || (enrollment?.unclaimed_nrt || 0) <= 0}
-            >
-              {isClaiming ? (
-                <ActivityIndicator size="small" color={colors.bgPrimary} />
-              ) : (
-                <CheckCircle2 size={16} color={colors.bgPrimary} />
-              )}
-              <Text style={styles.sheetClaimBtnText}>Claim Rewards</Text>
-            </Pressable>
+            <Button kind="secondary" onPress={onClose} style={{ flex: 1 }}>Close</Button>
+            <Button icon={CheckCircle2} busy={isClaiming} disabled={(enrollment?.unclaimed_nrt || 0) <= 0} onPress={handleClaim} style={{ flex: 1 }}>Claim Rewards</Button>
           </View>
         </Pressable>
       </Pressable>
@@ -221,21 +210,21 @@ const createStyles = (colors: any) => StyleSheet.create({
   sheetLogoBox: { width: 48, height: 48, borderRadius: 20, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: 1, borderColor: colors.glassBorder },
   sheetLogoText: { fontSize: 22, fontWeight: 'bold', color: colors.accentText },
   sheetAppName: { fontSize: 16, fontWeight: 'bold', color: colors.textPrimary },
-  sheetAppCat: { fontSize: 11, color: colors.textSecondary },
+  sheetAppCat: { fontSize: 12, color: colors.textSecondary },
   sheetActiveBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(16,185,129,0.1)', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(16,185,129,0.2)' },
   sheetPulseDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#10b981' },
-  sheetActiveBadgeText: { fontSize: 10, fontWeight: '900', color: colors.success },
+  sheetActiveBadgeText: { fontSize: 12, fontWeight: '900', color: colors.success },
   sheetDesc: { fontSize: 12, color: colors.textSecondary, lineHeight: 18 },
   sheetTrackingRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   sheetTrackingText: { fontSize: 12, color: colors.textSecondary },
   sheetLocations: { paddingTop: 12, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.05)' },
-  sheetLocationsLabel: { fontSize: 10, fontWeight: 'bold', color: colors.textSecondary, letterSpacing: 0.5 },
+  sheetLocationsLabel: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary, letterSpacing: 0.5 },
   sheetLocChip: { backgroundColor: colors.bgSecondary, borderRadius: 16, paddingHorizontal: 8, paddingVertical: 4, borderWidth: 1, borderColor: colors.glassBorder },
-  sheetLocChipText: { fontSize: 10, color: colors.textPrimary, fontWeight: '500' },
+  sheetLocChipText: { fontSize: 12, color: colors.textPrimary, fontWeight: '500' },
   sheetDataRow: { gap: 8, paddingTop: 4 },
   sheetDataText: { fontSize: 12, color: colors.textSecondary },
   sheetTotalsRow: { flexDirection: 'row', justifyContent: 'space-between', paddingTop: 12, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.05)' },
-  sheetTotalsLabel: { fontSize: 10, color: colors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 4 },
+  sheetTotalsLabel: { fontSize: 12, color: colors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 4 },
   sheetTotalsValue: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary },
   sheetFooter: { flexDirection: 'row', gap: 12, paddingHorizontal: 20, paddingVertical: 16, borderTopWidth: 1, borderTopColor: colors.glassBorder },
   sheetCloseBtn: { flex: 1, paddingVertical: 14, borderRadius: 14, backgroundColor: colors.bgSecondary, alignItems: 'center', borderWidth: 1, borderColor: colors.glassBorder },

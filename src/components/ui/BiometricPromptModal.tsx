@@ -4,6 +4,7 @@ import { Fingerprint, X, CheckCircle2 } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 import { useSecurityStore } from '@/stores/useSecurityStore';
 import { checkBiometrics } from '@/lib/biometrics';
+import { Button } from '@/components/ui/Button';
 
 interface BiometricPromptModalProps {
   isOpen: boolean;
@@ -93,7 +94,7 @@ export default function BiometricPromptModal({ isOpen, onClose, onSuccess, title
               </p>
               
               {status === 'failed' && (
-                <button onClick={start} className="w-full py-3 bg-accent-primary text-primary-foreground font-bold rounded-2xl">Try again</button>
+                <Button onClick={start} className="w-full">Try again</Button>
               )}
             </div>
           </ModalFrame>

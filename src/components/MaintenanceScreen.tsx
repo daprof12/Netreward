@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { Wrench } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/stores/useAuthStore';
+import { Button } from '@/components/ui/Button';
 
 export default function MaintenanceScreen() {
   const [message, setMessage] = useState('We are performing scheduled maintenance. Please check back soon.');
@@ -59,16 +60,16 @@ export default function MaintenanceScreen() {
             ].map(t => (
               <div key={t.label} className="glass border border-glass-border rounded-2xl p-4 w-20">
                 <p className="text-2xl font-black text-accent-primary">{pad(t.val)}</p>
-                <p className="text-[9px] text-text-secondary font-bold uppercase tracking-wider mt-1">{t.label}</p>
+                <p className="text-xs text-text-secondary font-bold uppercase tracking-wider mt-1">{t.label}</p>
               </div>
             ))}
           </div>
         )}
 
-        <p className="text-[10px] text-text-secondary uppercase tracking-wider">
+        <p className="text-xs text-text-secondary uppercase tracking-wider">
           We'll be back shortly. Thank you for your patience.
         </p>
-        <button onClick={() => void useAuthStore.getState().signOut()} className="mt-6 px-6 py-3 rounded-2xl glass border border-glass-border text-sm font-bold text-text-primary">Sign out</button>
+        <Button onClick={() => void useAuthStore.getState().signOut()} variant="secondary" className="mt-6">Sign out</Button>
       </motion.div>
     </div>
   );

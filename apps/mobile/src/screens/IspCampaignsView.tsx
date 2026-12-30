@@ -1,6 +1,7 @@
 import ToastHost from '@/components/ui/ToastHost';
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Modal, TextInput, Image } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Modal, TextInput, Image } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { useRouter } from 'expo-router';
 import { useThemeColors, shadows } from '@/theme';
 import { Plus, Play, Pause, Square, Trash2, X, Edit, Users, Network, Loader2, ChevronRight, Search, Filter } from 'lucide-react-native';
@@ -244,12 +245,12 @@ export default function IspCampaignsView() {
                     </View>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                        <NrtAmount value={campaign.spentNrt} style={{ fontSize: 10, color: colors.textSecondary }} />
-                        <Text style={{ fontSize: 10, color: colors.textSecondary }}> Spent</Text>
+                        <NrtAmount value={campaign.spentNrt} style={{ fontSize: 12, color: colors.textSecondary }} />
+                        <Text style={{ fontSize: 12, color: colors.textSecondary }}> Spent</Text>
                       </View>
                       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                        <NrtAmount value={campaign.budgetNrt} style={{ fontSize: 10, color: colors.textSecondary }} />
-                        <Text style={{ fontSize: 10, color: colors.textSecondary }}> Budget</Text>
+                        <NrtAmount value={campaign.budgetNrt} style={{ fontSize: 12, color: colors.textSecondary }} />
+                        <Text style={{ fontSize: 12, color: colors.textSecondary }}> Budget</Text>
                       </View>
                     </View>
 
@@ -331,7 +332,7 @@ export default function IspCampaignsView() {
                   </View>
                   <View>
                     <Text style={styles.actionText}>Stop Campaign</Text>
-                    <Text style={{ fontSize: 10, color: colors.textSecondary }}>Refunds unspent NRT. Users keep what they earned.</Text>
+                    <Text style={{ fontSize: 12, color: colors.textSecondary }}>Refunds unspent NRT. Users keep what they earned.</Text>
                   </View>
                 </Pressable>
               )}
@@ -407,7 +408,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   cardMeta: { fontSize: 12, color: colors.textSecondary, textTransform: 'capitalize' },
   
   verifiedBadge: { backgroundColor: 'rgba(16, 185, 129, 0.1)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
-  verifiedText: { fontSize: 10, fontWeight: 'bold', color: colors.success },
+  verifiedText: { fontSize: 12, fontWeight: 'bold', color: colors.success },
 
   manageBtn: { backgroundColor: 'rgba(167, 139, 250, 0.1)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, height: 28, justifyContent: 'center' },
   manageBtnText: { fontSize: 12, fontWeight: 'bold', color: colors.accentText },

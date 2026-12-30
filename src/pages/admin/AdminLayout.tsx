@@ -22,6 +22,8 @@ import PageSkeleton from '@/components/PageSkeleton';
 import { AdminWelcome, NoAccess } from '@/components/admin/AdminWelcome';
 import { canOpenPage } from '@/lib/adminAreas';
 import { useAdminAccess } from '@/stores/useAdminAccess';
+import { SecondStepGate } from '@/components/admin/SecondStep';
+import { Button } from '@/components/ui/Button';
 
 interface NavItem { label: string; to: string; icon: typeof LayoutDashboard; }
 interface NavGroup { group: string; items: NavItem[]; }
@@ -78,11 +80,16 @@ export default function AdminLayout() {
   const { user, signOut, setHasOnboarded } = useAuthStore();
   const { profile } = useProfile();
   const { theme, setTheme } = useThemeStore();
-  const { areas, names, failed, load } = useAdminAccess();
+  const { areas, names, failed, load, step } = useAdminAccess();
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth >= 1024);
-  const phone = window.innerWidth < 768;
+  // A window that gets narrow, or a tablet that is turned, closes the menu: it would cover the page.
+  const [phone, setPhone] = useState(() => window.innerWidth < 768);
+  useEffect(() => {
+    const m = window.matchMedia('(width < 48rem)'), turn = () => { setPhone(m.matches); if (m.matches) setSidebarOpen(false); };
+    m.addEventListener('change', turn); return () => m.removeEventListener('change', turn);
+  }, []);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [showAvatarMenu, setShowAvatarMenu] = useState(false);
@@ -118,7 +125,7 @@ export default function AdminLayout() {
   const roleName = names.join(', ') || (areas ? 'No role' : '');
 
   const page = () => {
-    if (failed) return <NoAccess title="Your role did not load" message="Check your connection, then try again." action={<button onClick={() => load()} className="btn btn-primary">Try again</button>} />;
+    if (failed) return <NoAccess title="Your role did not load" message="Check your connection, then try again." action={<Button onClick={() => load()}>Try again</Button>} />;
     if (!areas) return <PageSkeleton />;
     if (!areas.length && !/^\/admin\/profile\/?$/.test(pathname)) return <NoAccess title="You have no admin role yet" message="Ask an Owner to give you one in Admin Roles. This page updates by itself." />;
     if (!canOpenPage(areas, pathname)) return <NoAccess title="Your role does not include this page" message="Ask an Owner if you need it for your work." action={<Link to="/admin" className="btn btn-primary">Go to your pages</Link>} />;
@@ -127,6 +134,8 @@ export default function AdminLayout() {
   };
 
   const handleLogout = async () => { await signOut(); useAdminAccess.getState().clear(); setHasOnboarded(false); navigate('/admin/login'); };
+
+  if (areas && step !== 'done') return <SecondStepGate step={step} onSignOut={() => void handleLogout()} />;
 
   const toggleGroup = (group: string) =>
     setCollapsedGroups(prev => ({ ...prev, [group]: !prev[group] }));
@@ -151,8 +160,8 @@ export default function AdminLayout() {
           {/* Status banners */}
           {(maintenanceMode || tokenFrozen) && sidebarOpen && (
             <div className="mx-3 mt-3 space-y-1.5">
-              {maintenanceMode && <div className="text-[10px] font-bold bg-amber-500/20 text-amber-400 px-3 py-1.5 rounded-lg flex items-center gap-2"><Wrench size={10} /> MAINTENANCE MODE ON</div>}
-              {tokenFrozen && <div className="text-[10px] font-bold bg-red-500/20 text-red-400 px-3 py-1.5 rounded-lg flex items-center gap-2"><AlertTriangle size={10} /> TOKEN FROZEN</div>}
+              {maintenanceMode && <div className="text-xs font-bold bg-amber-500/20 text-amber-400 px-3 py-1.5 rounded-lg flex items-center gap-2"><Wrench size={10} /> MAINTENANCE MODE ON</div>}
+              {tokenFrozen && <div className="text-xs font-bold bg-red-500/20 text-red-400 px-3 py-1.5 rounded-lg flex items-center gap-2"><AlertTriangle size={10} /> TOKEN FROZEN</div>}
             </div>
           )}
 
@@ -163,7 +172,7 @@ export default function AdminLayout() {
                 {sidebarOpen && (
                   <button
                     onClick={() => toggleGroup(group)}
-                    className="w-full flex items-center justify-between px-3 py-1.5 text-[10px] font-black text-text-secondary uppercase tracking-wider hover:text-text-primary transition-colors"
+                    className="w-full flex items-center justify-between px-3 py-1.5 pointer-coarse:min-h-11 text-xs font-black text-text-secondary uppercase tracking-wider hover:text-text-primary transition-colors"
                   >
                     {group}
                     <ChevronDown size={12} className={`transition-transform ${collapsedGroups[group] ? '-rotate-90' : ''}`} />
@@ -178,7 +187,7 @@ export default function AdminLayout() {
                           to={to}
                           end={to === '/admin'}
                           className={({ isActive }) =>
-                            `flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all mb-0.5 ${
+                            `flex items-center gap-3 px-3 py-2 pointer-coarse:min-h-11 rounded-lg text-sm transition-all mb-0.5 ${
                               isActive
                                 ? 'bg-accent-primary text-white font-bold shadow-sm shadow-accent-primary/30'
                                 : 'text-text-secondary hover:bg-bg-secondary hover:text-text-primary'

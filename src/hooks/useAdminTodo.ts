@@ -6,6 +6,7 @@ import { useLive } from '@/lib/liveSync';
 
 const TODO = [
   { label: 'Security threats', to: '/admin/system', table: 'security_threats', status: ['open'] },
+  { label: 'Errors in the apps', to: '/admin/system?tab=errors', table: 'app_errors', status: ['open'] },
   { label: 'KYC to review', to: '/admin/kyc', table: 'kyc_submissions', status: ['pending'] },
   { label: 'Withdrawals waiting', to: '/admin/withdrawals', table: 'withdrawal_requests', status: ['pending', 'processing', 'liquidity_failed'] },
   { label: 'Treasury accounts running low', to: '/admin/config/treasury', table: 'treasury_low', status: ['low'] },

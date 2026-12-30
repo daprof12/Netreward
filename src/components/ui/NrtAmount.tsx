@@ -41,7 +41,7 @@ function SubZeros({ count }: { count: number }) {
     <span
       aria-label={`${count} zeros`}
       style={{
-        fontSize: '0.6em',
+        fontSize: 'max(0.6em, 12px)',
         verticalAlign: 'sub',
         lineHeight: 1,
         fontWeight: 'inherit',
@@ -58,7 +58,7 @@ export default function NrtAmount({
   showSign = false,
   hideUnit = false,
   className = '',
-  unitClassName = 'text-[0.6em] ml-1 opacity-90 font-bold',
+  unitClassName = 'text-[max(0.6em,12px)] ml-1 opacity-90 font-bold',
 }: NrtAmountProps) {
   const result = formatNrt(value, { showSign });
 

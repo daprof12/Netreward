@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useMemo } from 'react';
 import { Search, Globe, ChevronDown, Check } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { COUNTRIES, type CountryData } from '@/lib/countries';
+import { Input } from '@/components/ui/Field';
 
 interface CountrySelectProps {
   value: string;
@@ -91,12 +92,12 @@ export default function CountrySelect({
             <div className="p-2 border-b border-glass-border bg-bg-secondary/50 sticky top-0 z-10">
               <div className="relative">
                 <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" />
-                <input
+                <Input
                   type="text"
                   placeholder="Search countries..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full bg-bg-primary border border-glass-border rounded-lg pl-9 pr-3 py-2 text-sm focus:outline-none focus:border-accent-primary transition-colors"
+                  className="pl-9 pr-3"
                   autoFocus
                 />
               </div>

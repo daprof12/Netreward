@@ -1,7 +1,8 @@
 import { readableText } from '@/lib/readableId';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useMemo } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, Modal } from 'react-native';;
+import { View, Text, StyleSheet, ScrollView, TextInput, Modal } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';;
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { ChevronLeft, Search, TrendingUp, TrendingDown, ArrowDownToLine, ShoppingCart, SlidersHorizontal, QrCode, Gift, X, Check, Repeat, Coins, Lock, RefreshCw, AlertCircle } from 'lucide-react-native';
 import { usePaymentsTo } from '@/hooks/usePaymentsTo';
@@ -13,6 +14,7 @@ import { formatNrtText } from '@/lib/formatNrt';
 import BottomSheet from '@/components/ui/BottomSheet';
 import TransactionDetailModal, { getTxMeta } from '@/components/wallet/TransactionDetailModal';
 import NrtAmount from '@/components/ui/NrtAmount';
+import { Button } from '@/components/ui/Kit';
 
 // Redefine locally or rely on getTxMeta from Modal file
 const TYPE_OPTIONS = [
@@ -184,13 +186,13 @@ export default function TransactionsScreen() {
                           value={tx.amount} 
                           showSign={isPositive} 
                           style={[styles.txAmount, { color: isPositive ? colors.success : colors.error }]} 
-                          unitStyle={{ fontSize: 10, fontWeight: '500', color: colors.textSecondary }}
+                          unitStyle={{ fontSize: 12, fontWeight: '500', color: colors.textSecondary }}
                         />
                       </View>
                       <View style={styles.txRow}>
                         <Text style={styles.txDate}>{formatDate(tx.created_at)}</Text>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                          <Text style={{ fontSize: 9, fontWeight: 'bold', letterSpacing: 0.5, textTransform: 'uppercase', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 8, overflow: 'hidden', backgroundColor: m.bg, color: ink(m.color, colors) }}>{m.label}</Text>
+                          <Text style={{ fontSize: 12, fontWeight: 'bold', letterSpacing: 0.5, textTransform: 'uppercase', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 8, overflow: 'hidden', backgroundColor: m.bg, color: ink(m.color, colors) }}>{m.label}</Text>
                           <Text style={[styles.txStatus, { color: getStatusColor(tx.status || 'completed') }]}>
                             {(tx.status || 'completed').toUpperCase()}
                           </Text>
@@ -312,9 +314,7 @@ export default function TransactionsScreen() {
               </Pressable>
             )}
 
-            <Pressable style={styles.applyBtn} onPress={() => setShowFilter(false)}>
-              <Text style={styles.applyBtnText}>Apply Filters</Text>
-            </Pressable>
+            <Button onPress={() => setShowFilter(false)}>Apply Filters</Button>
           </ScrollView>
         </BottomSheet>
 
@@ -347,7 +347,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   filterBtn: { width: 50, height: 50, borderRadius: 20, backgroundColor: colors.glass, ...shadows.glass, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.glassBorder },
   activeFilterBtn: { backgroundColor: colors.accentFill, borderColor: colors.accentPrimary },
   filterBadge: { position: 'absolute', top: -5, right: -5, width: 20, height: 20, borderRadius: 10, backgroundColor: colors.error, alignItems: 'center', justifyContent: 'center' },
-  filterBadgeText: { color: '#fff', fontSize: 10, fontWeight: 'bold' },
+  filterBadgeText: { color: '#fff', fontSize: 12, fontWeight: 'bold' },
 
   listContainer: { flex: 1 },
   txCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.glass, ...shadows.glass, borderRadius: 16, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: colors.glassBorder },
@@ -357,7 +357,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   txDesc: { fontSize: 15, fontWeight: 'bold', color: colors.textPrimary, flex: 1, marginRight: 8 },
   txAmount: { fontSize: 15, fontWeight: '900' },
   txDate: { fontSize: 12, color: colors.textSecondary },
-  txStatus: { fontSize: 10, fontWeight: 'bold' },
+  txStatus: { fontSize: 12, fontWeight: 'bold' },
 
   emptyContainer: { alignItems: 'center', justifyContent: 'center', paddingVertical: 60 },
   emptyTitle: { fontSize: 18, fontWeight: 'bold', color: colors.textPrimary, marginTop: 16, marginBottom: 8 },
@@ -366,7 +366,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   filterScroll: { maxHeight: '90%' },
   filterContent: { paddingVertical: 20 },
   filterSection: { marginBottom: 24 },
-  filterSectionTitle: { fontSize: 11, fontWeight: 'bold', color: colors.textSecondary, marginBottom: 12, textTransform: 'uppercase', letterSpacing: 0.5 },
+  filterSectionTitle: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary, marginBottom: 12, textTransform: 'uppercase', letterSpacing: 0.5 },
   
   typesGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   typeChip: { width: '47%', flexDirection: 'row', alignItems: 'center', backgroundColor: colors.bgSecondary, borderRadius: 20, paddingVertical: 10, paddingHorizontal: 12 },
@@ -384,7 +384,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   
   dateRow: { flexDirection: 'row', gap: 12 },
   dateCol: { flex: 1 },
-  dateLabel: { fontSize: 11, color: colors.textSecondary, marginBottom: 6 },
+  dateLabel: { fontSize: 12, color: colors.textSecondary, marginBottom: 6 },
   dateInputWrapper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.bgSecondary, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 12 },
   dateInputText: { fontSize: 13, color: colors.textPrimary },
   
@@ -402,7 +402,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   receiptDesc: { fontSize: 14, color: colors.textSecondary, textAlign: 'center', marginBottom: 12 },
   receiptBadgeRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   receiptBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 14 },
-  receiptBadgeText: { fontSize: 10, fontWeight: '900', letterSpacing: 0.5 },
+  receiptBadgeText: { fontSize: 12, fontWeight: '900', letterSpacing: 0.5 },
   receiptBody: { padding: 24, gap: 16 },
   receiptRow: { flexDirection: 'row', justifyContent: 'space-between' },
   receiptLabel: { fontSize: 14, color: colors.textSecondary },

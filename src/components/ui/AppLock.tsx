@@ -4,6 +4,7 @@ import { useSecurityStore } from '@/stores/useSecurityStore';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { Fingerprint, Lock, Loader2, KeyRound } from 'lucide-react';
 import PinEntryModal from '@/components/ui/PinEntryModal';
+import { Button } from '@/components/ui/Button';
 
 export default function AppLock() {
   const { biometricsEnabled, isBiometricSetup, hasPin, setIsLocked, unlockWithBiometrics } = useSecurityStore();
@@ -47,10 +48,10 @@ export default function AppLock() {
 
         <div className="space-y-4">
           {biometricsEnabled && isBiometricSetup && (
-            <button
+            <Button
               onClick={handleBiometricUnlock}
               disabled={isBiometricLoading}
-              className="w-full flex items-center justify-center gap-2 bg-accent-primary text-primary-foreground font-semibold py-4 rounded-xl shadow-lg active:scale-[0.98] transition-all"
+              className="w-full"
             >
               {isBiometricLoading ? (
                 <Loader2 className="w-5 h-5 animate-spin" />
@@ -60,7 +61,7 @@ export default function AppLock() {
                   <span>Unlock with Biometrics</span>
                 </>
               )}
-            </button>
+            </Button>
           )}
 
           {hasPin && (

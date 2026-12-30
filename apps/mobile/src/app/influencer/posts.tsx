@@ -55,7 +55,7 @@ export default function CreatorPosts() {
               <PostSteps status={p.status} />
               {(p.status === 'approved' || p.status === 'paid') && (
                 <View style={{ flexDirection: 'row', backgroundColor: c.bgSecondary, borderRadius: 20, padding: 12 }}>
-                  {RESULTS.map(([key, label, I]) => <View key={key} style={{ flex: 1, alignItems: 'center', gap: 4 }}><I size={15} color={c.textSecondary} /><Text style={{ fontSize: 11, color: c.textSecondary }}>{label}</Text><Text style={{ fontSize: 14, fontWeight: 'bold', color: c.textPrimary }}>{short(Number(p[key] ?? 0))}</Text></View>)}
+                  {RESULTS.map(([key, label, I]) => <View key={key} style={{ flex: 1, alignItems: 'center', gap: 4 }}><I size={15} color={c.textSecondary} /><Text style={{ fontSize: 12, color: c.textSecondary }}>{label}</Text><Text style={{ fontSize: 14, fontWeight: 'bold', color: c.textPrimary }}>{short(Number(p[key] ?? 0))}</Text></View>)}
                 </View>
               )}
               {(link || again) && (

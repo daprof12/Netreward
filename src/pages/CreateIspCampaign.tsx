@@ -13,6 +13,9 @@ import MapSelectionModal from '@/components/MapSelectionModal';
 import { useFormStore } from '@/stores/useFormStore';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { useSystemStore } from '@/stores/useSystemStore';
+import { endHint } from '@/lib/campaignEnd';
+import { Field, Input } from '@/components/ui/Field';
+import { Button } from '@/components/ui/Button';
 
 export default function CreateIspCampaign() {
   usePageTitle('Create ISP Campaign');
@@ -149,7 +152,7 @@ export default function CreateIspCampaign() {
         {/* Network Selection */}
         <div className="space-y-4">
           <div>
-            <label className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-2 block">Select Verified Network</label>
+            <label className="field-label">Select Verified Network</label>
             {approvedNetworks.length === 0 ? (
               <div className="p-4 rounded-xl border border-glass-border bg-bg-secondary text-text-secondary text-sm text-center">
                 {networks.length === 0
@@ -201,16 +204,14 @@ export default function CreateIspCampaign() {
             )}
           </div>
 
-          <div>
-            <label className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-2 block">Campaign Name</label>
-            <input aria-label="Campaign Name" 
+          <Field label="Campaign Name">
+            <Input aria-label="Campaign Name" 
               type="text" 
               value={name}
               onChange={e => setName(e.target.value)}
               placeholder="e.g. Free Weekends Promo"
-              className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-3.5 text-sm text-text-primary focus:outline-none focus:border-accent-primary transition-colors"
             />
-          </div>
+          </Field>
         </div>
 
         {/* Target Location */}
@@ -255,8 +256,8 @@ export default function CreateIspCampaign() {
           
           <div className="relative z-10">
             <div className="flex justify-between items-end mb-2">
-              <label className="text-xs font-bold text-text-secondary uppercase tracking-wider block">Total NRT Budget</label>
-              <span className="text-[10px] font-bold text-accent-primary">Available: {balanceNRT.toLocaleString()} NRT</span>
+              <label className="field-label !mb-0">Total NRT Budget</label>
+              <span className="text-xs font-bold text-accent-primary">Available: {balanceNRT.toLocaleString()} NRT</span>
             </div>
             
             <div className="flex gap-2 mb-3">
@@ -274,18 +275,18 @@ export default function CreateIspCampaign() {
 
             <div className="relative">
               <span className="absolute left-4 top-1/2 -translate-y-1/2 font-bold text-text-secondary">NRT</span>
-              <input 
+              <Input 
                 type="number" 
                 value={budgetNrt}
                 onChange={e => setBudgetNrt(Number(e.target.value) || '')}
                 placeholder="0.00"
-                className="w-full bg-bg-secondary border border-glass-border rounded-xl pl-14 pr-4 py-3.5 text-lg font-bold text-text-primary focus:outline-none focus:border-accent-primary transition-colors"
+                className="pl-14 pr-4 text-lg font-bold"
               />
             </div>
             {budgetNrt !== '' && budgetNrt > balanceNRT && (
-              <p className="text-[10px] text-destructive mt-1 font-bold">Insufficient NRT balance</p>
+              <p className="text-xs text-destructive mt-1 font-bold">Insufficient NRT balance</p>
             )}
-            <p className="text-[10px] text-text-secondary mt-2 flex items-center gap-1">
+            <p className="text-xs text-text-secondary mt-2 flex items-center gap-1">
               <Calculator size={12} /> Rate: ~1 NRT per {settings.gbPerNrt}GB Data 
               {budgetNrt && typeof budgetNrt === 'number' && (
                 <span className="text-green-500 font-bold ml-1">
@@ -319,10 +320,10 @@ export default function CreateIspCampaign() {
 
             {/* Custom Target Incentive */}
             <div>
-              <label className="text-xs font-semibold text-text-primary mb-1 block">Custom Target User Incentive (USD)</label>
+              <label htmlFor="create-isp-campaign-custom-target-user-incentive" className="field-label">Custom Target User Incentive (USD)</label>
               <div className="flex items-center gap-3">
                 <span className="text-sm font-bold text-text-secondary">$</span>
-                <input aria-label="Custom Target User Incentive (USD)" 
+                <Input id="create-isp-campaign-custom-target-user-incentive" aria-label="Custom Target User Incentive (USD)" 
                   type="number"
                   step="0.01"
                   value={customTargetIncentiveUsd}
@@ -333,10 +334,10 @@ export default function CreateIspCampaign() {
                     if (!isNaN(num)) setCustomTargetIncentiveUsd(num);
                   }}
                   placeholder={`Default: ${settings.targetReachCostUsd}`}
-                  className="flex-1 bg-bg-secondary border border-glass-border rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-accent-primary"
+                  className="flex-1"
                 />
               </div>
-              <p className="text-[10px] text-text-secondary mt-1">
+              <p className="text-xs text-text-secondary mt-1">
                 Increase the incentive value to attract users faster. By default, it costs ~${settings.targetReachCostUsd} to acquire 1 user engagement.
               </p>
             </div>
@@ -361,7 +362,7 @@ export default function CreateIspCampaign() {
                   Pin your campaign to the top of the Available tab for {settings.featuredDurationDays} days to maximize visibility.
                 </p>
                 {isFeatured && (
-                  <p className="text-[10px] font-bold text-amber-500 mt-1 flex items-center gap-1">
+                  <p className="text-xs font-bold text-amber-500 mt-1 flex items-center gap-1">
                     <DollarSign size={10} /> Extra Fee: {settings.featuredCampaignFeeNrt} NRT
                   </p>
                 )}
@@ -388,41 +389,34 @@ export default function CreateIspCampaign() {
               Recurring
             </button>
           </div>
-          
+          <p className="text-xs text-text-secondary">{endHint(isRecurring)}</p>
+
           <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-1 block">Start Date</label>
-              <input aria-label="Start Date" 
+            <Field label="Start Date">
+              <Input aria-label="Start Date" 
                 type="date" 
                 value={startDate}
                 onChange={e => setStartDate(e.target.value)}
-                className="w-full bg-bg-secondary border border-glass-border rounded-lg px-3 py-2.5 text-sm text-text-primary focus:outline-none focus:border-accent-primary transition-colors"
               />
-            </div>
-            <div>
-              <label className="text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-1 block">End Date</label>
-              <input aria-label="End Date" 
+            </Field>
+            <Field label="End Date">
+              <Input aria-label="End Date" 
                 type="date" 
                 value={endDate}
                 onChange={e => setEndDate(e.target.value)}
-                className="w-full bg-bg-secondary border border-glass-border rounded-lg px-3 py-2.5 text-sm text-text-primary focus:outline-none focus:border-accent-primary transition-colors"
               />
-            </div>
+            </Field>
           </div>
         </div>
 
         <div className="pt-4">
-          <button
+          <Button
             onClick={handleCreate}
             disabled={!canCreate || isSubmitting}
-            className={`w-full flex items-center justify-center gap-2 font-bold text-sm py-4 rounded-xl shadow-lg transition-all ${
-              canCreate && !isSubmitting
-                ? 'bg-accent-primary text-primary-foreground shadow-accent-primary/20 active:scale-95' 
-                : 'bg-bg-secondary text-text-secondary cursor-not-allowed opacity-50'
-            }`}
+            className="w-full"
           >
             {isSubmitting ? 'Launching...' : <>Launch Campaign <ArrowRight size={18} /></>}
-          </button>
+          </Button>
         </div>
       </motion.div>
 

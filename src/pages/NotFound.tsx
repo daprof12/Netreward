@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Home, ArrowLeft } from 'lucide-react';
+import { Button } from '@/components/ui/Button';
 
 export default function NotFound() {
   const navigate = useNavigate();
@@ -35,13 +36,13 @@ export default function NotFound() {
         </p>
         
         <div className="flex flex-col gap-3">
-          <button 
+          <Button 
             onClick={() => navigate('/')}
-            className="w-full py-3.5 px-4 bg-accent-primary hover:bg-accent-secondary text-white rounded-[16px] font-bold text-[15px] transition-all flex items-center justify-center gap-2"
+            className="w-full rounded-[16px]"
           >
             <Home size={18} />
             Go to Homepage
-          </button>
+          </Button>
           
           <button 
             onClick={() => navigate(-1)}

@@ -1,14 +1,16 @@
+import { useQuery } from '@tanstack/react-query';
 import { ModalFrame } from '@/components/ui/Modal';
 import { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Smartphone, Laptop, Plus, Wifi, WifiOff, ChevronRight, X, Monitor, Tablet, Check, Activity, MapPin } from 'lucide-react';
+import { BadgeCheck, Gamepad2, Link2, Smartphone, Laptop, ShieldAlert, Tv, Plus, Wifi, WifiOff, ChevronRight, X, Monitor, Tablet, Check, Activity, MapPin } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import { Link } from 'react-router-dom';
 import { useAuthStore } from '@/stores/useAuthStore';
 import SpDevicesView from './SpDevicesView';
 import StoreDevicesView from './StoreDevicesView';
 import IspDevicesView from './IspDevicesView';
-import { useDevices } from '@/hooks/useDevices';
+import { isConnection, useDevices } from '@/hooks/useDevices';
+import { getDeviceRules, virtualBadge, virtualHelp, type DeviceRules } from '@/lib/deviceRules';
 
 import { useUserDeviceStats, useDeviceSummaries } from '@/hooks/useDeviceAnalytics';
 type TimeFilter = '24H' | '7D' | '1M' | 'ALL';
@@ -17,6 +19,8 @@ import { useDeviceManager } from '@/hooks/useDeviceManager';
 import { Trash2, AlertTriangle } from 'lucide-react';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import NrtAmount from '@/components/ui/NrtAmount';
+import { Loaded } from '@/components/ServerNotice';
+import { Button } from '@/components/ui/Button';
 
 // Exposed so Devices.tsx can patch the cache after linking
 declare module '@/hooks/useDeviceManager' {
@@ -29,6 +33,8 @@ const getDeviceIcon = (type: string) => {
     case 'laptop': return Laptop;
     case 'desktop': return Monitor;
     case 'tablet': return Tablet;
+    case 'console': return Gamepad2;
+    case 'tv': return Tv;
     default: return Smartphone;
   }
 };
@@ -47,6 +53,12 @@ const getDynamicStatus = (updatedAt?: string, dbStatus?: string, createdAt?: str
 };
 
 
+/** Whether NetReward sees this as a real device. */
+const Trust = ({ d, rules }: { d: { trust?: string | null; partner_name?: string | null }; rules?: DeviceRules }) =>
+  d.trust === 'ok' && !d.partner_name ? <span className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-md text-accent-primary bg-accent-primary/10"><BadgeCheck size={10} /> Real device</span>
+    : d.trust === 'virtual' || d.trust === 'blocked' ? <span className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-md text-red-500 bg-red-500/10"><ShieldAlert size={10} /> {d.trust === 'virtual' ? virtualBadge(rules) : 'Blocked, does not earn'}</span>
+      : d.trust === 'check' ? <span className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-md text-amber-500 bg-amber-500/10"><ShieldAlert size={10} /> Being checked</span> : null;
+
 function UserDevicesView() {
 
   const [timeFilter, setTimeFilter] = useState<TimeFilter>('24H');
@@ -61,6 +73,7 @@ function UserDevicesView() {
   const [addSuccess, setAddSuccess] = useState(false);
 
   const { devices, addDevice, removeDevice, isAdding, isRemoving, isLoading } = useDevices();
+  const { data: rules } = useQuery({ queryKey: ['device_rules'], queryFn: getDeviceRules, staleTime: 5 * 60_000, retry: false });
   const { data: summaries = {} } = useDeviceSummaries(timeFilter);
 
   const sortedDevices = useMemo(() => {
@@ -70,6 +83,7 @@ function UserDevicesView() {
       const isBCurrent = b.fingerprint === currentDevice?.fingerprint;
       if (isACurrent && !isBCurrent) return -1;
       if (!isACurrent && isBCurrent) return 1;
+      if (isConnection(a) !== isConnection(b)) return isConnection(a) ? 1 : -1; // connections after the devices
       return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
     });
   }, [devices, currentDevice]);
@@ -116,7 +130,7 @@ function UserDevicesView() {
       animate={{ opacity: 1, y: 0 }}
     >
       <div className="flex justify-between items-center">
-        <h1 className="text-2xl font-bold tracking-tight">My Devices</h1>
+        <div><h1 className="text-2xl font-bold tracking-tight">My Devices</h1><p className="text-xs text-text-secondary mt-1">Every device that earns for your account. Remove any you don't know.</p></div>
         <button aria-label="Add"
           onClick={() => setShowAddDevice(true)}
           className="p-2 bg-accent-primary text-primary-foreground rounded-full shadow-lg shadow-accent-primary/20 active:scale-95 transition-transform"
@@ -160,7 +174,7 @@ function UserDevicesView() {
             <div className="absolute inset-0 flex items-center justify-center border border-glass-border rounded-xl">
               <EmptyState 
                 icon={<Activity size={24} />}
-                title="No Device Data"
+                title="No Device Data" of="get_user_device_stats get_device_chart devices"
                 message="Connect devices to start tracking data usage and NRT earnings."
                 className="border-none bg-transparent"
               />
@@ -182,13 +196,13 @@ function UserDevicesView() {
                   dataKey="time" 
                   axisLine={false} 
                   tickLine={false} 
-                  tick={{ fontSize: 10, fill: 'var(--text-secondary)' }} 
+                  tick={{ fontSize: 12, fill: 'var(--text-secondary)' }} 
                   dy={10}
                 />
                 <YAxis 
                   axisLine={false} 
                   tickLine={false} 
-                  tick={{ fontSize: 10, fill: 'var(--text-secondary)' }}
+                  tick={{ fontSize: 12, fill: 'var(--text-secondary)' }}
                 />
                 <Tooltip 
                   cursor={{ strokeDasharray: '3 3', stroke: 'var(--glass-border)' }}
@@ -248,14 +262,15 @@ function UserDevicesView() {
         ) : devices?.length === 0 ? (
           <EmptyState 
             icon={<Smartphone size={24} />}
-            title="No Devices Found"
+            title="No Devices Found" of="devices"
             message="Add a device to start tracking data usage and earning NRT rewards."
             action={{ label: "Add Device", onClick: () => setShowAddDevice(true) }}
           />
         ) : sortedDevices?.map((device) => {
           const isCurrent = device.fingerprint === currentDevice?.fingerprint;
           const dynamicStatus = isCurrent ? 'active' : getDynamicStatus(device.updated_at, device.status, device.created_at);
-          const DeviceIcon = getDeviceIcon(device.device_type);
+          const connection = isConnection(device);
+          const DeviceIcon = connection ? Link2 : getDeviceIcon(device.device_type);
           const devSummary = summaries[device.id];
           
             return (
@@ -294,13 +309,14 @@ function UserDevicesView() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 pr-8">
-                      <h4 className="font-semibold text-text-primary truncate">{device.device_name}</h4>
+                      <h4 className="font-semibold text-text-primary truncate">{connection ? device.device_name.replace(/^Linked: /, '') : device.device_name}</h4>
                       {device.fingerprint === currentDevice?.fingerprint && (
-                        <span className="text-[10px] font-bold bg-accent-primary/20 text-accent-primary px-1.5 py-0.5 rounded uppercase">This Device</span>
+                        <span className="text-xs font-bold bg-accent-primary/20 text-accent-primary px-1.5 py-0.5 rounded uppercase">This Device</span>
                       )}
                     </div>
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1">
-                      <span className={`flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md ${
+                      {connection ? <span className="text-xs text-text-secondary">Partner connection, for all your devices there</span> : <>
+                      <span className={`flex items-center gap-1 text-xs px-2 py-0.5 rounded-md ${
                         dynamicStatus === 'active' 
                           ? 'text-accent-primary bg-accent-primary/10' 
                           : dynamicStatus === 'idle'
@@ -310,17 +326,21 @@ function UserDevicesView() {
                         {dynamicStatus === 'offline' ? <WifiOff size={10} /> : <Wifi size={10} />}
                         <span className="capitalize">{dynamicStatus}</span>
                       </span>
-                      <span className="flex items-center gap-1 text-[10px] text-text-secondary">
+                      <Trust rules={rules} d={device} />
+                      {device.partner_name && <span className="text-xs text-text-secondary">Used with {device.partner_name}</span>}
+                      {!device.partner_name && <><span className="flex items-center gap-1 text-xs text-text-secondary">
                         <MapPin size={10} className="text-accent-primary" />
                         {device.country || 'Unknown'}
                       </span>
-                      <span className="text-[10px] text-text-secondary">•</span>
-                      <span className="text-[10px] text-text-secondary">{device.isp_name || 'Unknown ISP'}</span>
-                      <span className="text-[10px] text-text-secondary">•</span>
-                      <span className="text-[10px] text-text-secondary font-medium">
+                      <span className="text-xs text-text-secondary">•</span>
+                      <span className="text-xs text-text-secondary">{device.isp_name || 'Unknown ISP'}</span></>}
+                      </>}
+                      <span className="text-xs text-text-secondary">•</span>
+                      <span className="text-xs text-text-secondary font-medium">
                         {devSummary ? devSummary.total_data_gb.toFixed(6) : '0.00'} GB
                       </span>
                     </div>
+                    {(device.trust === 'virtual' || device.trust === 'blocked') && <p className="text-xs text-text-secondary mt-1.5">{device.trust_note ? `${device.trust_note}. ` : ''}{device.trust === 'virtual' ? virtualHelp(rules) : 'Is this wrong? Write to support.'}</p>}
                   </div>
                   <div className="flex items-center gap-1 shrink-0 mt-6">
                     <p className="font-semibold text-accent-primary text-sm">
@@ -410,13 +430,13 @@ function UserDevicesView() {
                 <div>
                   <h4 className="text-sm font-semibold text-text-secondary mb-3">Your Linked Devices</h4>
                   {sortedDevices?.length === 0 ? (
-                    <div className="text-center py-6 px-4 bg-bg-secondary rounded-xl">
+                    <Loaded of="devices"><div className="text-center py-6 px-4 bg-bg-secondary rounded-xl">
                       <p className="text-sm text-text-secondary">No devices linked yet.</p>
-                    </div>
+                    </div></Loaded>
                   ) : (
                     <div className="space-y-3">
                       {sortedDevices?.map(device => {
-                        const DeviceIcon = getDeviceIcon(device.device_type);
+                        const DeviceIcon = isConnection(device) ? Link2 : getDeviceIcon(device.device_type);
                         const isCurrent = device.fingerprint === currentDevice?.fingerprint;
                         const dynamicStatus = isCurrent ? 'active' : getDynamicStatus(device.updated_at, device.status, device.created_at);
                         
@@ -429,9 +449,9 @@ function UserDevicesView() {
                               <div>
                                 <div className="flex items-center gap-2">
                                   <p className="font-semibold text-sm">{device.device_name}</p>
-                                  {isCurrent && <span className="text-[9px] font-bold bg-accent-primary/20 text-accent-primary px-1.5 py-0.5 rounded uppercase">Current</span>}
+                                  {isCurrent && <span className="text-xs font-bold bg-accent-primary/20 text-accent-primary px-1.5 py-0.5 rounded uppercase">Current</span>}
                                 </div>
-                                <p className="text-xs text-text-secondary capitalize">{dynamicStatus}</p>
+                                <p className="text-xs text-text-secondary capitalize">{isConnection(device) ? 'Connection' : dynamicStatus}</p>
                               </div>
                             </div>
                             <button aria-label="Delete"
@@ -460,26 +480,28 @@ function UserDevicesView() {
               </div>
               <h3 className="text-lg font-bold text-center mb-2">Remove Device?</h3>
               <p className="text-text-secondary text-sm text-center mb-6">
-                {devices?.find(d => d.id === deviceToRemove)?.fingerprint?.startsWith('member:')
-                  ? 'This is your connection to a partner. Removing it stops their reports, so you earn nothing there until you connect again with a new code. What you already earned stays.'
+                {devices?.find(d => d.id === deviceToRemove)?.partner_name
+                  ? 'Use on this device stops earning. Your other devices go on. Connect the partner again if you want this one back.'
+                  : devices?.find(d => d.id === deviceToRemove)?.fingerprint?.startsWith('member:')
+                  ? 'This is your connection to a partner. Removing it stops their reports, so you earn nothing there until you connect again. What you already earned stays.'
                   : 'It stops earning NRT for your account. What you already earned stays, and you can add it again later.'}
               </p>
               
               <div className="flex gap-3">
-                <button 
+                <Button 
                   onClick={() => setDeviceToRemove(null)}
                   disabled={isRemoving}
-                  className="flex-1 py-2.5 rounded-xl font-bold text-sm bg-bg-secondary text-text-primary hover:bg-bg-secondary/80 transition-colors"
+                  variant="secondary" className="flex-1"
                 >
                   Cancel
-                </button>
-                <button 
+                </Button>
+                <Button 
                   onClick={handleRemoveDevice}
                   disabled={isRemoving}
-                  className="flex-1 py-2.5 rounded-xl font-bold text-sm bg-red-500 text-white shadow-lg shadow-red-500/20 hover:bg-red-600 transition-colors flex items-center justify-center"
+                  variant="danger" className="flex-1"
                 >
                   {isRemoving ? <span className="animate-spin w-4 h-4 border-2 border-white/20 border-t-white rounded-full"></span> : 'Remove'}
-                </button>
+                </Button>
               </div>
             </ModalFrame>
         )}

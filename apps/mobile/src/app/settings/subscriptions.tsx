@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ArrowLeft, CreditCard, Store } from 'lucide-react-native';
@@ -8,6 +9,7 @@ import { useAuthStore } from '@/stores/useAuthStore';
 import { useToastStore } from '@/stores/useToastStore';
 import { confirmAction } from '@/lib/confirm';
 import { useThemeColors, shadows } from '@/theme';
+import { Button } from '@/components/ui/Kit';
 
 const nrt = (n: number) => `${n.toLocaleString(undefined, { maximumFractionDigits: 8 })} NRT`;
 const day = (d: string) => new Date(d).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
@@ -92,7 +94,7 @@ export default function ManageSubscriptionsScreen() {
                 </View>
                 {view === 'mine' && (
                   <View style={styles.row}>
-                    <Pressable accessibilityRole="button" style={[styles.button, styles.quiet]} onPress={() => router.push({ pathname: '/transactions', params: { merchant: s.merchant_id } } as any)}><Text style={styles.quietText}>Payments</Text></Pressable>
+                    <Button kind="secondary" onPress={() => router.push({ pathname: '/transactions', params: { merchant: s.merchant_id } } as any)} style={{ flex: 1 }}>Payments</Button>
                     {renews ? <Pressable accessibilityRole="button" disabled={busy === s.id} style={[styles.button, styles.quiet]} onPress={() => run(s, true)}><Text style={[styles.quietText, { color: colors.error }]}>Cancel</Text></Pressable>
                       : s.session_id ? <Pressable accessibilityRole="button" disabled={busy === s.id} style={styles.button} onPress={() => run(s, false)}><Text style={styles.buttonText}>Resume</Text></Pressable> : null}
                   </View>

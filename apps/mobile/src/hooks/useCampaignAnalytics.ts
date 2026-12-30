@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 
+// v1.0.1 - Fixed column mapping
 export interface CampaignParticipant {
   user_id: string;
   email: string;
@@ -24,32 +25,53 @@ export function useCampaignAnalytics(campaignId: string, days: number = 7) {
     queryFn: async () => {
       if (!campaignId) return { participants: [], chartData: [], totalUsers: 0 };
 
+      // 1. Fetch participants (with explicit join to avoid 400)
       const { data: enrollments, error: enrollError } = await supabase
         .from('user_campaigns')
-        .select(`user_id, data_consumed_gb, nrt_earned, unclaimed_nrt, status, users (email, display_name)`)
+        .select(`
+          user_id,
+          data_consumed_gb,
+          nrt_earned,
+          unclaimed_nrt,
+          status,
+          users (
+            email,
+            display_name
+          )
+        `)
         .eq('campaign_id', campaignId);
 
       if (enrollError) {
+        console.error('Error fetching enrollments for analytics:', enrollError);
+        // If join fails, try a simple select
         const { data: simpleEnrollments } = await supabase
-          .from('user_campaigns').select('*').eq('campaign_id', campaignId);
+          .from('user_campaigns')
+          .select('*')
+          .eq('campaign_id', campaignId);
+        
         if (!simpleEnrollments) return { participants: [], chartData: [], totalUsers: 0 };
-        return {
-          participants: simpleEnrollments.map(en => ({
-            user_id: en.user_id, email: 'Participant', device_name: 'Device',
-            device_type: 'phone', country: 'Unknown',
-            data_consumed_gb: Number(en.data_consumed_gb || 0),
-            nrt_earned: Number(en.nrt_earned || 0), status: en.status
-          })),
-          chartData: [], totalUsers: simpleEnrollments.length
-        };
+        // We'll proceed with limited user info if join fails
+        return { participants: (simpleEnrollments || []).map(en => ({
+          user_id: en.user_id,
+          email: 'Participant',
+          device_name: 'Device',
+          device_type: 'phone',
+          country: 'Unknown',
+          data_consumed_gb: Number(en.data_consumed_gb || 0),
+          nrt_earned: Number(en.nrt_earned || 0),
+          status: en.status
+        })), chartData: [], totalUsers: simpleEnrollments.length };
       }
 
       const participants = await Promise.all((enrollments || []).map(async (en: any) => {
         const { data: devices } = await supabase
-          .from('devices').select('device_name, device_type, country, status, updated_at, created_at')
-          .eq('user_id', en.user_id).limit(1);
+          .from('devices')
+          .select('device_name, device_type, country, status, updated_at, created_at')
+          .eq('user_id', en.user_id)
+          .limit(1);
+
         const device = devices?.[0] || { device_name: 'Unknown Device', device_type: 'phone', country: 'Unknown', status: 'offline', updated_at: null, created_at: null };
-        
+
         let deviceStatus = 'offline';
         if (device.status !== 'offline' && device.status !== 'disconnected') {
           const timeStr = device.updated_at || device.created_at;
@@ -62,13 +84,16 @@ export function useCampaignAnalytics(campaignId: string, days: number = 7) {
             }
           }
         }
+
         return {
           user_id: en.user_id,
           email: (en.users as any)?.display_name || (en.users as any)?.email || 'Unknown',
-          device_name: device.device_name, device_type: device.device_type,
+          device_name: device.device_name,
+          device_type: device.device_type,
           country: device.country,
           data_consumed_gb: Number(en.data_consumed_gb || 0),
-          nrt_earned: Number(en.nrt_earned || 0), status: deviceStatus
+          nrt_earned: Number(en.nrt_earned || 0),
+          status: deviceStatus
         } as CampaignParticipant;
       }));
 
@@ -81,7 +106,11 @@ export function useCampaignAnalytics(campaignId: string, days: number = 7) {
         users: Number(d.users),
       }));
 
-      return { participants, chartData, totalUsers: participants.length };
+      return {
+        participants,
+        chartData,
+        totalUsers: participants.length
+      };
     },
     enabled: !!campaignId,
     staleTime: 1000 * 60 * 5,

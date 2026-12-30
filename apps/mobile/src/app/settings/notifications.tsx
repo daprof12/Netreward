@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, Pressable, ScrollView, Switch, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Switch, ActivityIndicator } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ChevronLeft, Bell, Mail, Smartphone, CreditCard, Package, MessageCircle, ShieldAlert } from 'lucide-react-native';
@@ -147,7 +148,7 @@ export default function NotificationSettingsScreen() {
 
           <View style={styles.noticeBox}>
             <Text style={styles.noticeText}>
-              Note: Critical security alerts and essential transaction confirmations cannot be disabled for your protection.
+              Emails about new sign-ins, your password, your bank accounts and your withdrawals always come. They protect your account, so they cannot be switched off.
             </Text>
           </View>
         </ScrollView>

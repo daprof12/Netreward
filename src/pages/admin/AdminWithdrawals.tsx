@@ -6,12 +6,13 @@ import { confirmAction } from '@/lib/confirm';
 import { readableId, readableText } from '@/lib/readableId';
 import { supabase } from '@/lib/supabase';
 import { cash, daysAgo, message, nrt, ui, when } from '@/lib/treasury';
+import WithdrawalRules from '@/components/admin/WithdrawalRules';
 import { useToastStore } from '@/stores/useToastStore';
 import { usePageTitle } from '@/hooks/usePageTitle';
 
 interface Withdrawal {
   id: string; user_id: string; user_email: string | null; user_country: string | null; amount_nrt: number; amount_fiat: number | null; fee_fiat: number | null; currency: string | null; status: string; withdrawal_type: string | null; crypto_address: string | null;
-  bank_name: string | null; account_name_cached: string | null; account_number_cached: string | null; account_name_checked?: boolean | null; created_at: string; processed_at: string | null; payout_signature: string | null; transaction_id: string | null; paidFrom?: string; tax?: { tax_amount: number; tax_rate_applied: number; tax_label: string | null };
+  bank_name: string | null; account_name_cached: string | null; account_number_cached: string | null; account_name_checked?: boolean | null; identity_check?: string | null; created_at: string; processed_at: string | null; payout_signature: string | null; transaction_id: string | null; paidFrom?: string; tax?: { tax_amount: number; tax_rate_applied: number; tax_label: string | null };
 }
 interface Purchase { id: string; amount: number; description: string | null; status: string; created_at: string; user_email: string | null; user_display_name: string | null; user_country: string | null }
 interface Account { id: string; provider_name: string; currency: string; fiat_balance: number; status: string }
@@ -93,6 +94,7 @@ export default function AdminWithdrawals() {
       ]} />
       {accounts.error ? <Note tone="bad">The cash accounts could not be loaded: {accounts.error}</Note> : !!accounts.rows?.length && <section className={`${ui.card} p-4`} aria-label="Cash accounts"><h2 className="font-bold">Money to pay from</h2>
         <ul className="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-6 mt-2">{accounts.rows.map(a => { const n = need(a.currency), have = sum(accounts.rows!.filter(x => x.currency === a.currency && x.status === 'active'), x => x.fiat_balance); return <li key={a.id} className="flex justify-between items-center gap-3 py-2 text-sm border-b border-glass-border"><Two top={a.provider_name} under={a.status === 'active' ? (n > have ? `Too little: ${cash(n, a.currency)} waits` : undefined) : 'Switched off'} /><b className={`text-right tabular-nums ${n > have ? ui.bad : ''}`}>{cash(Number(a.fiat_balance), a.currency)}</b></li>; })}</ul></section>}
+      <WithdrawalRules />
       <Tabs label="Fiat" on={tab} pick={k => setParams(k === 'purchases' ? { tab: k } : {}, { replace: true })} items={[['withdrawals', 'Withdrawals', waiting.length], ['purchases', 'Purchases']]} />
 
       {tab === 'withdrawals' ? <List key="w" data={data} name="Withdrawals" id={x => x.id} hint="Email, bank name, account or number" picked={picked} setPicked={setPicked} date={x => x.created_at} start={params.get('q') ?? ''}
@@ -130,10 +132,11 @@ export default function AdminWithdrawals() {
           <div className="flex items-center justify-between gap-3"><div className="min-w-0"><p className="text-xs font-bold text-text-secondary">The person gets</p><p className="text-2xl font-black [overflow-wrap:anywhere]">{pays(w)}</p></div><Status s={w.status} /></div>
           <Facts rows={[
             ['Email', w.user_email], ['Country', countryOf(w.user_country)], ['Taken from the wallet', nrt(w.amount_nrt)], ['Fee kept', !crypto(w) && Number(w.fee_fiat) > 0 && cash(Number(w.fee_fiat), w.currency || 'USD')], ['Tax', w.tax && `${nrt(w.tax.tax_amount)}, ${w.tax.tax_rate_applied}% ${w.tax.tax_label ?? ''}`],
-            ...(crypto(w) ? [['Solana address', w.crypto_address, w.crypto_address ?? undefined]] : [['Bank', w.bank_name || 'Not given'], ['Name on the account', w.account_name_cached || 'Not given'], ['Name checked', unchecked(w) ? 'No, the person typed it' : 'Yes, by the bank'], ['Account number', w.account_number_cached || 'Not given', w.account_number_cached ?? undefined]]) as [string, string | null, string?][],
+            ...(crypto(w) ? [['Solana address', w.crypto_address, w.crypto_address ?? undefined]] : [['Bank', w.bank_name || 'Not given'], ['Name on the account', w.account_name_cached || 'Not given'], ['Name checked', unchecked(w) ? 'No, the person typed it' : 'Yes, by the bank'], ['Verified person', w.identity_check === 'match' ? 'Same name as on the ID' : w.identity_check === 'no_name' ? 'Verified, but the name on the ID was not kept' : 'Not compared'], ['Account number', w.account_number_cached || 'Not given', w.account_number_cached ?? undefined]]) as [string, string | null, string?][],
             ['Asked', when(w.created_at)], ['Decided', w.processed_at && when(w.processed_at)], ['Paid from', w.paidFrom], ['Solana signature', w.payout_signature && `${w.payout_signature.slice(0, 10)}…`, w.payout_signature ?? undefined],
           ]} />
           {w.status === 'pending' && <>
+            {!crypto(w) && w.identity_check !== 'match' && <Note tone="warn">Nobody compared this account with the person's ID. Look at their identity check before you pay.</Note>}
             {unchecked(w) && <Note tone="warn">The bank did not confirm this name. Compare it with the person's identity check before you pay.</Note>}
             <button className={`${btn.good} w-full`} disabled={busy} onClick={() => decide('completed')}>{busy ? 'Working' : crypto(w) ? 'Approve and send the NRT' : 'I sent the money'}</button>
             <section className="border-t border-glass-border pt-4 space-y-3"><h3 className="font-bold">Or give the NRT back</h3>

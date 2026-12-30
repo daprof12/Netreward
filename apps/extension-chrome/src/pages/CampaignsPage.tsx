@@ -70,7 +70,7 @@ export default function CampaignsPage() {
               </div>
               <div style={{ textAlign: 'right' }}>
                 <strong className="accent" style={{ fontSize: 14 }}><NrtAmount value={rate} hideUnit /></strong>
-                <p style={{ fontSize: 9, fontWeight: 700, color: 'var(--text-secondary)' }}>NRT / GB</p>
+                <p style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)' }}>NRT / GB</p>
               </div>
             </div>
             <div className="track"><i style={{ width: `${Math.min(100, (Number(c.budget_spent || 0) / (Number(c.total_budget) || 1)) * 100)}%` }} /></div>

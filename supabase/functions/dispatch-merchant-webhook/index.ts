@@ -1,4 +1,4 @@
-import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
+import { reportFault, serve } from '../_shared/monitor.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { adminKey } from '../_shared/keys.ts';
 import { postOnce, RefusedAddress, signedHeaders } from '../_shared/webhook.ts';
@@ -33,7 +33,7 @@ serve(async () => {
         const { error: saveError } = await supabase.rpc('finish_webhook_delivery', {
           p_id: d.id, p_attempt: d.attempt, p_ok: problem === '', p_response_status: status, p_error: problem || null,
         });
-        if (saveError) console.error(`Delivery ${d.id} was not recorded:`, saveError.message);
+        if (saveError) { console.error(`Delivery ${d.id} was not recorded:`, saveError.message); reportFault('dispatch-merchant-webhook', `A sent message was not recorded: ${saveError.message}`, d.id); }
       }));
     }
     return new Response(JSON.stringify({ ok: true }), { headers: { 'Content-Type': 'application/json' } });

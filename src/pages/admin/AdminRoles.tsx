@@ -11,6 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import EmptyState from '@/components/ui/EmptyState';
 import { ADMIN_AREAS, AREA_LABEL, AREA_LIST, hasEveryArea } from '@/lib/adminAreas';
 import { useAdminAccess } from '@/stores/useAdminAccess';
+import { Button } from '@/components/ui/Button';
 
 const KEYS = AREA_LIST.map(([k]) => k);
 
@@ -28,7 +29,7 @@ interface Admin { id: string; display_name: string | null; email: string; avatar
 type Draft = Pick<Role, 'name' | 'email' | 'permissions'> & { id?: string };
 
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
-const field = 'w-full min-h-11 rounded-xl border border-glass-border bg-bg-secondary px-4 text-sm text-text-primary placeholder:text-text-secondary focus:border-accent-primary focus:outline-none';
+const field = 'field';
 
 function RoleForm({ start, admins, taken, onSave, onClose }: { start: Draft; admins: Admin[]; taken: string[]; onSave: (d: Draft) => Promise<void>; onClose: () => void }) {
   const [draft, setDraft] = useState(start);
@@ -66,12 +67,12 @@ function RoleForm({ start, admins, taken, onSave, onClose }: { start: Draft; adm
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="role-name" className="mb-1.5 block text-sm font-bold text-text-primary">Role name</label>
+              <label htmlFor="role-name" className="field-label">Role name</label>
               <input id="role-name" className={field} value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })} placeholder="Support team" />
               {error(errors.name)}
             </div>
             <div>
-              <label htmlFor="role-email" className="mb-1.5 block text-sm font-bold text-text-primary">Email of the person</label>
+              <label htmlFor="role-email" className="field-label">Email of the person</label>
               <input id="role-email" type="email" list="role-admins" className={field} value={draft.email} onChange={e => setDraft({ ...draft, email: e.target.value })} placeholder="name@company.com" />
               <datalist id="role-admins">{admins.map(a => <option key={a.id} value={a.email}>{a.display_name}</option>)}</datalist>
               {error(errors.email)}
@@ -121,8 +122,8 @@ function RoleForm({ start, admins, taken, onSave, onClose }: { start: Draft; adm
           </fieldset>}
         </div>
         <div className="flex gap-3 border-t border-glass-border p-4">
-          <button type="button" onClick={onClose} className="btn btn-secondary flex-1">Cancel</button>
-          <button type="submit" disabled={saving} className="btn btn-primary flex-1">{saving && <Loader2 size={16} className="animate-spin" />}{draft.id ? 'Save changes' : 'Add role'}</button>
+          <Button type="button" onClick={onClose} variant="secondary" className="flex-1">Cancel</Button>
+          <Button type="submit" disabled={saving} className="flex-1">{saving && <Loader2 size={16} className="animate-spin" />}{draft.id ? 'Save changes' : 'Add role'}</Button>
         </div>
       </form>
     </ModalFrame>
@@ -136,6 +137,7 @@ export default function AdminRoles() {
   const [roles, setRoles] = useState<Role[] | null>(null);
   const [admins, setAdmins] = useState<Admin[]>([]);
   const [failed, setFailed] = useState(false);
+  const [steps, setSteps] = useState<Record<string, boolean>>({});
   const [draft, setDraft] = useState<Draft | null>(null);
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<'all' | 'active' | 'disabled'>('all');
@@ -149,6 +151,8 @@ export default function AdminRoles() {
     if (r.error || a.error) { console.error(r.error ?? a.error); setFailed(true); return; }
     setRoles((r.data ?? []).map((x: any) => ({ ...x, name: x.name || x.role_name || 'Role without a name', email: x.email ?? '', permissions: Array.isArray(x.permissions) ? x.permissions : [], status: x.status ?? 'active' })));
     setAdmins((a.data ?? []) as Admin[]);
+    const second = await supabase.rpc('admin_second_steps');
+    if (!second.error) setSteps(second.data ?? {});
   }, []);
   useEffect(() => { void load(); }, [load]);
 
@@ -179,6 +183,15 @@ export default function AdminRoles() {
     showToast(next === 'active' ? 'Role turned on.' : 'Role turned off.', 'success');
   };
 
+  const resetStep = async (a: Admin) => {
+    const who = a.display_name || a.email;
+    if (!(await confirmAction({ title: `Reset the second step of ${who}?`, message: 'Do this only when you have spoken to them and they lost their phone. They are signed out everywhere and set it up again with their password.', confirmLabel: 'Reset', danger: true }))) return;
+    const { error } = await supabase.rpc('admin_reset_second_step', { p_user: a.id });
+    if (error) { showToast(error.message || 'It was not reset.', 'error'); return; }
+    showToast('The second step is reset.', 'success');
+    void load();
+  };
+
   const remove = async (role: Role) => {
     if (!(await confirmAction({ title: `Delete the role ${role.name}?`, message: `${role.email} can no longer open anything in the admin area. The account itself stays.`, confirmLabel: 'Delete', danger: true }))) return;
     const { error } = await supabase.from('admin_roles').delete().eq('id', role.id);
@@ -194,7 +207,7 @@ export default function AdminRoles() {
           <h1 className="text-2xl font-black text-text-primary">Admin roles</h1>
           <p className="text-sm text-text-secondary">A person only sees and changes the areas of their role. The database checks it too.</p>
         </div>
-        <button onClick={() => setDraft({ name: '', email: '', permissions: [] })} className="btn btn-primary"><Plus size={16} /> Add role</button>
+        <Button onClick={() => setDraft({ name: '', email: '', permissions: [] })}><Plus size={16} /> Add role</Button>
       </div>
 
       <div className="stat-grid md:grid-cols-4">
@@ -232,6 +245,7 @@ export default function AdminRoles() {
                       <p className="truncate text-sm font-bold text-text-primary">{a.display_name || a.email}{a.id === user?.id && ' (you)'}</p>
                       <p className="truncate text-xs text-text-secondary">{a.email}</p>
                       <p className="text-xs text-text-secondary">Since {day(a.created_at)}</p>
+                      {a.id in steps && <p className="flex flex-wrap items-center gap-x-2 text-xs text-text-secondary">{steps[a.id] ? 'Signs in with a code' : 'No sign-in code yet'}{steps[a.id] && a.id !== user?.id && <button onClick={() => resetStep(a)} className="min-h-8 font-bold text-accent-primary">Lost phone</button>}</p>}
                     </div>
                     {role
                       ? <span className={`max-w-28 shrink-0 truncate rounded-md px-2 py-1 text-xs font-bold ${role.status === 'active' ? 'bg-green-500/15 text-green-500' : 'bg-red-500/15 text-red-500'}`}>{role.status === 'active' ? role.name : 'Off'}</span>
@@ -281,8 +295,8 @@ export default function AdminRoles() {
                       {!role.permissions.length && <li className="text-xs text-text-secondary">No areas chosen</li>}
                     </ul>
                     <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-glass-border pt-4">
-                      <button onClick={() => setDraft({ id: role.id, name: role.name, email: role.email, permissions: role.permissions })} className="btn btn-secondary flex-1 px-3"><Edit2 size={15} /> Edit</button>
-                      <button onClick={() => toggle(role)} className="btn btn-secondary flex-1 px-3"><Power size={15} /> Turn {on ? 'off' : 'on'}</button>
+                      <Button onClick={() => setDraft({ id: role.id, name: role.name, email: role.email, permissions: role.permissions })} variant="secondary" className="flex-1"><Edit2 size={15} /> Edit</Button>
+                      <Button onClick={() => toggle(role)} variant="secondary" className="flex-1"><Power size={15} /> Turn {on ? 'off' : 'on'}</Button>
                       <button aria-label={`Delete ${role.name}`} onClick={() => remove(role)} className="grid h-11 w-11 place-items-center rounded-xl text-red-500 hover:bg-red-500/10"><Trash2 size={18} /></button>
                     </div>
                   </article>

@@ -13,6 +13,8 @@ import { useToastStore } from '@/stores/useToastStore';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import NrtLogo from '@/components/ui/NrtLogo';
+import { Button } from '@/components/ui/Button';
+import { Select } from '@/components/ui/Field';
 
 const authSchema = z.object({
   email: z.string().email('Please enter a valid email address'),
@@ -278,17 +280,17 @@ export default function Auth() {
                   )}
                 </div>
 
-                <button
+                <Button
                   type="submit"
                   disabled={isLoading}
-                  className="w-full flex items-center justify-center gap-2 bg-accent-primary text-primary-foreground font-semibold py-3.5 rounded-xl shadow-lg shadow-accent-primary/25 active:scale-[0.98] transition-all disabled:opacity-70"
+                  className="w-full"
                 >
                   {isLoading ? (
                     <Loader2 className="w-5 h-5 animate-spin" />
                   ) : (
                     <>Send Reset Link <ArrowRight size={20} /></>
                   )}
-                </button>
+                </Button>
               </form>
             </motion.div>
           )}
@@ -330,17 +332,17 @@ export default function Auth() {
                       className="relative overflow-hidden mb-4"
                     >
                       <div className="relative mb-4">
-                        <label className="text-[10px] uppercase font-bold text-text-secondary block mb-1 ml-1">Account Type</label>
-                        <select aria-label="Account Type"
+                        <label htmlFor="auth-account-type" className="field-label">Account Type</label>
+                        <Select id="auth-account-type" aria-label="Account Type"
                           {...register('accountType')}
-                          className="w-full bg-bg-secondary border border-glass-border rounded-xl py-3 px-4 text-sm font-semibold text-text-primary outline-none focus:border-accent-primary transition-colors appearance-none cursor-pointer"
+                          className="font-semibold cursor-pointer"
                         >
                           <option value="user">Standard User</option>
                           <option value="store">Store Platform</option>
                           <option value="influencer">Content Creator / Influencer</option>
                           <option value="sp">Service Provider</option>
                           <option value="isp">Internet Service Provider</option>
-                        </select>
+                        </Select>
                         <div className="absolute right-4 top-[34px] pointer-events-none text-text-secondary">
                           <svg width="12" height="8" viewBox="0 0 12 8" fill="none" xmlns="http://www.w3.org/2000/svg">
                             <path d="M1 1.5L6 6.5L11 1.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
@@ -464,10 +466,10 @@ export default function Auth() {
                 )}
 
                 <div className="space-y-3 pt-2">
-                  <button
+                  <Button
                     type="submit"
                     disabled={isLoading || isBiometricLoading}
-                    className="w-full flex items-center justify-center gap-2 bg-accent-primary text-primary-foreground font-semibold py-3.5 rounded-xl shadow-lg shadow-accent-primary/25 active:scale-[0.98] transition-all disabled:opacity-70"
+                    className="w-full"
                   >
                     <span key={isLoading ? 'loading' : 'content'} className="flex items-center gap-2">
                       {isLoading ? (
@@ -479,7 +481,7 @@ export default function Auth() {
                         </>
                       )}
                     </span>
-                  </button>
+                  </Button>
 
                   {isLogin && (
                     <div className="text-center mt-4">

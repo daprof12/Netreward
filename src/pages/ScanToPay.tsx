@@ -8,6 +8,7 @@ import {
 import jsQR from 'jsqr';
 import { readPaymentCode } from '@/lib/checkout';
 import { usePageTitle } from '@/hooks/usePageTitle';
+import { Button } from '@/components/ui/Button';
 
 type ScanStep = 'requesting' | 'scanning' | 'decoding' | 'failed' | 'camera_error';
 
@@ -229,12 +230,12 @@ export default function ScanToPay() {
             {facingMode === 'environment' ? (
               <>
                 <SwitchCamera size={16} className="text-accent-primary" />
-                <span className="text-[10px] font-bold text-accent-primary">Rear</span>
+                <span className="text-xs font-bold text-accent-primary">Rear</span>
               </>
             ) : (
               <>
                 <FlipHorizontal2 size={16} className="text-amber-400" />
-                <span className="text-[10px] font-bold text-amber-400">Front</span>
+                <span className="text-xs font-bold text-amber-400">Front</span>
               </>
             )}
           </button>
@@ -278,18 +279,18 @@ export default function ScanToPay() {
               <p className="text-sm text-text-secondary leading-relaxed max-w-xs mx-auto">{cameraErrorMsg}</p>
             </div>
             <div className="w-full space-y-3">
-              <button
+              <Button
                 onClick={() => startCamera(facingMode)}
-                className="w-full py-4 bg-accent-primary text-primary-foreground font-bold rounded-xl flex items-center justify-center gap-2"
+                className="w-full"
               >
                 <RefreshCw size={18} /> Try Again
-              </button>
-              <button
+              </Button>
+              <Button
                 onClick={() => navigate(-1)}
-                className="w-full py-3 bg-bg-secondary text-text-primary font-bold rounded-xl border border-glass-border"
+                variant="secondary" className="w-full"
               >
                 Go Back
-              </button>
+              </Button>
             </div>
           </motion.div>
         )}
@@ -362,18 +363,18 @@ export default function ScanToPay() {
               </p>
             </div>
             <div className="w-full pt-4 space-y-3">
-              <button
+              <Button
                 onClick={handleReset}
-                className="w-full py-4 bg-accent-primary text-primary-foreground font-bold rounded-xl shadow-lg shadow-accent-primary/20 flex items-center justify-center gap-2"
+                className="w-full"
               >
                 <RefreshCw size={18} /> Scan Again
-              </button>
-              <button
+              </Button>
+              <Button
                 onClick={() => navigate(-1)}
-                className="w-full py-4 bg-bg-secondary text-text-primary font-bold rounded-xl border border-glass-border"
+                variant="secondary" className="w-full"
               >
                 Cancel
-              </button>
+              </Button>
             </div>
           </motion.div>
         )}

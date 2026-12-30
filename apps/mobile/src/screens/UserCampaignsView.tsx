@@ -2,7 +2,8 @@ import ToastHost from '@/components/ui/ToastHost';
 import { GAME_IDS, gameIdProblem, gameAccountError, gamePlatforms, isGameCategory } from '@/lib/gameIds';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { View, Text, StyleSheet, ScrollView, TextInput, Pressable, ActivityIndicator, Modal, Dimensions, Image } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TextInput, ActivityIndicator, Modal, Dimensions, Image } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { useThemeColors, shadows } from '@/theme';
 import { Search, Filter, Play, CheckCircle2, X, Globe, MapPin, TrendingUp, Info, ChevronRight, Wifi, ArrowDownToLine, Clock, Gamepad2 } from 'lucide-react-native';
 import { useCampaigns } from '@/hooks/useCampaigns';
@@ -17,6 +18,7 @@ import EarningsDetailModal from '@/components/EarningsDetailModal';
 import NrtAmount from '@/components/ui/NrtAmount';
 import ActiveCampaignCard from '@/components/ui/ActiveCampaignCard';
 import { useLocalSearchParams } from 'expo-router';
+import { Button, Input } from '@/components/ui/Kit';
 
 const SERVICE_CATEGORIES = ['All', 'Streaming', 'AI Service', 'Gaming', 'Social', 'Browsing', 'Cloud', 'Broadband', 'Telecommunication', 'Satellite', 'Fiber', 'Mobile Network', 'Other'];
 const STATUSES = ['All', 'active', 'paused', 'completed'];
@@ -295,20 +297,7 @@ export default function UserCampaignsView() {
                   <View style={[styles.progressFill, { width: `${budgetPct}%` }]} />
                 </View>
 
-                <Pressable
-                  onPress={() => handleJoin(campaign.id, campaign.category)}
-                  disabled={isJoining || isThisJoining}
-                  style={[styles.joinBtn, (isJoining || isThisJoining) && { opacity: 0.7 }]}
-                >
-                  {isThisJoining ? (
-                    <ActivityIndicator size="small" color="#fff" />
-                  ) : (
-                    <>
-                      <Play size={16} color="#fff" style={{ marginRight: 6 }} />
-                      <Text style={styles.joinBtnText}>Join Campaign</Text>
-                    </>
-                  )}
-                </Pressable>
+                <Button icon={Play} busy={isThisJoining} disabled={isJoining} onPress={() => handleJoin(campaign.id, campaign.category)}>Join Campaign</Button>
               </View>
             );
           })
@@ -379,8 +368,8 @@ export default function UserCampaignsView() {
               <View style={{ height: 40 }} />
             </ScrollView>
             <View style={styles.modalFooter}>
-              <Pressable onPress={clearFilters} style={styles.clearBtn}><Text style={styles.clearBtnText}>Clear All</Text></Pressable>
-              <Pressable onPress={() => setShowFilters(false)} style={styles.applyBtn}><Text style={styles.applyBtnText}>Apply</Text></Pressable>
+              <Button kind="secondary" onPress={clearFilters} style={{ flex: 1 }}>Clear All</Button>
+              <Button onPress={() => setShowFilters(false)} style={{ flex: 1 }}>Apply</Button>
             </View>
           </View>
         </View>
@@ -417,7 +406,7 @@ export default function UserCampaignsView() {
                 </View>
               </View>
 
-              <Text style={{ fontSize: 11, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase', marginTop: 20, marginBottom: 12 }}>Select Platform</Text>
+              <Text style={{ fontSize: 12, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase', marginTop: 20, marginBottom: 12 }}>Select Platform</Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
                 {availableGamingPlatforms.map(platform => {
                   const isSelected = gamingPlatformSelect === platform;
@@ -429,11 +418,10 @@ export default function UserCampaignsView() {
                 })}
               </View>
 
-              <Text style={{ fontSize: 11, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase', marginTop: 24, marginBottom: 8 }}>{GAME_IDS[gamingPlatformSelect].label}</Text>
-              <TextInput
-                style={styles.gameInput}
+              <Text style={{ fontSize: 12, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase', marginTop: 24, marginBottom: 8 }}>{GAME_IDS[gamingPlatformSelect].label}</Text>
+              <Input
+                
                 placeholder={GAME_IDS[gamingPlatformSelect].example}
-                placeholderTextColor={colors.textSecondary}
                 value={gamingUsernameInput}
                 onChangeText={setGamingUsernameInput}
                 autoCapitalize="none"
@@ -442,9 +430,7 @@ export default function UserCampaignsView() {
               <Text style={{ fontSize: 12, marginTop: 6, color: gameIdProblem(gamingPlatformSelect, gamingUsernameInput) ? '#ef4444' : colors.textSecondary }}>{GAME_IDS[gamingPlatformSelect].help}</Text>
             </ScrollView>
             <View style={[styles.modalFooter, { borderTopWidth: 0 }]}>
-              <Pressable onPress={handleLinkAndJoin} disabled={isLinking || !gamingUsernameInput.trim() || !!gameIdProblem(gamingPlatformSelect, gamingUsernameInput)} style={[styles.applyBtn, { width: '100%', opacity: !gamingUsernameInput.trim() ? 0.5 : 1 }]}>
-                {isLinking ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.applyBtnText}>Link & Join Campaign</Text>}
-              </Pressable>
+              <Button busy={isLinking} disabled={!gamingUsernameInput.trim() || !!gameIdProblem(gamingPlatformSelect, gamingUsernameInput)} onPress={handleLinkAndJoin} style={{ flex: 1, width: '100%' }}>Link & Join Campaign</Button>
             </View>
           </View>
         </View>
@@ -482,7 +468,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   cardTitle: { fontSize: 16, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 4 },
   cardMeta: { fontSize: 12, color: colors.textSecondary },
   cardRate: { fontSize: 16, fontWeight: '900', color: colors.accentText },
-  cardRateLabel: { fontSize: 9, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase' },
+  cardRateLabel: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase' },
 
   progressTrack: { height: 6, backgroundColor: colors.bgSecondary, borderRadius: 3, overflow: 'hidden', marginBottom: 16 },
   progressFill: { height: '100%', backgroundColor: colors.accentFill, borderRadius: 3 },

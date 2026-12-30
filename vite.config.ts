@@ -68,12 +68,13 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
       buffer: 'buffer',
       events: 'events',
-      crypto: 'crypto-browserify',
       stream: 'stream-browserify',
       process: 'process/browser',
     },
   },
   define: {
+    // The time of this build. A solved error opens again only when a newer build still has it.
+    __BUILD__: Math.floor(Date.now() / 1000),
     'process.env': {},
     global: 'globalThis',
   },
@@ -86,7 +87,8 @@ export default defineConfig({
       '@solana/spl-token',
       '@solana/wallet-adapter-base',
       '@solana/wallet-adapter-react',
-      '@solana/wallet-adapter-wallets',
+      '@solana/wallet-adapter-phantom',
+      '@solana/wallet-adapter-solflare',
     ],
   },
   build: {
@@ -99,6 +101,8 @@ export default defineConfig({
       output: {
         codeSplitting: {
           groups: [
+            // The helper that loads pages is needed everywhere. Without a file of its own it ends up in the wallet file, and every page would load the wallet.
+            { name: 'page-loader', priority: 30, test: /vite[\\/]preload-helper/ },
             // The higher number goes first. The wallet library needs its polyfills before it starts, so they are a file of their own.
             { name: 'wallet-polyfills', priority: 20, test: /node_modules[\\/](buffer|base64-js|ieee754)[\\/]|src[\\/]lib[\\/]walletPolyfills/ },
             // Charts and the text editor share these with the wallet library. Inside the wallet file they would make every page with

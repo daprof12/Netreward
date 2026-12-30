@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { Trophy, ChevronRight, Clock } from 'lucide-react-native';
@@ -149,9 +150,9 @@ const createStyles = (colors: any) => StyleSheet.create({
   
   badgeRow: { flexDirection: 'row', marginBottom: 12 },
   badgeEnded: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.bgSecondary, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 16 },
-  badgeTextEnded: { fontSize: 10, fontWeight: 'bold', color: colors.textSecondary, letterSpacing: 0.5 },
+  badgeTextEnded: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary, letterSpacing: 0.5 },
   badgeActive: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(5, 150, 105, 0.15)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 16 },
-  badgeTextActive: { fontSize: 10, fontWeight: 'bold', color: colors.accentText, letterSpacing: 0.5 },
+  badgeTextActive: { fontSize: 12, fontWeight: 'bold', color: colors.accentText, letterSpacing: 0.5 },
 
   title: { fontSize: 20, fontWeight: '900', color: colors.textPrimary, marginBottom: 4 },
   description: { fontSize: 12, color: colors.textSecondary, lineHeight: 18, marginBottom: 20 },
@@ -162,7 +163,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   gridValueRank: { fontSize: 18, fontWeight: '900', color: '#fb923c' },
   gridValuePrize: { fontSize: 18, fontWeight: '900', color: '#34d399' },
   gridValueScore: { fontSize: 18, fontWeight: '900', color: colors.accentText },
-  gridLabel: { fontSize: 10, fontWeight: 'bold', color: colors.textSecondary },
+  gridLabel: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary },
 
   footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: colors.glassBorder, paddingTop: 16 },
   avatarRow: { flexDirection: 'row', alignItems: 'center' },

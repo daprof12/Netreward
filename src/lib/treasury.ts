@@ -77,9 +77,9 @@ export function saveTable(name: string, head: string[], rows: unknown[][]) {
 
 export const ui = {
   card: 'bg-bg-card border border-glass-border rounded-2xl min-w-0',
-  input: 'w-full min-h-11 bg-bg-secondary border border-glass-border rounded-xl px-3.5 text-sm outline-none focus:border-accent-primary',
+  input: 'field',
   label: 'block text-xs font-bold text-text-secondary mb-1.5',
-  soft: 'inline-flex items-center justify-center gap-2 min-h-11 px-4 rounded-xl border border-glass-border bg-bg-secondary text-sm font-bold hover:bg-glass-border disabled:opacity-50',
+  soft: 'btn btn-secondary',
   strong: 'inline-flex items-center justify-center gap-2 min-h-11 px-5 rounded-xl bg-accent-primary text-white text-sm font-bold disabled:opacity-50',
   good: 'text-emerald-700 dark:text-emerald-400', warn: 'text-amber-800 dark:text-amber-400', bad: 'text-red-700 dark:text-red-400',
 };

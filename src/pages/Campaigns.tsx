@@ -31,6 +31,9 @@ import { PlatformLogo, PlatformLogoCircle } from '@/components/ui/PlatformLogos'
 // No static mock data needed here anymore
 
 import { SERVICE_CATEGORIES } from '@/lib/platformConstants';
+import { Loaded } from '@/components/ServerNotice';
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Field';
 const STATUSES = ['All', 'active', 'paused', 'completed'];
 const LOCATIONS = ['All', 'Global', 'North America', 'Europe', 'Africa', 'Asia'];
 
@@ -333,7 +336,7 @@ export default function Campaigns() {
         <h1 className="text-2xl font-bold tracking-tight">Campaigns</h1>
         <button
           onClick={() => setShowFilters(true)}
-          className={`flex items-center gap-1.5 px-3 py-2 glass rounded-full border transition-colors ${hasActiveFilters
+          className={`touch shrink-0 flex items-center gap-1.5 px-3 py-2 glass rounded-full border transition-colors ${hasActiveFilters
             ? 'border-accent-primary text-accent-primary'
             : 'border-glass-border text-text-secondary'
             }`}
@@ -348,14 +351,14 @@ export default function Campaigns() {
         <Link to="/campaigns" className="inline-flex items-center min-h-11 text-sm font-bold text-accent-primary hover:underline">Show all campaigns</Link>
       ) : <>
       {/* Search bar */}
-      <div className="relative glass rounded-xl border border-glass-border flex items-center px-4 py-2.5">
+      <div className="relative glass rounded-xl border border-glass-border flex items-center px-4 py-px">
         <Search size={16} className="text-text-secondary mr-2 shrink-0" />
         <input
           type="text"
           placeholder="Search campaigns..."
           value={searchQuery}
           onChange={e => setSearchQuery(e.target.value)}
-          className="bg-transparent border-none outline-none text-sm text-text-primary w-full placeholder:text-text-secondary"
+          className="min-h-11 bg-transparent border-none outline-none text-base sm:text-sm text-text-primary w-full placeholder:text-text-secondary"
         />
       </div>
 
@@ -426,7 +429,7 @@ export default function Campaigns() {
                           <div className="min-w-0 flex-1">
                             <h3 className="font-bold text-text-primary text-base flex items-center gap-2 min-w-0">
                               {campaign.is_featured && (
-                                <div className="flex items-center gap-1 bg-amber-400/20 text-amber-500 px-1.5 py-0.5 rounded text-[8px] font-black uppercase tracking-wider shrink-0 border border-amber-400/30">
+                                <div className="flex items-center gap-1 bg-amber-400/20 text-amber-500 px-1.5 py-0.5 rounded text-xs font-black uppercase tracking-wider shrink-0 border border-amber-400/30">
                                   <Star size={10} className="fill-amber-500" />
                                   <span>Featured</span>
                                 </div>
@@ -447,7 +450,7 @@ export default function Campaigns() {
                           </div>
                           <div className="flex flex-col items-end shrink-0">
                             <span className="text-sm font-black text-accent-primary leading-none">{campaign.reward_rate_per_gb}</span>
-                            <span className="text-[8px] font-bold text-text-secondary uppercase tracking-tighter">NRT / GB</span>
+                            <span className="text-xs font-bold text-text-secondary uppercase tracking-tighter">NRT / GB</span>
                           </div>
                         </div>
                       </div>
@@ -486,7 +489,7 @@ export default function Campaigns() {
                           {/* Launch row */}
                           {platformButtons.length > 0 && (
                             <div className="flex items-center gap-2 flex-wrap">
-                              <span className="text-[10px] font-black text-text-secondary uppercase tracking-wider">Launch:</span>
+                              <span className="text-xs font-black text-text-secondary uppercase tracking-wider">Launch:</span>
                               <div className="flex items-center gap-1.5 flex-wrap">
                                 {platformButtons.map(p => {
                                   const isWeb = p.platform === 'web';
@@ -555,10 +558,9 @@ export default function Campaigns() {
                         </div>
                       </div>
                     ) : (
-                      <button
+                      <Button
                         onClick={() => handleJoin(campaign)}
                         disabled={isJoining || isThisJoining}
-                        className="flex items-center justify-center gap-2 bg-accent-primary text-primary-foreground py-2.5 rounded-lg text-sm font-semibold shadow-lg shadow-accent-primary/20 active:scale-[0.98] transition-transform disabled:opacity-70"
                       >
                         <span key={isThisJoining ? 'joining' : 'idle'} className="flex items-center gap-2">
                           {isThisJoining
@@ -566,7 +568,7 @@ export default function Campaigns() {
                             : <><Play size={16} /> Join Campaign</>
                           }
                         </span>
-                      </button>
+                      </Button>
                     )}
                   </motion.div>
                 );
@@ -576,9 +578,9 @@ export default function Campaigns() {
         }
 
         {!isLoading && filtered.length === 0 && (
-          <div className="text-center text-text-secondary py-10">
+          <Loaded of="campaigns user_campaigns"><div className="text-center text-text-secondary py-10">
             {campaignId ? 'This campaign has ended.' : 'No campaigns found.'}
-          </div>
+          </div></Loaded>
         )}
       </div>
 
@@ -604,7 +606,7 @@ export default function Campaigns() {
                     placeholder="Campaign or service name..."
                     value={filterSearch}
                     onChange={e => setFilterSearch(e.target.value)}
-                    className="bg-transparent border-none outline-none text-sm text-text-primary w-full placeholder:text-text-secondary"
+                    className="min-h-11 bg-transparent border-none outline-none text-base sm:text-sm text-text-primary w-full placeholder:text-text-secondary"
                   />
                 </div>
               </div>
@@ -689,7 +691,7 @@ export default function Campaigns() {
                     className="absolute inset-0 w-full -top-1 appearance-none bg-transparent pointer-events-none [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:border-[3px] [&::-webkit-slider-thumb]:border-accent-primary [&::-webkit-slider-thumb]:shadow-md z-30"
                   />
                 </div>
-                <div className="flex justify-between items-center mt-3 text-[10px] text-text-secondary">
+                <div className="flex justify-between items-center mt-3 text-xs text-text-secondary">
                   <span>Min: {globalMin.toFixed(2)}</span>
                   <span>Max: {globalMax.toFixed(2)}</span>
                 </div>
@@ -718,18 +720,18 @@ export default function Campaigns() {
 
               {/* Actions */}
               <div className="flex gap-3 pt-1">
-                <button
+                <Button
                   onClick={clearFilters}
-                  className="flex-1 py-3 rounded-xl bg-bg-secondary text-text-primary font-semibold border border-glass-border"
+                  variant="secondary" className="flex-1"
                 >
                   Clear All
-                </button>
-                <button
+                </Button>
+                <Button
                   onClick={() => setShowFilters(false)}
-                  className="flex-1 py-3 rounded-xl bg-accent-primary text-primary-foreground font-semibold shadow-lg shadow-accent-primary/20"
+                  className="flex-1"
                 >
                   Apply
-                </button>
+                </Button>
               </div>
             </ModalFrame>
         )}
@@ -780,7 +782,7 @@ export default function Campaigns() {
                           {earningCampaign.category || 'General'}
                         </p>
                       </div>
-                      <span className="ml-auto text-[10px] font-bold uppercase px-2 py-0.5 rounded-md bg-green-500/10 text-green-400 flex items-center gap-1.5">
+                      <span className="ml-auto text-xs font-bold uppercase px-2 py-0.5 rounded-md bg-green-500/10 text-green-400 flex items-center gap-1.5">
                         {recentActivity?.some((s: any) => s.campaign_id === earningCampaign.id && (new Date().getTime() - new Date(s.session_end).getTime() < 5 * 60 * 1000)) && (
                           <span className="relative flex h-1.5 w-1.5">
                             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
@@ -810,12 +812,12 @@ export default function Campaigns() {
                     {/* Locations List */}
                     {earningCampaign.target_locations && earningCampaign.target_locations.length > 0 && (
                       <div className="pt-2 border-t border-glass-border/50">
-                        <p className="text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-2 flex items-center gap-1">
+                        <p className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-2 flex items-center gap-1">
                           <MapPin size={10} /> Target Regions
                         </p>
                         <div className="flex flex-wrap gap-1.5">
                           {earningCampaign.target_locations.map((loc: any, idx: number) => (
-                            <div key={idx} className="px-2 py-1 bg-bg-secondary rounded-md text-[10px] font-medium text-text-primary border border-glass-border">
+                            <div key={idx} className="px-2 py-1 bg-bg-secondary rounded-md text-xs font-medium text-text-primary border border-glass-border">
                               {loc.name?.split(',')[0]} <span className="text-accent-primary">({loc.radiusKm}km)</span>
                             </div>
                           ))}
@@ -838,15 +840,15 @@ export default function Campaigns() {
                     {/* Totals */}
                     <div className="flex items-center justify-between pt-2 border-t border-glass-border/50">
                       <div>
-                        <p className="text-[10px] text-text-secondary uppercase tracking-wider">Total Data</p>
+                        <p className="text-xs text-text-secondary uppercase tracking-wider">Total Data</p>
                         <p className="font-bold text-text-primary">{totalData.toFixed(6)} GB</p>
                       </div>
                       <div className="text-right">
-                        <p className="text-[10px] text-text-secondary uppercase tracking-wider">NRT Earned</p>
+                        <p className="text-xs text-text-secondary uppercase tracking-wider">NRT Earned</p>
                         <p className="font-bold text-accent-primary"><NrtAmount value={nrtEarned} /></p>
                       </div>
                       <div className="text-right">
-                        <p className="text-[10px] text-text-secondary uppercase tracking-wider">Rate</p>
+                        <p className="text-xs text-text-secondary uppercase tracking-wider">Rate</p>
                         <p className="font-bold text-text-primary">{earningCampaign.reward_rate_per_gb} NRT/GB</p>
                       </div>
                     </div>
@@ -856,16 +858,16 @@ export default function Campaigns() {
 
                 {/* Pinned bottom actions — always visible */}
                 <div className="flex gap-3 px-5 pt-4 pb-10 border-t border-glass-border/50">
-                  <button
+                  <Button
                     onClick={() => setEarningCampaign(null)}
-                    className="flex-1 py-3 rounded-xl bg-bg-secondary text-text-primary font-semibold border border-glass-border"
+                    variant="secondary" className="flex-1"
                   >
                     Close
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     onClick={handleClaim}
                     disabled={isClaiming || (enrollment?.unclaimed_nrt || 0) <= 0}
-                    className="flex-1 py-3 rounded-xl bg-accent-primary text-primary-foreground font-semibold shadow-lg shadow-accent-primary/20 flex items-center justify-center gap-2 disabled:opacity-50"
+                    className="flex-1"
                   >
                     {isClaiming ? (
                       <Loader2 size={16} className="animate-spin" />
@@ -873,7 +875,7 @@ export default function Campaigns() {
                       <CheckCircle2 size={16} />
                     )}
                     Claim Rewards
-                  </button>
+                  </Button>
                 </div>
               </ModalFrame>
           );
@@ -923,7 +925,7 @@ export default function Campaigns() {
                               </div>
                               <div className="flex-1">
                                 <p className="font-bold text-base text-text-primary">{plat.name}</p>
-                                {isLinked && <p className="text-[10px] text-green-500 font-bold uppercase">Connected</p>}
+                                {isLinked && <p className="text-xs text-green-500 font-bold uppercase">Connected</p>}
                               </div>
                               {isLinked ? (
                                 <CheckCircle2 size={18} className="text-green-500" />
@@ -939,13 +941,13 @@ export default function Campaigns() {
                         {(() => {
                           const hasLinkedPlatform = supportedPlatforms.some(p => linkedAccounts.some(a => a.platform === p.id));
                           return (
-                            <button
+                            <Button
                               onClick={() => handleJoinFinal(pendingConnectCampaignId!)}
                               disabled={!hasLinkedPlatform}
-                              className="w-full py-3.5 bg-accent-primary text-primary-foreground font-bold rounded-xl shadow-lg shadow-accent-primary/20 flex items-center justify-center gap-2 disabled:opacity-50 disabled:grayscale transition-all"
+                              className="w-full"
                             >
                               Proceed to Join Campaign
-                            </button>
+                            </Button>
                           );
                         })()}
                       </div>
@@ -976,25 +978,24 @@ export default function Campaigns() {
                       </div>
 
                       <div className="space-y-2">
-                        <label className="text-[10px] font-black text-text-secondary uppercase tracking-wider">{GAME_IDS[selectedPlatform.id]?.label}</label>
-                        <input
+                        <label htmlFor="campaigns" className="field-label">{GAME_IDS[selectedPlatform.id]?.label}</label>
+                        <Input id="campaigns"
                           type="text"
                           value={connectUsernameInput}
                           onChange={e => setConnectUsernameInput(e.target.value)}
                           placeholder={GAME_IDS[selectedPlatform.id]?.example}
-                          className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-accent-primary transition-colors"
                           autoFocus
                         />
                         <p className={`text-xs ${gameIdProblem(selectedPlatform.id, connectUsernameInput) ? 'text-red-500' : 'text-text-secondary'}`}>{GAME_IDS[selectedPlatform.id]?.help}</p>
                       </div>
 
-                      <button
+                      <Button
                         onClick={handleLinkStep}
                         disabled={isLinking || !connectUsernameInput.trim() || !!gameIdProblem(selectedPlatform.id, connectUsernameInput)}
-                        className="w-full py-3.5 bg-accent-primary text-primary-foreground font-bold rounded-xl shadow-lg shadow-accent-primary/20 flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] transition-transform"
+                        className="w-full"
                       >
                         {isLinking ? <><Loader2 size={16} className="animate-spin" /> Linking...</> : <><Link2 size={16} /> Add Account</>}
-                      </button>
+                      </Button>
                     </motion.div>
                   )}
 
@@ -1016,12 +1017,12 @@ export default function Campaigns() {
                 Turn on your {consoleModal.platform} and launch <strong>{consoleModal.campaignTitle}</strong>. 
                 Rest assured, your telemetry tracking is actively capturing data and you will be rewarded with NRT!
               </p>
-              <button
+              <Button
                 onClick={() => setConsoleModal(null)}
-                className="w-full py-3 bg-accent-primary text-primary-foreground font-bold rounded-xl shadow-lg shadow-accent-primary/20 active:scale-[0.98] transition-transform"
+                className="w-full"
               >
                 Got it
-              </button>
+              </Button>
             </ModalFrame>
         )}
       </AnimatePresence>

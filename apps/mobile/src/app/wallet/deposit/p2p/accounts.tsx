@@ -1,7 +1,8 @@
 import ToastHost from '@/components/ui/ToastHost';
 import { confirmAction } from '@/lib/confirm';
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, Modal, KeyboardAvoidingView, Platform, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TextInput, Modal, KeyboardAvoidingView, Platform, ActivityIndicator } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { useRouter } from 'expo-router';
 import { ChevronLeft, Plus, Trash2, ShieldCheck, Banknote, Smartphone, CreditCard, X, Globe, AlertCircle } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -11,6 +12,7 @@ import { useToastStore } from '@/stores/useToastStore';
 import { supabase } from '@/lib/supabase';
 import { useThemeColors, shadows } from '@/theme';
 import * as z from 'zod';
+import { Button, Input } from '@/components/ui/Kit';
 
 const accountSchema = z.object({
   type: z.enum(['bank', 'mobile_money', 'fintech']),
@@ -178,56 +180,50 @@ export default function P2PPaymentAccountsScreen() {
 
               <View style={styles.inputGroup}>
                 <Text style={styles.label}>LOCATION (COUNTRY)</Text>
-                <TextInput
-                  style={[styles.input, errors.country && styles.inputError]}
+                <Input
+                  style={errors.country && styles.inputError}
                   value={newAcc.country}
                   onChangeText={val => setNewAcc({ ...newAcc, country: val, provider: '' })}
                   placeholder="e.g. Nigeria"
-                  placeholderTextColor={colors.textTertiary}
                 />
                 {errors.country && <Text style={styles.errorText}><AlertCircle size={12} /> {errors.country}</Text>}
               </View>
 
               <View style={styles.inputGroup}>
                 <Text style={styles.label}>PROVIDER (BANK/WALLET NAME)</Text>
-                <TextInput
-                  style={[styles.input, errors.provider && styles.inputError]}
+                <Input
+                  style={errors.provider && styles.inputError}
                   value={newAcc.provider}
                   onChangeText={val => setNewAcc({ ...newAcc, provider: val })}
                   placeholder={newAcc.type === 'bank' ? "e.g. GTBank" : "e.g. PayPal, CashApp"}
-                  placeholderTextColor={colors.textTertiary}
                 />
                 {errors.provider && <Text style={styles.errorText}><AlertCircle size={12} /> {errors.provider}</Text>}
               </View>
 
               <View style={styles.inputGroup}>
                 <Text style={styles.label}>ACCOUNT NAME</Text>
-                <TextInput
-                  style={[styles.input, errors.accountName && styles.inputError]}
+                <Input
+                  style={errors.accountName && styles.inputError}
                   value={newAcc.accountName}
                   onChangeText={val => setNewAcc({ ...newAcc, accountName: val })}
                   placeholder="Matches your KYC"
-                  placeholderTextColor={colors.textTertiary}
                 />
                 {errors.accountName && <Text style={styles.errorText}><AlertCircle size={12} /> {errors.accountName}</Text>}
               </View>
 
               <View style={styles.inputGroup}>
                 <Text style={styles.label}>ACCOUNT NUMBER / ID</Text>
-                <TextInput
-                  style={[styles.input, styles.monoInput, errors.accountNumber && styles.inputError]}
+                <Input
+                  style={[styles.monoInput, errors.accountNumber && styles.inputError]}
                   value={newAcc.accountNumber}
                   onChangeText={val => setNewAcc({ ...newAcc, accountNumber: val })}
                   placeholder="0000 0000 0000"
-                  placeholderTextColor={colors.textTertiary}
                   keyboardType="numeric"
                 />
                 {errors.accountNumber && <Text style={styles.errorText}><AlertCircle size={12} /> {errors.accountNumber}</Text>}
               </View>
 
-              <Pressable style={styles.saveBtn} onPress={handleAdd}>
-                <Text style={styles.saveBtnText}>Save Account</Text>
-              </Pressable>
+              <Button onPress={handleAdd} style={{ width: '100%', marginTop: 12, marginBottom: 40 }}>Save Account</Button>
             </ScrollView>
           </View>
         </KeyboardAvoidingView>
@@ -257,22 +253,22 @@ const createStyles = (colors: any) => StyleSheet.create({
   accNameRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 2 },
   accProvider: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary },
   accLocationRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 6 },
-  accCountry: { fontSize: 10, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase' },
+  accCountry: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase' },
   accName: { fontSize: 13, fontWeight: '600', color: colors.textPrimary, marginBottom: 2 },
   accNumber: { fontSize: 12, fontFamily: 'monospace', color: colors.textSecondary, letterSpacing: 1 },
   deleteBtn: { padding: 8, marginLeft: 8 },
   
   statusBadge: { position: 'absolute', top: 0, right: 0 },
   statusPill: { paddingHorizontal: 8, paddingVertical: 4, borderBottomLeftRadius: 12 },
-  statusText: { fontSize: 8, fontWeight: 'bold' },
+  statusText: { fontSize: 12, fontWeight: 'bold' },
 
   emptyState: { alignItems: 'center', justifyContent: 'center', paddingVertical: 40, backgroundColor: colors.glass, ...shadows.glass, borderRadius: 20, borderWidth: 1, borderColor: colors.glassBorder, borderStyle: 'dashed' },
   emptyText: { fontSize: 14, color: colors.textSecondary, marginBottom: 12 },
   emptyAddBtn: { fontSize: 14, fontWeight: 'bold', color: colors.accentText },
 
   securityTip: { backgroundColor: 'rgba(59, 130, 246, 0.05)', padding: 16, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(59, 130, 246, 0.2)' },
-  tipTitle: { fontSize: 10, fontWeight: 'bold', color: colors.blue, marginBottom: 8, letterSpacing: 1 },
-  tipText: { fontSize: 11, color: colors.textSecondary, lineHeight: 18 },
+  tipTitle: { fontSize: 12, fontWeight: 'bold', color: colors.blue, marginBottom: 8, letterSpacing: 1 },
+  tipText: { fontSize: 12, color: colors.textSecondary, lineHeight: 18 },
 
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
   modalContent: { backgroundColor: colors.bgPrimary, borderTopLeftRadius: 32, borderTopRightRadius: 32, maxHeight: '90%' },
@@ -282,17 +278,17 @@ const createStyles = (colors: any) => StyleSheet.create({
   
   modalBody: { padding: 24 },
   inputGroup: { marginBottom: 20 },
-  label: { fontSize: 11, fontWeight: 'bold', color: colors.textSecondary, marginBottom: 8, letterSpacing: 0.5 },
+  label: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary, marginBottom: 8, letterSpacing: 0.5 },
   typeRow: { flexDirection: 'row', gap: 8 },
   typeBtn: { flex: 1, paddingVertical: 10, borderRadius: 20, backgroundColor: colors.bgSecondary, alignItems: 'center', borderWidth: 1, borderColor: colors.glassBorder },
   typeBtnActive: { backgroundColor: 'rgba(16, 185, 129, 0.1)', borderColor: colors.accentPrimary },
-  typeBtnText: { fontSize: 10, fontWeight: 'bold', color: colors.textSecondary },
+  typeBtnText: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary },
   typeBtnTextActive: { color: colors.accentText },
   
   input: { backgroundColor: colors.bgSecondary, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 14, fontSize: 14, color: colors.textPrimary, borderWidth: 1, borderColor: colors.glassBorder },
   inputError: { borderColor: '#ef4444' },
   monoInput: { fontFamily: 'monospace', letterSpacing: 1 },
-  errorText: { fontSize: 11, color: colors.error, marginTop: 6, fontWeight: '500' },
+  errorText: { fontSize: 12, color: colors.error, marginTop: 6, fontWeight: '500' },
   
   saveBtn: { width: '100%', paddingVertical: 16, borderRadius: 16, backgroundColor: colors.accentFill, alignItems: 'center', marginTop: 12, marginBottom: 40 },
   saveBtnText: { color: '#fff', fontSize: 16, fontWeight: 'bold' },

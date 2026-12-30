@@ -59,7 +59,7 @@ export default function PrivacySettings() {
             <div>
               <p className="font-semibold text-text-primary">Allow Data Tracking</p>
               {!dataTrackingEnabled && (
-                <p className="text-[10px] text-destructive flex items-center gap-1 mt-1">
+                <p className="text-xs text-destructive flex items-center gap-1 mt-1">
                   <AlertCircle size={12} /> Earnings paused while disabled
                 </p>
               )}

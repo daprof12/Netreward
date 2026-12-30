@@ -12,6 +12,8 @@ import {
 import { useDisputes, type P2PDispute } from '@/hooks/useDisputes';
 import { Skeleton } from '@/components/ui/skeleton';
 import { usePageTitle } from '@/hooks/usePageTitle';
+import { Loaded } from '@/components/ServerNotice';
+import { Input } from '@/components/ui/Field';
 
 export default function DisputeCenter() {
   usePageTitle('Dispute Center');
@@ -114,11 +116,11 @@ export default function DisputeCenter() {
       {/* Search */}
       <div className="relative mb-6">
         <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" />
-        <input 
+        <Input 
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search by Trade ID..."
-          className="w-full bg-bg-secondary border border-glass-border rounded-xl pl-9 pr-4 py-3 text-sm focus:outline-none focus:border-accent-primary"
+          className="pl-9 pr-4"
         />
       </div>
 
@@ -141,17 +143,17 @@ export default function DisputeCenter() {
                   </div>
                   <div>
                     <h4 className="text-sm font-bold text-text-primary">Trade {readableId('TRD', dispute.trade_id)}</h4>
-                    <p className="text-[10px] text-text-secondary mt-0.5">{formatDate(dispute.created_at)}</p>
+                    <p className="text-xs text-text-secondary mt-0.5">{formatDate(dispute.created_at)}</p>
                   </div>
                 </div>
-                <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase border ${getStatusColor(dispute.status)}`}>
+                <span className={`px-2 py-0.5 rounded-md text-xs font-bold uppercase border ${getStatusColor(dispute.status)}`}>
                   {dispute.status}
                 </span>
               </div>
 
               <div>
                 <p className="text-xs font-semibold text-text-primary line-clamp-1">{dispute.reason}</p>
-                <p className="text-[10px] text-text-secondary mt-1 line-clamp-2 leading-relaxed">
+                <p className="text-xs text-text-secondary mt-1 line-clamp-2 leading-relaxed">
                   {dispute.description}
                 </p>
               </div>
@@ -159,21 +161,21 @@ export default function DisputeCenter() {
               <div className="flex items-center justify-between pt-2 border-t border-glass-border/50">
                 <div className="flex items-center gap-1.5">
                   <MessageSquare size={14} className="text-text-secondary" />
-                  <span className="text-[10px] font-bold text-text-secondary">{dispute.messages?.length || 0} Messages</span>
+                  <span className="text-xs font-bold text-text-secondary">{dispute.messages?.length || 0} Messages</span>
                 </div>
                 <div className="flex items-center gap-1 text-accent-primary">
-                  <span className="text-[10px] font-bold">View Details</span>
+                  <span className="text-xs font-bold">View Details</span>
                   <ChevronRight size={14} />
                 </div>
               </div>
             </motion.div>
           ))
         ) : (
-          <div className="text-center py-20 bg-bg-secondary/50 rounded-3xl border border-dashed border-glass-border">
+          <Loaded of="p2p_disputes"><div className="text-center py-20 bg-bg-secondary/50 rounded-3xl border border-dashed border-glass-border">
             <Inbox size={40} className="mx-auto text-text-secondary/20 mb-3" />
             <p className="text-sm text-text-secondary">No disputes found</p>
             <p className="text-xs text-text-secondary mt-1">All your P2P trade disputes will appear here</p>
-          </div>
+          </div></Loaded>
         )}
       </div>
 
@@ -190,10 +192,10 @@ export default function DisputeCenter() {
                   <div>
                     <h3 className="font-bold text-lg">Trade {readableId('TRD', selectedDispute.trade_id)}</h3>
                     <div className="flex items-center gap-2 mt-0.5">
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase border ${getStatusColor(selectedDispute.status)}`}>
+                      <span className={`px-2 py-0.5 rounded text-xs font-black uppercase border ${getStatusColor(selectedDispute.status)}`}>
                         {selectedDispute.status}
                       </span>
-                      <span className="text-[10px] text-text-secondary font-medium">
+                      <span className="text-xs text-text-secondary font-medium">
                         {formatDate(selectedDispute.updated_at)}
                       </span>
                     </div>
@@ -217,7 +219,7 @@ export default function DisputeCenter() {
                     <p className="text-xs text-text-secondary leading-relaxed">{selectedDispute.description}</p>
                   </div>
                   <div className="flex gap-2 pt-1">
-                    <span className="px-2 py-1 bg-accent-primary/10 text-accent-primary rounded-lg text-[10px] font-bold">
+                    <span className="px-2 py-1 bg-accent-primary/10 text-accent-primary rounded-lg text-xs font-bold">
                       Category: {selectedDispute.category.replace(/_/g, ' ')}
                     </span>
                   </div>
@@ -234,10 +236,10 @@ export default function DisputeCenter() {
                     selectedDispute.messages.map((m) => (
                       <div key={m.id} className={`flex flex-col ${m.sender_type === 'user' ? 'items-end' : 'items-start'}`}>
                         <div className="flex items-baseline gap-2 mb-1 px-2">
-                          <span className="text-[10px] font-bold text-text-secondary">
+                          <span className="text-xs font-bold text-text-secondary">
                             {m.sender_type === 'user' ? 'You' : m.sender_type === 'admin' ? 'Support Agent' : 'Counterparty'}
                           </span>
-                          <span className="text-[8px] text-text-secondary opacity-50">
+                          <span className="text-xs text-text-secondary opacity-50">
                             {new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                           </span>
                         </div>
@@ -254,7 +256,7 @@ export default function DisputeCenter() {
                     ))
                   )}
                   <div className="text-center pt-2">
-                    <span className="text-[9px] text-text-secondary font-medium uppercase tracking-widest bg-bg-secondary px-3 py-1 rounded-full">
+                    <span className="text-xs text-text-secondary font-medium uppercase tracking-widest bg-bg-secondary px-3 py-1 rounded-full">
                       Wait for admin resolution
                     </span>
                   </div>
@@ -265,12 +267,11 @@ export default function DisputeCenter() {
               <div className="p-4 border-t border-glass-border bg-bg-secondary/50 shrink-0">
                 <div className="flex items-center gap-2">
                   <div className="relative flex-1">
-                    <input 
+                    <Input 
                       value={reply}
                       onChange={(e) => setReply(e.target.value)}
                       onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
                       placeholder="Reply to the investigation..."
-                      className="w-full bg-bg-card border border-glass-border rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-accent-primary"
                     />
                   </div>
                   <button aria-label="Send" 

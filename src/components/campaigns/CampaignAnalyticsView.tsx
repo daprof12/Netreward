@@ -4,6 +4,7 @@ import { X, TrendingUp, Laptop, Smartphone, Loader2 } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 import { useCampaignAnalytics } from '@/hooks/useCampaignAnalytics';
 import NrtAmount from '@/components/ui/NrtAmount';
+import { Input } from '@/components/ui/Field';
 
 // We use any for campaign here to support both SP and ISP campaign types loosely
 export default function CampaignAnalyticsModal({ campaign, onClose }: { campaign: any; onClose: () => void }) {
@@ -44,7 +45,7 @@ export default function CampaignAnalyticsModal({ campaign, onClose }: { campaign
                   <button
                     key={f}
                     onClick={() => setTimeFilter(f)}
-                    className={`px-2 py-1 text-[10px] font-bold rounded-md transition-all ${timeFilter === f
+                    className={`px-2 py-1 text-xs font-bold rounded-md transition-all ${timeFilter === f
                       ? 'bg-accent-primary text-white shadow-sm'
                       : 'text-text-secondary hover:text-text-primary'
                       }`}
@@ -73,7 +74,7 @@ export default function CampaignAnalyticsModal({ campaign, onClose }: { campaign
                       dataKey="date" 
                       axisLine={false} 
                       tickLine={false} 
-                      tick={{ fontSize: 10, fill: 'var(--text-secondary)' }}
+                      tick={{ fontSize: 12, fill: 'var(--text-secondary)' }}
                     />
                     <YAxis hide />
                     <Tooltip 
@@ -96,7 +97,7 @@ export default function CampaignAnalyticsModal({ campaign, onClose }: { campaign
                 </ResponsiveContainer>
               )}
             </div>
-            <p className="text-[10px] text-text-secondary text-center mt-2 italic">
+            <p className="text-xs text-text-secondary text-center mt-2 italic">
               Daily NRT rewards distributed to participants
             </p>
           </div>
@@ -114,12 +115,12 @@ export default function CampaignAnalyticsModal({ campaign, onClose }: { campaign
 
           <h3 className="font-semibold text-lg">Active Earning Devices</h3>
           <div className="flex gap-2">
-            <input 
+            <Input 
               type="text" 
               placeholder="Search by email or location..." 
               value={search}
               onChange={e => setSearch(e.target.value)}
-              className="flex-1 bg-bg-secondary border border-glass-border rounded-lg px-3 py-2 text-sm" 
+              className="flex-1" 
             />
           </div>
 
@@ -144,12 +145,12 @@ export default function CampaignAnalyticsModal({ campaign, onClose }: { campaign
                       <p className="font-semibold text-text-primary text-sm truncate max-w-[150px]">
                         {u.email}
                       </p>
-                      <p className="text-[10px] text-text-secondary uppercase font-bold">{u.device_name} • {u.country}</p>
+                      <p className="text-xs text-text-secondary uppercase font-bold">{u.device_name} • {u.country}</p>
                     </div>
                   </div>
                   <div className="text-right">
                     <p className="font-semibold text-accent-primary text-sm">+<NrtAmount value={u.nrt_earned} /></p>
-                    <p className={`text-[10px] uppercase font-bold tracking-wider ${u.status === 'active' ? 'text-green-500' : 'text-text-secondary'}`}>{u.status}</p>
+                    <p className={`text-xs uppercase font-bold tracking-wider ${u.status === 'active' ? 'text-green-500' : 'text-text-secondary'}`}>{u.status}</p>
                   </div>
                 </div>
               ))}

@@ -5,6 +5,7 @@ import { CheckCircle2, Clock, XCircle, Loader2, ArrowLeft, Wallet } from 'lucide
 import { supabase } from '@/lib/supabase';
 import { useWalletStore } from '@/stores/useWalletStore';
 import { useAuthStore } from '@/stores/useAuthStore';
+import { Button } from '@/components/ui/Button';
 
 type PaymentStatus = 'loading' | 'SUCCESS' | 'PENDING' | 'FAIL' | 'CLOSE' | 'not_found';
 
@@ -173,20 +174,20 @@ export default function OPayReturn() {
             )}
 
             {(status === 'FAIL' || status === 'CLOSE') && (
-              <button
+              <Button
                 onClick={() => navigate('/wallet/deposit/instant')}
-                className="w-full py-3.5 bg-accent-primary hover:bg-accent-primary/80 text-white font-bold rounded-2xl transition-colors"
+                className="w-full"
               >
                 Try Again
-              </button>
+              </Button>
             )}
 
-            <button
+            <Button
               onClick={() => navigate('/wallet')}
-              className="w-full py-3 bg-bg-secondary hover:bg-glass-border text-text-primary font-bold rounded-2xl border border-glass-border flex items-center justify-center gap-2 transition-colors"
+              variant="secondary" className="w-full"
             >
               <ArrowLeft size={16} /> Back to Wallet
-            </button>
+            </Button>
           </div>
         </div>
 

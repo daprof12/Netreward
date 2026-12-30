@@ -7,6 +7,7 @@ import { useAuthStore } from '@/stores/useAuthStore';
 import { useWallet } from '@/hooks/useWallet';
 import { useWalletAutomation } from '@/hooks/useWalletAutomation';
 import { usePageTitle } from '@/hooks/usePageTitle';
+import { Button } from '@/components/ui/Button';
 
 
 
@@ -75,7 +76,7 @@ export default function NrtWalletAddress() {
                     initial={{ opacity: 0, scale: 0.5 }}
                     animate={{ opacity: 1, scale: 1 }}
                     exit={{ opacity: 0, scale: 0.5 }}
-                    className="flex items-center gap-1 text-[10px] font-bold text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-full"
+                    className="flex items-center gap-1 text-xs font-bold text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-full"
                   >
                     <Check size={10} strokeWidth={3} /> Copied
                   </motion.div>
@@ -95,13 +96,13 @@ export default function NrtWalletAddress() {
         </div>
 
         {/* Share button */}
-        <button
+        <Button
           onClick={() => (navigator.share ? navigator.share({ title: 'My NRT wallet address', text: address }).catch(() => {}) : handleCopy())}
           disabled={!wallet?.solana_public_key}
-          className="disabled:opacity-40 w-full py-3 glass rounded-xl border border-glass-border text-text-primary font-semibold flex items-center justify-center gap-2 hover:bg-glass-bg/50 transition-colors">
+          variant="secondary" className="w-full">
           <Share2 size={16} />
           Share Address
-        </button>
+        </Button>
       </motion.div>
 
       {/* Warning */}

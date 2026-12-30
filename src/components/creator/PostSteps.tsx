@@ -17,10 +17,10 @@ export default function PostSteps({ status }: { status: string }) {
           return (
             <li key={step} className="relative flex-1 text-center">
               {i > 0 && <span className={`absolute right-1/2 top-[11px] h-0.5 w-full ${done ? 'bg-accent-primary' : 'bg-glass-border'}`} />}
-              <span className={`relative mx-auto grid h-6 w-6 place-items-center rounded-full text-[11px] font-bold ${stopped ? 'bg-red-500 text-white' : done ? 'bg-accent-primary text-white' : 'border border-glass-border bg-bg-secondary text-text-secondary'}`}>
+              <span className={`relative mx-auto grid h-6 w-6 place-items-center rounded-full text-xs font-bold ${stopped ? 'bg-red-500 text-white' : done ? 'bg-accent-primary text-white' : 'border border-glass-border bg-bg-secondary text-text-secondary'}`}>
                 {stopped ? <X size={13} /> : done ? <Check size={13} /> : i + 1}
               </span>
-              <span className={`mt-1 block text-[11px] ${done || stopped ? 'font-semibold text-text-primary' : 'text-text-secondary'}`}>{stopped ? 'Not approved' : step}</span>
+              <span className={`mt-1 block text-xs ${done || stopped ? 'font-semibold text-text-primary' : 'text-text-secondary'}`}>{stopped ? 'Not approved' : step}</span>
             </li>
           );
         })}

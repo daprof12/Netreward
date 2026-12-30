@@ -1,12 +1,14 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Share, Alert } from 'react-native';;
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Share, Alert } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';;
 import { useRouter } from 'expo-router';
 import { FileText, Download, Percent, DollarSign, PieChart, ChevronLeft, Loader2 } from 'lucide-react-native';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { supabase } from '@/lib/supabase';
 import { buildReportCsv, EARNING_TYPES } from '@/lib/reportCsv';
 import { useThemeColors, shadows } from '@/theme';
+import { Button } from '@/components/ui/Kit';
 
 interface Report {
   id: string;
@@ -171,20 +173,7 @@ export default function ReportsScreen() {
                 <Text style={styles.generateTitle}>{rpt.title}</Text>
                 <Text style={styles.generateDesc} numberOfLines={1}>{rpt.desc}</Text>
               </View>
-              <Pressable
-                style={[styles.generateBtn, isGenerating === rpt.id && { opacity: 0.7 }]}
-                disabled={!!isGenerating}
-                onPress={() => handleGenerateReport(rpt.id)}
-              >
-                {isGenerating === rpt.id ? (
-                  <ActivityIndicator size="small" color="#fff" />
-                ) : (
-                  <>
-                    <Download size={14} color="#fff" style={{ marginRight: 4 }} />
-                    <Text style={styles.generateBtnText}>CSV</Text>
-                  </>
-                )}
-              </Pressable>
+              <Button icon={Download} busy={!!(isGenerating === rpt.id)} disabled={!!isGenerating} onPress={() => handleGenerateReport(rpt.id)}>CSV</Button>
             </View>
           ))}
         </View>
@@ -246,7 +235,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   taxCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.glass, ...shadows.glass, borderWidth: 1, borderColor: colors.glassBorder, borderRadius: 16, padding: 16, marginBottom: 24 },
   taxCardLeft: { flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 16 },
   taxIconWrapper: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(5, 150, 105, 0.1)', alignItems: 'center', justifyContent: 'center', marginRight: 12 },
-  taxTitle: { fontSize: 10, fontWeight: 'bold', color: colors.textSecondary, marginBottom: 2 },
+  taxTitle: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary, marginBottom: 2 },
   taxValue: { fontSize: 13, fontWeight: 'bold', color: colors.textPrimary },
   taxChangeLink: { fontSize: 12, fontWeight: 'bold', color: colors.accentText },
 
@@ -265,10 +254,10 @@ const createStyles = (colors: any) => StyleSheet.create({
   reportLeft: { flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 12 },
   reportIconWrapper: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
   reportTitle: { fontSize: 13, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 2 },
-  reportDate: { fontSize: 10, color: colors.textSecondary },
+  reportDate: { fontSize: 12, color: colors.textSecondary },
   reportRight: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   reportTaxInfo: { alignItems: 'flex-end', display: 'none' }, // Can un-hide on larger screens if needed
-  reportTaxLabel: { fontSize: 10, fontWeight: 'bold', color: colors.textSecondary, marginBottom: 2 },
+  reportTaxLabel: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary, marginBottom: 2 },
   reportTaxValue: { fontSize: 12, fontWeight: '900', color: colors.textPrimary },
   downloadBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center' },
 

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Linking, View, Text, StyleSheet, Pressable, ActivityIndicator, Dimensions } from 'react-native';
+import { Linking, View, Text, StyleSheet, ActivityIndicator, Dimensions } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { useRouter } from 'expo-router';
 import { ChevronLeft, Camera as CameraIcon, SwitchCamera } from 'lucide-react-native';
 import { CameraView, useCameraPermissions, CameraType } from 'expo-camera';
@@ -7,6 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useThemeColors } from '@/theme';
 import { readPaymentCode } from '@/lib/checkout';
 import { useToastStore } from '@/stores/useToastStore';
+import { Button } from '@/components/ui/Kit';
 
 const { width } = Dimensions.get('window');
 
@@ -66,9 +68,7 @@ export default function ScanToPayScreen() {
           </View>
           <Text style={[styles.permissionTitle, { color: colors.textPrimary }]}>Camera access</Text>
           <Text style={[styles.permissionSubtitle, { color: colors.textSecondary }]}>We use the camera only to read payment codes. Nothing is saved.</Text>
-          <Pressable style={[styles.grantBtn, { backgroundColor: colors.accentFill }]} onPress={() => (permission.canAskAgain ? requestPermission() : Linking.openSettings())}>
-            <Text style={styles.grantBtnText}>{permission.canAskAgain ? 'Allow camera' : 'Open settings'}</Text>
-          </Pressable>
+          <Button onPress={() => (permission.canAskAgain ? requestPermission() : Linking.openSettings())} style={{ marginTop: 32 }}>{permission.canAskAgain ? 'Allow camera' : 'Open settings'}</Button>
         </View>
       </SafeAreaView>
     );

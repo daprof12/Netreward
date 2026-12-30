@@ -1,17 +1,20 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Activity, AlertTriangle, CheckCircle2, ClipboardList, Copy, ExternalLink, HardDrive, LogOut, RefreshCw, ShieldAlert, ShieldCheck, SlidersHorizontal, Snowflake, ToggleLeft, Wrench } from 'lucide-react';
+import { Activity, AlertTriangle, Bug, CheckCircle2, ClipboardList, Copy, ExternalLink, HardDrive, LogOut, Mail, RefreshCw, ShieldAlert, ShieldCheck, SlidersHorizontal, Snowflake, ToggleLeft, Wrench } from 'lucide-react';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { supabase } from '@/lib/supabase';
 import { useToastStore } from '@/stores/useToastStore';
 import { ago, browserName, useSecurity, when, type Security, type SecurityState } from '@/lib/security';
 import ThreatItem, { soft, strong } from '@/components/admin/ThreatItem';
 import AdminSystemHealth from './AdminSystemHealth';
+import AdminErrors from './AdminErrors';
+import AdminEmails from './AdminEmails';
 import AdminAudit from './AdminAudit';
 import AdminFeatures from './AdminFeatures';
+import { Button } from '@/components/ui/Button';
 
-const TABS = [['threats', 'Threats', ShieldAlert], ['controls', 'Controls', SlidersHorizontal], ['backup', 'Backup', HardDrive], ['health', 'Health', Activity], ['features', 'Features', ToggleLeft], ['log', 'Audit log', ClipboardList]] as const;
-const card = 'bg-bg-card border border-glass-border rounded-2xl', input = 'w-full min-h-11 bg-bg-secondary border border-glass-border rounded-xl px-3.5 text-sm outline-none focus:border-accent-primary', label = 'block text-xs font-bold text-text-secondary mb-1.5';
+const TABS = [['threats', 'Threats', ShieldAlert], ['errors', 'Errors', Bug], ['emails', 'Emails', Mail], ['controls', 'Controls', SlidersHorizontal], ['backup', 'Backup', HardDrive], ['health', 'Health', Activity], ['features', 'Features', ToggleLeft], ['log', 'Audit log', ClipboardList]] as const;
+const card = 'bg-bg-card border border-glass-border rounded-2xl', input = 'field', label = 'field-label';
 const PROJECT = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.match(/^https:\/\/([a-z0-9]+)\.supabase\.co/)?.[1] ?? '_', BACKUPS = `https://supabase.com/dashboard/project/${PROJECT}/database/backups/scheduled`;
 
 /** Security, emergency controls, backups, health and the audit log on one page. */
@@ -21,12 +24,12 @@ export default function AdminSystem() {
   useEffect(() => { document.getElementById(`tab-${tab}`)?.scrollIntoView({ block: 'nearest', inline: 'center' }); }, [tab]);
   const nav = (e: React.KeyboardEvent) => { const i = TABS.findIndex((t) => t[0] === tab), n = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : -1; if (TABS[n]) { setQ({ tab: TABS[n][0] }); document.getElementById(`tab-${TABS[n][0]}`)?.focus(); } };
   return <div className="max-w-7xl mx-auto space-y-5">
-    <div><h1 className="text-2xl font-black">Security & System</h1><p className="text-sm text-text-secondary mt-1">See attacks, stop them, and keep the app safe and running.</p></div>
+    <div><h1 className="text-2xl font-black">Security & System</h1><p className="text-sm text-text-secondary mt-1">See attacks and errors, act on them, and keep the app safe and running.</p></div>
     <div role="tablist" aria-label="Security and system" onKeyDown={nav} className="flex gap-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none] border-b border-glass-border -mx-4 px-4 md:mx-0 md:px-0">{TABS.map(([k, l, I]) => <button key={k} id={`tab-${k}`} role="tab" aria-selected={tab === k} tabIndex={tab === k ? 0 : -1} onClick={() => setQ({ tab: k })} className={`flex items-center gap-2 min-h-12 px-3 text-sm font-bold whitespace-nowrap border-b-2 ${tab === k ? 'border-accent-primary text-text-primary' : 'border-transparent text-text-secondary hover:text-text-primary'}`}><I size={16} />{l}{k === 'threats' && open > 0 && <span className="min-w-5 h-5 px-1.5 rounded-full bg-red-600 text-white text-xs grid place-items-center">{open}</span>}</button>)}</div>
     <div role="tabpanel" aria-labelledby={`tab-${tab}`}>
       {needs && s.error && <div role="alert" className="mb-5 flex flex-wrap items-center gap-3 p-4 rounded-xl border border-red-500/40 bg-red-500/10 text-sm"><span className="flex-1">{s.error}</span><button className="font-bold underline min-h-11" onClick={() => void s.load()}>Try again</button></div>}
       {needs && !s.state && !s.error && <div className="space-y-3" aria-label="Loading">{[0, 1, 2].map((i) => <div key={i} className={`${card} h-24 animate-pulse`} />)}</div>}
-      {tab === 'threats' && s.state && <Threats s={s} d={s.state} />}{tab === 'controls' && s.state && <Controls s={s} d={s.state} />}{tab === 'backup' && s.state && <Backup s={s} last={s.state.checks.lastBackup} />}{tab === 'health' && <AdminSystemHealth />}{tab === 'features' && <AdminFeatures />}{tab === 'log' && <AdminAudit />}
+      {tab === 'threats' && s.state && <Threats s={s} d={s.state} />}{tab === 'controls' && s.state && <Controls s={s} d={s.state} />}{tab === 'backup' && s.state && <Backup s={s} last={s.state.checks.lastBackup} />}{tab === 'errors' && <AdminErrors />}{tab === 'emails' && <AdminEmails />}{tab === 'health' && <AdminSystemHealth />}{tab === 'features' && <AdminFeatures />}{tab === 'log' && <AdminAudit />}
     </div>
   </div>;
 }
@@ -60,10 +63,10 @@ function Checks({ d }: { d: SecurityState }) {
     { ok: c.timer, text: c.timer ? 'The check runs every 5 minutes' : 'The check only runs while this page is open' },
     { ok: days <= 7, text: c.lastBackup ? `Last backup ${ago(c.lastBackup)}` : 'No backup is written down here', to: ['Backup', '?tab=backup'] },
     { ok: c.owners >= 2, text: c.owners >= 2 ? `${c.owners} Owners` : 'Only one Owner', more: c.owners < 2 ? 'If this account is lost, nobody can manage admins.' : '', to: ['Admin Roles', '/admin/roles'] },
-    { ok: c.adminsWithSecondStep >= c.admins, text: `${c.adminsWithSecondStep} of ${c.admins} admins use a second sign-in step`, more: c.adminsWithSecondStep < c.admins ? 'The app has no second step yet, so use a long password that is used nowhere else.' : '' },
+    { ok: c.adminsWithSecondStep >= c.admins, text: `${c.adminsWithSecondStep} of ${c.admins} admins use a second sign-in step`, more: c.adminsWithSecondStep < c.admins ? 'Everyone sets it up the next time they open the admin area.' : '' },
     ...(c.quietAdmins.length ? [{ ok: false, text: `${c.quietAdmins.length} ${c.quietAdmins.length === 1 ? 'admin has' : 'admins have'} not signed in for 60 days`, more: c.quietAdmins.join(', '), to: ['Admin Roles', '/admin/roles'] as [string, string] }] : []),
   ];
-  return <section className={`${card} p-5`}><h2 className="font-bold">Protection</h2><p className="text-sm text-text-secondary mb-3">{list.filter((x) => x.ok).length} of {list.length} in order</p><ul className="space-y-3">{[...list].sort((a, b) => +a.ok - +b.ok).map((x) => <li key={x.text} className="flex gap-2.5 text-sm">{x.ok ? <CheckCircle2 size={18} aria-label="In order" className="shrink-0 mt-px text-emerald-600 dark:text-emerald-400" /> : <AlertTriangle size={18} aria-label="To do" className="shrink-0 mt-px text-amber-600 dark:text-amber-400" />}<div className="min-w-0"><p>{x.text}</p>{!x.ok && x.more && <p className="text-xs text-text-secondary break-words">{x.more}</p>}{!x.ok && x.to && <Link to={x.to[1]} className="inline-block py-1 text-xs font-bold underline">{x.to[0]}</Link>}</div></li>)}</ul></section>;
+  return <section className={`${card} p-5`}><h2 className="font-bold">Protection</h2><p className="text-sm text-text-secondary mb-3">{list.filter((x) => x.ok).length} of {list.length} in order</p><ul className="space-y-3">{[...list].sort((a, b) => +a.ok - +b.ok).map((x) => <li key={x.text} className="flex gap-2.5 text-sm">{x.ok ? <CheckCircle2 size={18} aria-label="In order" className="shrink-0 mt-px text-emerald-600 dark:text-emerald-400" /> : <AlertTriangle size={18} aria-label="To do" className="shrink-0 mt-px text-amber-600 dark:text-amber-400" />}<div className="min-w-0"><p>{x.text}</p>{!x.ok && x.more && <p className="text-xs text-text-secondary break-words">{x.more}</p>}{!x.ok && x.to && <Link to={x.to[1]} className="inline-block py-3.5 text-xs font-bold underline">{x.to[0]}</Link>}</div></li>)}</ul></section>;
 }
 
 function Panel({ title, text, on, onText, icon: I, children }: { title: string; text: string; on: boolean; onText: string; icon: typeof Wrench; children: ReactNode }) {
@@ -90,7 +93,7 @@ function Backup({ s, last }: { s: Security; last: string | null }) {
   return <div className="grid lg:grid-cols-2 gap-5 items-start">
     <section className={`${card} p-5 space-y-4 ${late ? '!border-amber-500/50' : ''}`}><div className="flex gap-3"><span className={`w-11 h-11 rounded-xl grid place-items-center shrink-0 ${late ? 'bg-amber-500/20 text-amber-700 dark:text-amber-400' : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'}`}><HardDrive size={20} /></span><div><h2 className="font-bold">{last ? `Last backup ${ago(last)}` : 'No backup is written down here'}</h2><p className="text-sm text-text-secondary">{late ? 'Make one now, and then every week.' : 'Good. Make the next one within a week.'}</p></div></div>
       <ol className="list-decimal pl-5 space-y-3 text-sm"><li>On the computer with the project and Docker, open the project folder in a terminal and run:<div className="flex gap-2 mt-2"><code className="flex-1 bg-bg-secondary rounded-xl p-3 text-xs break-all">{COMMAND}</code><button aria-label="Copy the command" className={soft} onClick={() => void copy()}><Copy size={16} /></button></div></li><li>Wait for “Backup is ready”, then copy the folder to a second safe place. It holds personal data.</li><li>Write it down here, so every admin sees it.</li></ol>
-      <form className="flex gap-2 items-end" onSubmit={async (e) => { e.preventDefault(); if (await s.recordBackup(name)) setName(''); }}><div className="flex-1"><label className={label} htmlFor="b">Name of the backup folder</label><input id="b" required maxLength={120} className={input} value={name} onChange={(e) => setName(e.target.value)} /></div><button className="btn btn-primary min-h-11" disabled={!!s.busy || !name.trim()}>Write down</button></form></section>
+      <form className="flex gap-2 items-end" onSubmit={async (e) => { e.preventDefault(); if (await s.recordBackup(name)) setName(''); }}><div className="flex-1"><label className={label} htmlFor="b">Name of the backup folder</label><input id="b" required maxLength={120} className={input} value={name} onChange={(e) => setName(e.target.value)} /></div><Button disabled={!!s.busy || !name.trim()}>Write down</Button></form></section>
     <div className="space-y-5"><section className={`${card} p-5`}><h2 className="font-bold">Written down</h2>{list.length ? <ul className="divide-y divide-glass-border mt-2">{list.map((b) => <li key={b.id} className="py-2.5 text-sm flex flex-wrap justify-between gap-2"><span className="break-all">{b.backup_id}</span><span className="text-text-secondary">{when(b.created_at)}</span></li>)}</ul> : <p className="text-sm text-text-secondary mt-1">Nothing yet.</p>}</section>
       <section className={`${card} p-5 space-y-3 text-sm`}><h2 className="font-bold">Restore, or backups by Supabase</h2><p>Restoring replaces everything that happened after the backup, balances and payments too. Turn on maintenance first.</p><p className="text-text-secondary">Supabase makes daily backups only on a paid plan. You see and restore them in its dashboard.</p><div className="flex flex-wrap gap-2"><Link to="?tab=controls" className={soft}>Go to maintenance</Link><a href={BACKUPS} target="_blank" rel="noopener noreferrer" className={soft}>Open Supabase<ExternalLink size={14} /></a></div></section></div></div>;
 }

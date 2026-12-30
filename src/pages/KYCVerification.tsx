@@ -10,12 +10,15 @@ import {
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useToastStore } from '@/stores/useToastStore';
+import { useSystemStore } from '@/stores/useSystemStore';
 import { supabase } from '@/lib/supabase';
 import { KycImage } from '@/components/ui/KycImage';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { getRoleKycStatus } from '@/lib/kycUtils';
 import Dojah from 'dojah-kyc-sdk-react';
 import { useLive } from '@/lib/liveSync';
+import { Button } from '@/components/ui/Button';
+import { Field, Input, Textarea } from '@/components/ui/Field';
 
 type KycStatus = 'none' | 'pending' | 'approved' | 'rejected';
 type TargetRole = 'user' | 'sp' | 'isp' | 'store';
@@ -53,11 +56,13 @@ export default function KYCVerification() {
 
   const targetRole: TargetRole = location.state?.targetRole
     || (active_role === 'sp' || active_role === 'isp' || active_role === 'store' ? active_role : 'user');
+  const cashbackShare = useSystemStore(s => targetRole === 'isp' ? s.settings.ispCashbackPercentage : s.settings.spCashbackPercentage);
   const isBusinessRole = targetRole === 'sp' || targetRole === 'isp' || targetRole === 'store';
 
   // ─── Page flow state ───
   type PageStep = 'status' | 'instant' | 'liveness' | 'documents';
   const [pageStep, setPageStep] = useState<PageStep>('status');
+  const [legalName, setLegalName] = useState('');
   
   // ─── Instant Verification state ───
   const DOJAH_COUNTRIES = ['Nigeria', 'Ghana', 'Kenya', 'South Africa', 'Uganda', 'Tanzania', 'Rwanda', 'Egypt'];
@@ -280,10 +285,11 @@ export default function KYCVerification() {
     e.target.value = '';
   };
 
+  const nameOk = /\p{L}{2}/u.test(legalName);
   const allDocsUploaded = documents.every(d => d.url !== null);
   const isFormValid = isBusinessRole
-    ? allDocsUploaded && Object.values(businessForm).every(v => v.trim() !== '') && selfieUrl
-    : allDocsUploaded && selfieUrl;
+    ? allDocsUploaded && Object.values(businessForm).every(v => v.trim() !== '') && selfieUrl && nameOk
+    : allDocsUploaded && selfieUrl && nameOk;
 
   const handleInstantSuccess = async (provider: string) => {
     setIsSubmitting(true);
@@ -334,6 +340,7 @@ export default function KYCVerification() {
       const { error } = await supabase.from('kyc_submissions').insert({
         user_id: user.id,
         target_role: targetRole,
+        legal_name: legalName.trim(),
         selfie_url: selfieUrl,
         id_doc_type: 'government_id',
         id_doc_url: idDoc,
@@ -465,11 +472,11 @@ export default function KYCVerification() {
                   
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-1">
-                      <p className="text-[10px] text-text-secondary font-black uppercase">Submitted On</p>
+                      <p className="text-xs text-text-secondary font-black uppercase">Submitted On</p>
                       <p className="text-xs font-bold">{new Date(existingSubmission.created_at).toLocaleDateString()}</p>
                     </div>
                     <div className="space-y-1">
-                      <p className="text-[10px] text-text-secondary font-black uppercase">Target Role</p>
+                      <p className="text-xs text-text-secondary font-black uppercase">Target Role</p>
                       <p className="text-xs font-bold uppercase">{existingSubmission.target_role}</p>
                     </div>
                   </div>
@@ -478,31 +485,31 @@ export default function KYCVerification() {
                     <div className="pt-3 border-t border-glass-border space-y-3">
                       <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-1">
-                          <p className="text-[10px] text-text-secondary font-black uppercase">Business Name</p>
+                          <p className="text-xs text-text-secondary font-black uppercase">Business Name</p>
                           <p className="text-xs font-bold">{businessForm.businessName}</p>
                         </div>
                         <div className="space-y-1">
-                          <p className="text-[10px] text-text-secondary font-black uppercase">Website</p>
+                          <p className="text-xs text-text-secondary font-black uppercase">Website</p>
                           <p className="text-xs font-bold truncate">{businessForm.website}</p>
                         </div>
                         <div className="space-y-1">
-                          <p className="text-[10px] text-text-secondary font-black uppercase">Email</p>
+                          <p className="text-xs text-text-secondary font-black uppercase">Email</p>
                           <p className="text-xs font-bold truncate">{businessForm.businessEmail}</p>
                         </div>
                         <div className="space-y-1">
-                          <p className="text-[10px] text-text-secondary font-black uppercase">Phone</p>
+                          <p className="text-xs text-text-secondary font-black uppercase">Phone</p>
                           <p className="text-xs font-bold">{businessForm.phoneNumber}</p>
                         </div>
                       </div>
                       <div className="space-y-1">
-                        <p className="text-[10px] text-text-secondary font-black uppercase">Address</p>
+                        <p className="text-xs text-text-secondary font-black uppercase">Address</p>
                         <p className="text-xs font-bold leading-relaxed">{businessForm.businessAddress}</p>
                       </div>
                     </div>
                   )}
 
                   <div className="pt-3 border-t border-glass-border space-y-3">
-                    <p className="text-[10px] text-text-secondary font-black uppercase">Verification Assets</p>
+                    <p className="text-xs text-text-secondary font-black uppercase">Verification Assets</p>
                     <div className="flex gap-2">
                       {selfieUrl && (
                         <div role="button" tabIndex={0} onKeyDown={pressOnKey} aria-label="View Selfie Check"
@@ -545,9 +552,9 @@ export default function KYCVerification() {
                   <div className="space-y-2">
                     {[
                       targetRole === 'user' ? 'Verified account badge' : `${roleLabel} dashboard access`,
-                      targetRole === 'user' ? 'Higher withdrawal limits' : 'Usage reporting & API key',
+                      targetRole === 'user' ? 'Withdrawals to your bank account' : 'Usage reporting & API key',
                       targetRole === 'user' ? 'Full P2P trading access' : 'Campaign creation & management',
-                      ...(targetRole !== 'user' ? [`Admin-tracked ${targetRole === 'sp' ? '10%' : '5%'} NRT cashback`] : []),
+                      ...(targetRole !== 'user' ? [`Admin-tracked ${cashbackShare}% NRT cashback`] : []),
                     ].map((item, i) => (
                       <div key={i} className="flex items-center gap-2 text-sm text-text-secondary">
                         <CheckCircle2 size={14} className="text-accent-primary shrink-0" />
@@ -566,9 +573,9 @@ export default function KYCVerification() {
                 <div className="space-y-2">
                   {[
                     targetRole === 'user' ? 'Verified account badge' : `${roleLabel} dashboard access`,
-                    targetRole === 'user' ? 'Higher withdrawal limits' : 'Usage reporting & API key',
+                    targetRole === 'user' ? 'Withdrawals to your bank account' : 'Usage reporting & API key',
                     targetRole === 'user' ? 'Full P2P trading access' : 'Campaign creation & management',
-                    ...(targetRole !== 'user' ? [`Admin-tracked ${targetRole === 'sp' ? '10%' : '5%'} NRT cashback`] : []),
+                    ...(targetRole !== 'user' ? [`Admin-tracked ${cashbackShare}% NRT cashback`] : []),
                   ].map((item, i) => (
                     <div key={i} className="flex items-center gap-2 text-sm text-text-secondary">
                       <CheckCircle2 size={14} className="text-accent-primary shrink-0" />
@@ -583,21 +590,21 @@ export default function KYCVerification() {
             <div className="space-y-3">
               {(getRoleKycStatus(profile, targetRole) === 'pending' || existingSubmission?.status === 'pending' || 
                 getRoleKycStatus(profile, targetRole) === 'verified' || existingSubmission?.status === 'approved') ? (
-                <button
+                <Button
                   onClick={() => navigate('/')}
-                  className="w-full py-4 bg-bg-secondary text-text-primary font-bold rounded-xl border border-glass-border shadow-lg active:scale-[0.98] transition-all flex items-center justify-center gap-2"
+                  variant="secondary" className="w-full"
                 >
                   <UserIcon size={18} /> Back to Dashboard
-                </button>
+                </Button>
               ) : (
                 <div className="flex flex-col gap-3">
                   {hasInstant && (
-                    <button
+                    <Button
                       onClick={() => setPageStep('instant')}
-                      className="w-full py-4 bg-accent-primary text-primary-foreground font-bold rounded-xl shadow-lg shadow-accent-primary/20 active:scale-[0.98] transition-all"
+                      className="w-full"
                     >
                       Verify online now
-                    </button>
+                    </Button>
                   )}
                   <button
                     onClick={() => setPageStep('liveness')}
@@ -690,12 +697,12 @@ export default function KYCVerification() {
                 <CheckCircle2 size={20} /> Continue to Documents
               </button>
             ) : livenessStep === 0 && livenessProgress === 0 ? (
-              <button
+              <Button
                 onClick={() => { startCamera(); startLivenessStep(0); }}
-                className="w-full py-4 bg-accent-primary text-primary-foreground font-bold rounded-xl shadow-lg shadow-accent-primary/20 active:scale-[0.98] transition-all"
+                className="w-full"
               >
                 Start Check
-              </button>
+              </Button>
             ) : (
               <div className="w-full py-4 bg-bg-secondary text-text-secondary font-bold rounded-xl text-center text-sm">
                 Follow the instructions above…
@@ -717,6 +724,12 @@ export default function KYCVerification() {
               <p className="text-sm text-text-secondary">{selfieUrl && !documents.some(d => d.id === 'selfie') && <span className="font-semibold text-green-400">Photo captured. </span>}Please upload your documents.</p>
             </div>
 
+            <div className="glass rounded-xl border border-glass-border p-4">
+              <label htmlFor="legal-name" className="field-label">Full name on your ID *</label>
+              <Input id="legal-name" autoComplete="name" maxLength={120} value={legalName} onChange={e => setLegalName(e.target.value)} placeholder="e.g. Ada Mary Okeke" />
+              <p className="text-xs text-text-secondary mt-1.5">Exactly as on the ID. You can only withdraw to a bank account in this name.</p>
+            </div>
+
             {/* Business form (SP/ISP only) */}
             {isBusinessRole && (
               <div className="space-y-4">
@@ -729,26 +742,24 @@ export default function KYCVerification() {
                     { key: 'phoneNumber', label: 'Phone Number', placeholder: '+1 234 567 8900', type: 'tel' },
                   ].map(field => (
                     <div key={field.key}>
-                      <label className="text-xs font-bold text-text-secondary mb-1 block">{field.label} *</label>
-                      <input
+                      <label className="field-label">{field.label} *</label>
+                      <Input
                         type={field.type || 'text'}
                         placeholder={field.placeholder}
                         value={businessForm[field.key as keyof typeof businessForm]}
                         onChange={e => setBusinessForm({ ...businessForm, [field.key]: e.target.value })}
-                        className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-accent-primary transition-colors"
                       />
                     </div>
                   ))}
-                  <div>
-                    <label className="text-xs font-bold text-text-secondary mb-1 block">Business Address *</label>
-                    <textarea aria-label="Business Address"
+                  <Field label="Business Address *">
+                    <Textarea aria-label="Business Address"
                       rows={2}
                       placeholder="123 Corporate Blvd, Tech City, Country"
                       value={businessForm.businessAddress}
                       onChange={e => setBusinessForm({ ...businessForm, businessAddress: e.target.value })}
-                      className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-accent-primary transition-colors resize-none"
+                      className="resize-none"
                     />
-                  </div>
+                  </Field>
                 </div>
               </div>
             )}
@@ -793,7 +804,7 @@ export default function KYCVerification() {
                         </button>
                       ) : (
                         <div className="flex items-center gap-2 shrink-0">
-                          <span className="text-[10px] font-bold px-2 py-1 rounded-md uppercase tracking-wider bg-green-500/10 text-green-500">Uploaded</span>
+                          <span className="text-xs font-bold px-2 py-1 rounded-md uppercase tracking-wider bg-green-500/10 text-green-500">Uploaded</span>
                           <button aria-label="Show"
                             onClick={() => setPreviewDoc(doc)}
                             className="p-1.5 text-text-secondary hover:text-text-primary hover:bg-bg-secondary rounded-lg transition-colors"
@@ -827,17 +838,13 @@ export default function KYCVerification() {
               </div>
             )}
 
-            <button
+            <Button
               disabled={!isFormValid || isSubmitting}
               onClick={handleSubmit}
-              className={`w-full py-4 font-bold rounded-xl shadow-lg flex items-center justify-center gap-2 transition-all ${
-                isFormValid && !isSubmitting
-                  ? 'bg-accent-primary text-primary-foreground shadow-accent-primary/20 active:scale-[0.98]'
-                  : 'bg-bg-secondary text-text-secondary cursor-not-allowed opacity-50'
-              }`}
+              className="w-full"
             >
               {isSubmitting ? <Loader2 size={20} className="animate-spin" /> : 'Submit for Review'}
-            </button>
+            </Button>
           </motion.div>
         )}
       </div>
@@ -884,12 +891,12 @@ export default function KYCVerification() {
                 />
             </div>
             
-            <button
+            <Button
               onClick={() => setPageStep('status')}
-              className="w-full py-4 mt-4 bg-bg-secondary text-text-primary font-bold rounded-xl border border-glass-border shadow-lg active:scale-[0.98] transition-all flex items-center justify-center gap-2 relative z-10"
+              variant="secondary" className="w-full mt-4 relative z-10"
             >
               Cancel
-            </button>
+            </Button>
           </motion.div>
         )}
 

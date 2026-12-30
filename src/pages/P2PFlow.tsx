@@ -8,7 +8,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate, useLocation, useParams } from 'react-router-dom';
 import { ChevronLeft, X, CheckCircle2, AlertTriangle, MessageCircle,
   Upload, Camera, Flag, Clock, Loader2, Check,
-  ArrowRight, ShieldAlert, CreditCard, Plus, ShieldAlert as DisputeIcon
+  ArrowRight, ShieldAlert, CreditCard, Plus
 } from 'lucide-react';
 import { useDisputes } from '@/hooks/useDisputes';
 import { useTokenPrice } from '@/hooks/useTokenPrice';
@@ -22,6 +22,11 @@ import { supabase } from '@/lib/supabase';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import NrtLogo from '@/components/ui/NrtLogo';
 import { onLive } from '@/lib/liveSync';
+import { Loaded } from '@/components/ServerNotice';
+import P2PIdentity from '@/components/P2PIdentity';
+import PercentPick from '@/components/ui/PercentPick';
+import { Button } from '@/components/ui/Button';
+import { Field, Select, Textarea } from '@/components/ui/Field';
 
 type P2PStep =
   | 'onboarding'
@@ -34,12 +39,12 @@ type P2PStep =
   | 'upload-proof'
   | 'waiting-payment'
   | 'awaiting-release'
+  | 'disputed'
   | 'success'
   | 'cancelled';
 
 // Removed hardcoded NRT_PRICE_USD
 const LOCAL_CURRENCY = 'USD';
-const PAYMENT_METHODS = ['Bank Transfer', 'Mobile Money', 'USDC'];
 
 function useCountdown(seconds: number, active: boolean, startTime?: string | null) {
   const [remaining, setRemaining] = useState(seconds);
@@ -73,7 +78,8 @@ export default function P2PFlow() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, profile } = useAuthStore();
-  const { fetchBalance } = useWalletStore();
+  const { fetchBalance, balanceNRT } = useWalletStore();
+  const balance = Number(balanceNRT) || 0;
 
   const { showToast } = useToastStore();
   const { paymentAccounts } = useP2PStore();
@@ -82,6 +88,7 @@ export default function P2PFlow() {
   const { orderId: urlOrderId } = useParams<{ orderId: string }>();
   // Approval is stored per account type; any approved type proves who the seller is.
   const isVerified = (['user', 'sp', 'isp', 'store'] as const).some(r => isKycVerified(profile, r));
+  const identityPending = (['user', 'sp', 'isp', 'store'] as const).some(r => getRoleKycStatus(profile, r) === 'pending');
   const [loadedOffer, setLoadedOffer] = useState<any>(null);
   const [isLoadingOrder, setIsLoadingOrder] = useState(!!urlOrderId);
   const [orderUpdatedAt, setOrderUpdatedAt] = useState<string | null>(null);
@@ -96,11 +103,17 @@ export default function P2PFlow() {
   const [step, setStep] = useState<P2PStep>(selectedOffer ? 'enter-amount' : 'onboarding');
   const [currentOrderId, setCurrentOrderId] = useState<string | null>(null);
   const [amount, setAmount] = useState('');
-  const [paymentMethodId, setPaymentMethodId] = useState(paymentAccounts[0]?.id || '');
+  // Selling: the account the buyer pays into. Buying: one of the methods in the offer.
+  const [pickedAccount, setPaymentMethodId] = useState('');
+  const paymentMethodId = pickedAccount || paymentAccounts[0]?.id || '';
+  const offerMethods: string[] = selectedOffer?.paymentMethods || selectedOffer?.payment_methods || [];
+  const [pickedMethod, setPickedMethod] = useState('');
+  const payWith = pickedMethod || (offerMethods.length === 1 ? offerMethods[0] : '');
 
   // Load existing order if accessed from notification link
+  const userId = user?.id;
   useEffect(() => {
-    if (urlOrderId && user) {
+    if (urlOrderId && userId) {
       const loadOrder = async () => {
         const { data: order } = await supabase
           .from('p2p_orders')
@@ -114,10 +127,10 @@ export default function P2PFlow() {
            setLoadedNrt(order.nrt_amount);
            setLoadedFiat(order.fiat_amount);
            setLoadedPaymentMethod(order.payment_method);
-           setOrderUpdatedAt(order.updated_at);
+           setOrderUpdatedAt(order.stage_at || order.updated_at);
            setOrderStatus(order.status);
            
-           const amISelling = user.id === order.seller_id;
+           const amISelling = userId === order.seller_id;
            setAmount(amISelling ? order.nrt_amount.toString() : order.fiat_amount.toString());
            
            setLoadedOffer({
@@ -129,10 +142,10 @@ export default function P2PFlow() {
            });
            
            if (order.status === 'completed') setStep('success');
-           else if (order.status === 'disputed') setStep('awaiting-release');
+           else if (order.status === 'disputed') setStep('disputed');
            else if (order.status === 'cancelled') setStep('cancelled');
            // Only the person who posted the offer can accept; the other side waits.
-           else if (order.status === 'pending') setStep(order.p2p_offers?.user_id === user.id ? 'review-order' : 'waiting-acceptance');
+           else if (order.status === 'pending') setStep(order.p2p_offers?.user_id === userId ? 'review-order' : 'waiting-acceptance');
            else if (amISelling && (order.status === 'accepted' || order.status === 'paid')) setStep('waiting-payment');
            else if (!amISelling && (order.status === 'accepted')) setStep('pay-seller');
            else if (!amISelling && (order.status === 'paid')) setStep('awaiting-release');
@@ -145,7 +158,7 @@ export default function P2PFlow() {
       };
       loadOrder();
     }
-  }, [urlOrderId, user, navigate, showToast]);
+  }, [urlOrderId, userId, navigate, showToast]);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
   const [proofFile, setProofFile] = useState<File | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -155,6 +168,7 @@ export default function P2PFlow() {
   const [reportDescription, setReportDescription] = useState('');
   const [rating, setRating] = useState(0);
   const [reviewComment, setReviewComment] = useState('');
+  const [canRate, setCanRate] = useState(false);
   const [isSubmittingReview, setIsSubmittingReview] = useState(false);
   // Derive trade ID from the real DB order ID so both parties see the same one
   const tradeId = readableId('TRD', currentOrderId);
@@ -177,8 +191,17 @@ export default function P2PFlow() {
   // If selling, 'amount' is NRT. If buying, 'amount' is USD.
   const nrtValue = isSelling ? parseFloat(amount || '0') : parseFloat(amount || '0') / currentPrice;
   const usdValue = isSelling ? parseFloat(amount || '0') * currentPrice : parseFloat(amount || '0');
-  const nrtAmountDisplay = loadedNrt || nrtValue;
-  const usdAmountDisplay = loadedFiat || usdValue;
+  const nrtAmountDisplay = Number(Number(loadedNrt || nrtValue || 0).toFixed(6));
+  const usdAmountDisplay = Number(Number(loadedFiat || usdValue || 0).toFixed(2));
+
+  // What this offer allows, in the unit the person types: NRT when selling, dollars when buying
+  const most = Math.min(Number(selectedOffer?.maxAmount) || Infinity, Number(selectedOffer?.available ?? Infinity));
+  const least = Math.min(Number(selectedOffer?.minAmount) || 0, most);
+  const highest = isSelling ? most : Math.floor(most * currentPrice * 100 + 1e-6) / 100;
+  const lowest = isSelling ? least : Math.max(0.01, Math.ceil(least * currentPrice * 100 - 1e-6) / 100);
+  const typed = parseFloat(amount || '0') || 0;
+  const notEnough = isSelling && typed > balance;
+  const amountFits = typed >= lowest && typed <= highest && !notEnough;
 
   const { mins, secs, remaining } = useCountdown(15 * 60, step === 'pay-seller', orderUpdatedAt);
   const { mins: releaseMins, secs: releaseSecs, remaining: releaseRemaining } = useCountdown(15 * 60, step === 'awaiting-release' || step === 'waiting-payment', orderUpdatedAt);
@@ -212,54 +235,49 @@ export default function P2PFlow() {
     } else if (newStatus === 'completed' && step !== 'success') {
       playNotification();
       setStep('success');
-    } else if (newStatus === 'disputed' && step !== 'cancelled') {
-      showToast('This trade has been escalated to the resolution center.', 'warning');
-      setTimeout(() => navigate('/wallet/deposit/p2p/disputes'), 1500);
+    } else if (newStatus === 'disputed') {
+      setStep('disputed');
     }
   };
 
   // Asks again as soon as the order changes, and every 15 seconds in case a live message is lost
   useEffect(() => {
     if (!currentOrderId) return;
-    const waitingSteps: P2PStep[] = ['waiting-acceptance', 'review-order', 'pay-seller', 'waiting-payment', 'awaiting-release'];
+    const waitingSteps: P2PStep[] = ['waiting-acceptance', 'review-order', 'pay-seller', 'upload-proof', 'waiting-payment', 'awaiting-release', 'disputed'];
     if (!waitingSteps.includes(step)) return;
 
     const read = async () => {
       const { data } = await supabase
         .from('p2p_orders')
-        .select('status, updated_at')
+        .select('status, stage_at')
         .eq('id', currentOrderId)
         .single();
-      if (data) handleOrderStatusChange(data.status, data.updated_at);
+      if (data) handleOrderStatusChange(data.status, data.stage_at);
     };
     const poll = setInterval(read, 15_000), off = onLive(['p2p_orders'], () => void read());
     return () => { clearInterval(poll); off(); };
   }, [currentOrderId, step, isSelling]);
 
+  const [isStarting, setIsStarting] = useState(false);
   const handleStartTrade = async () => {
-    if (!selectedOffer || !user) return;
-    setStep('waiting-acceptance');
-    
+    if (!selectedOffer || !user || isStarting) return;
+    setIsStarting(true);
     try {
       const { data: orderId, error } = await supabase.rpc('create_p2p_order', {
         p_offer_id: selectedOffer.id,
         p_buyer_id: isSelling ? selectedOffer.userId : user.id,
         p_nrt_amount: nrtValue,
         p_fiat_amount: usdValue,
-        p_payment_method: paymentAccounts.find(a => a.id === paymentMethodId)?.provider || 'Bank Transfer'
+        p_payment_method: isSelling ? paymentAccounts.find(a => a.id === paymentMethodId)?.provider || '' : payWith,
+        p_account_id: isSelling ? paymentMethodId || null : null,
       });
-
       if (error) throw error;
-      
-      setCurrentOrderId(orderId);
-      // Immediately fetch the created order to get its created_at/updated_at timestamp for the timer
-      const { data: newOrder } = await supabase.from('p2p_orders').select('updated_at').eq('id', orderId).single();
-      if (newOrder) setOrderUpdatedAt(newOrder.updated_at);
-      
+      // The order has its own address, so a reload or a second device shows the same trade.
+      navigate(`/wallet/deposit/p2p/orders/${orderId}`, { replace: true });
     } catch (err: any) {
-      console.error('Trade start error:', err);
       showToast(err.message || 'Failed to start trade', 'error');
-      setStep('enter-amount');
+    } finally {
+      setIsStarting(false);
     }
   };
 
@@ -325,33 +343,17 @@ export default function P2PFlow() {
     }
   };
 
-  // Auto-cancel (before payment) / auto-dispute (after payment) on timeout
+  // The server closes late orders every minute. This page only shows the clock and follows the status.
+  const alreadyRated = useRef(false);
   useEffect(() => {
-    if (step === 'success') {
-      playNotification();
-      return;
-    }
-    // Before payment: auto-cancel
-    if (step === 'waiting-acceptance' && acceptRemaining === 0 && currentOrderId) {
-      handleCancelOrder();
-    }
-    if (step === 'pay-seller' && remaining === 0 && currentOrderId) {
-      handleCancelOrder();
-    }
-    // Accepted but never paid: give the seller their NRT back
-    if (step === 'waiting-payment' && orderStatus !== 'paid') {
-      if (releaseRemaining === 0 && currentOrderId) handleCancelOrder();
-      return;
-    }
-    // After payment: auto-dispute
-    if ((step === 'awaiting-release' || step === 'waiting-payment') && releaseRemaining === 0 && currentOrderId) {
-      supabase.rpc('auto_dispute_p2p_order', { p_order_id: currentOrderId }).then(({ error }) => {
-        if (error) return;
-        showToast('Trade auto-escalated to resolution center.', 'warning');
-        setTimeout(() => navigate('/wallet/deposit/p2p/disputes'), 1500);
-      });
-    }
-  }, [step, remaining, releaseRemaining, acceptRemaining, orderStatus]);
+    if (step !== 'success') return;
+    playNotification();
+    if (user) fetchBalance(user.id);
+    if (!currentOrderId || !user) return;
+    supabase.from('p2p_reviews').select('id').eq('order_id', currentOrderId).eq('reviewer_id', user.id).then(({ data, error }) => {
+      if (!error && !alreadyRated.current) setCanRate(data.length === 0);
+    });
+  }, [step, currentOrderId]);
 
   const steps: P2PStep[] = ['onboarding', 'choose-asset', 'enter-amount', 'waiting-acceptance', 'pay-seller', 'upload-proof', 'awaiting-release', 'success'];
   const stepIdx = steps.indexOf(step);
@@ -372,24 +374,13 @@ export default function P2PFlow() {
       return;
     }
     setIsSubmittingReview(true);
-    
-    try {
-      await supabase.from('p2p_reviews').insert({
-        id: 'REV-' + Math.random().toString(36).slice(2, 8).toUpperCase(),
-        trade_id: tradeId,
-        reviewer_email: profile?.email || 'unknown',
-        target_email: selectedOffer?.userEmail || 'trader',
-        rating,
-        comment: reviewComment,
-      });
-    } catch (e) { console.error('Review insert error:', e); }
-
-    setTimeout(() => {
-      setIsSubmittingReview(false);
-      setShowReviewModal(false);
-      showToast('Thank you for your feedback!', 'success');
-      navigate('/wallet');
-    }, 1500);
+    const { error } = await supabase.rpc('rate_p2p_trade', { p_order_id: currentOrderId, p_rating: rating, p_comment: reviewComment });
+    setIsSubmittingReview(false);
+    if (error) { showToast(error.message || 'Your rating was not saved. Please try again.', 'error'); return; }
+    alreadyRated.current = true;
+    setCanRate(false);
+    setShowReviewModal(false);
+    showToast('Your rating is saved. Thank you.', 'success');
   };
 
   const { createDispute } = useDisputes();
@@ -406,8 +397,8 @@ export default function P2PFlow() {
       });
 
       setShowReportModal(false);
-      showToast('Dispute raised successfully. Redirecting to Dispute Center...', 'success');
-      setTimeout(() => navigate('/wallet/deposit/p2p/disputes'), 1500);
+      showToast('Your report is sent. Our team looks at this trade.', 'success');
+      setStep('disputed');
     } catch (err: any) {
       showToast(err.message || 'Failed to raise dispute', 'danger');
     }
@@ -432,7 +423,7 @@ export default function P2PFlow() {
         </button>
         <div className="text-center">
           <p className="text-xs text-text-secondary font-medium">P2P Trading</p>
-          <p className="text-[10px] text-text-secondary">Trade ID: {tradeId}</p>
+          <p className="text-xs text-text-secondary">Trade ID: {tradeId}</p>
         </div>
         {canCancel ? (
           <button onClick={() => setShowCancelConfirm(true)} className="text-xs text-red-400 font-semibold px-2 py-1 bg-red-500/10 rounded-lg border border-red-500/20">
@@ -442,7 +433,7 @@ export default function P2PFlow() {
       </div>
 
       {/* Progress bar */}
-      {step !== 'onboarding' && step !== 'cancelled' && (
+      {step !== 'onboarding' && step !== 'cancelled' && step !== 'disputed' && (
         <div className="px-4 mb-4">
           <div className="w-full bg-bg-secondary rounded-full h-1 overflow-hidden">
             <motion.div
@@ -489,18 +480,18 @@ export default function P2PFlow() {
                 ))}
               </div>
               <div className="space-y-3">
-                <button
+                <Button
                   onClick={() => setStep('choose-asset')}
-                  className="w-full py-4 bg-accent-primary text-primary-foreground font-bold rounded-xl shadow-lg shadow-accent-primary/20 flex items-center justify-center gap-2"
+                  className="w-full"
                 >
                   Get Started <ArrowRight size={18} />
-                </button>
-                <button
+                </Button>
+                <Button
                   onClick={() => navigate('/wallet/deposit/p2p')}
-                  className="w-full py-4 bg-bg-secondary text-text-primary font-bold rounded-xl border border-glass-border flex items-center justify-center gap-2"
+                  variant="secondary" className="w-full"
                 >
                   View Market Offer Listing
-                </button>
+                </Button>
               </div>
             </div>
           )}
@@ -537,12 +528,12 @@ export default function P2PFlow() {
                   <p className="text-xs text-text-secondary">Coming Soon</p>
                 </div>
               </div>
-              <button
+              <Button
                 onClick={() => setStep('enter-amount')}
-                className="w-full py-4 bg-accent-primary text-primary-foreground font-bold rounded-xl shadow-lg shadow-accent-primary/20"
+                className="w-full"
               >
                 Continue
-              </button>
+              </Button>
             </div>
           )}
 
@@ -558,23 +549,23 @@ export default function P2PFlow() {
 
               <div className="glass rounded-xl border border-glass-border p-4 space-y-4">
                 <div>
-                  <label className="text-xs text-text-secondary font-medium">
+                  <label htmlFor="p2pflow" className="field-label">
                     {isSelling ? 'You sell (NRT)' : `You pay (${LOCAL_CURRENCY})`}
                   </label>
                   <div className="flex items-center gap-2 mt-1">
                     <span className="text-text-secondary text-xl font-bold">{isSelling ? '' : '$'}</span>
-                    <input
+                    <input id="p2pflow"
                       type="number"
                       placeholder="0.00"
                       value={amount}
                       onChange={e => setAmount(e.target.value)}
-                      className="flex-1 bg-transparent text-2xl font-bold text-text-primary outline-none placeholder:text-text-secondary/40"
+                      className="flex-1 min-w-0 bg-transparent text-2xl font-bold text-text-primary outline-none placeholder:text-text-secondary/40"
                     />
                     {isSelling && <span className="text-text-secondary text-sm font-bold">NRT</span>}
                   </div>
                 </div>
                 <div className="border-t border-glass-border/50 pt-3">
-                  <label className="text-xs text-text-secondary font-medium">
+                  <label className="field-label">
                     {isSelling ? `You receive (${LOCAL_CURRENCY})` : 'You receive (NRT)'}
                   </label>
                   <p className="text-2xl font-bold text-accent-primary mt-1">
@@ -585,23 +576,32 @@ export default function P2PFlow() {
                 </div>
               </div>
 
-              {/* Quick amounts */}
-              <div>
-                <p className="text-xs text-text-secondary mb-2 font-medium">Quick select ({isSelling ? 'NRT' : '$'})</p>
-                <div className="flex gap-2">
-                  {(isSelling ? ['100', '500', '1000', '5000'] : ['10', '25', '50', '100']).map(q => (
-                    <button
-                      key={q}
-                      onClick={() => setAmount(q)}
-                      className={`flex-1 py-2 rounded-lg text-xs font-bold border transition-colors ${
-                        amount === q ? 'bg-accent-primary/20 border-accent-primary text-accent-primary' : 'bg-bg-secondary border-glass-border text-text-secondary'
-                      }`}
-                    >
-                      {isSelling ? '' : '$'}{q}
-                    </button>
-                  ))}
+              {selectedOffer && Number.isFinite(highest) && (
+                <PercentPick base={isSelling ? Math.min(balance, most) : highest} decimals={isSelling ? 6 : 2} prefix={isSelling ? '' : '$'} value={amount} onPick={setAmount}
+                  caption={!isSelling ? `Part of this offer ($${highest.toLocaleString(undefined, { maximumFractionDigits: 2 })})` : balance <= most ? `Part of your balance (${balance.toLocaleString(undefined, { maximumFractionDigits: 6 })} NRT)` : `Part of what this offer can take (${most.toLocaleString(undefined, { maximumFractionDigits: 6 })} of your ${balance.toLocaleString(undefined, { maximumFractionDigits: 6 })} NRT)`} />
+              )}
+
+              {selectedOffer && Number.isFinite(highest) && (
+                <p className={`text-xs ${amount && !amountFits ? 'text-amber-500 font-semibold' : 'text-text-secondary'}`}>
+                  This offer takes {isSelling ? '' : '$'}{lowest.toLocaleString(undefined, { maximumFractionDigits: 6 })} to {isSelling ? '' : '$'}{highest.toLocaleString(undefined, { maximumFractionDigits: 6 })}{isSelling ? ' NRT' : ''}.{notEnough ? ' You do not have that much NRT.' : ''}
+                </p>
+              )}
+
+              {/* Buying: how to pay */}
+              {!isSelling && offerMethods.length > 0 && (
+                <div className="space-y-2">
+                  <p className="text-xs text-text-secondary font-medium">You pay with</p>
+                  <div className="flex flex-wrap gap-2">
+                    {offerMethods.map(m => (
+                      <button key={m} onClick={() => setPickedMethod(m)} aria-pressed={payWith === m}
+                        className={`px-4 py-2.5 rounded-xl text-xs font-bold border transition-colors ${payWith === m ? 'bg-accent-primary/10 border-accent-primary text-text-primary' : 'bg-bg-secondary border-glass-border text-text-secondary'}`}>
+                        {m}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="text-xs text-text-secondary">You see the seller's account for this method after they accept. Pay only that account.</p>
                 </div>
-              </div>
+              )}
 
               {/* Payment method selection for selling */}
               {isSelling && (
@@ -610,7 +610,7 @@ export default function P2PFlow() {
                     <p className="text-xs text-text-secondary font-medium">Receiving Payment Method</p>
                     <button 
                       onClick={() => navigate('/wallet/deposit/p2p/accounts')}
-                      className="text-[10px] font-bold text-accent-primary bg-accent-primary/10 px-2 py-1 rounded flex items-center gap-1"
+                      className="text-xs font-bold text-accent-primary bg-accent-primary/10 px-2 py-1 rounded flex items-center gap-1"
                     >
                       <Plus size={12} /> Add New
                     </button>
@@ -633,51 +633,34 @@ export default function P2PFlow() {
                             </div>
                             <div className="text-left">
                               <p className="text-xs font-bold text-text-primary">{acc.provider}</p>
-                              <p className="text-[10px] text-text-secondary">{acc.accountNumber}</p>
+                              <p className="text-xs text-text-secondary">{acc.accountNumber}</p>
                             </div>
                           </div>
                           {paymentMethodId === acc.id && <Check size={16} className="text-accent-primary" />}
                         </button>
                       ))
                     ) : (
-                      <button 
+                      <Loaded of="users payment_accounts"><button 
                         onClick={() => navigate('/wallet/deposit/p2p/accounts')}
                         className="w-full p-4 border border-dashed border-glass-border rounded-xl text-center space-y-1"
                       >
                         <p className="text-xs font-bold text-text-secondary">No payment accounts found</p>
-                        <p className="text-[10px] text-accent-primary underline">Add an account to continue</p>
-                      </button>
+                        <p className="text-xs text-accent-primary underline">Add an account to continue</p>
+                      </button></Loaded>
                     )}
                   </div>
 
-                  {/* KYC Check for Selling (Moved here) */}
-                  {!isVerified && (
-                    <div className="p-4 bg-amber-500/10 border border-amber-500/20 rounded-xl space-y-2">
-                      <div className="flex items-center gap-2 text-amber-500">
-                        <ShieldAlert size={18} />
-                        <p className="text-sm font-bold">KYC Verification Required</p>
-                      </div>
-                      <p className="text-xs text-text-secondary leading-relaxed">
-                        You must have a verified KYC profile to sell NRT. Your current status is <span className="font-bold uppercase">{getRoleKycStatus(profile, 'user')}</span>.
-                      </p>
-                      <button 
-                        onClick={() => navigate('/settings/kyc')}
-                        className="text-xs font-bold text-amber-500 underline underline-offset-4"
-                      >
-                        Complete KYC Verification Now
-                      </button>
-                    </div>
-                  )}
+                  {!isVerified && <P2PIdentity pending={identityPending} />}
                 </div>
               )}
 
-              <button
+              <Button
                 onClick={handleStartTrade}
-                disabled={!amount || parseFloat(amount) <= 0 || (isSelling && (!isVerified || !paymentMethodId))}
-                className="w-full py-4 bg-accent-primary text-primary-foreground font-bold rounded-xl shadow-lg shadow-accent-primary/20 disabled:opacity-50 disabled:cursor-not-allowed"
+                disabled={!selectedOffer || !amountFits || isStarting || (isSelling ? !isVerified || !paymentMethodId : !payWith)}
+                className="w-full"
               >
                 {selectedOffer ? `${isSelling ? 'Sell NRT to' : 'Trade with'} ${selectedOffer.userName}` : `${isSelling ? 'Sell NRT' : 'Buy NRT'} · 0 Fee`}
-              </button>
+              </Button>
             </div>
           )}
 
@@ -702,8 +685,8 @@ export default function P2PFlow() {
                 <Clock size={18} />
                 {acceptMins}:{acceptSecs}
               </div>
-              <p className="text-[10px] text-text-secondary text-center">
-                The order will be automatically cancelled if they do not respond within 10 minutes.
+              <p className="text-xs text-text-secondary text-center">
+                {acceptRemaining > 0 ? 'The order closes by itself if they do not answer within 10 minutes. You can leave this page.' : 'They did not answer in time. The order is being closed.'}
               </p>
             </div>
           )}
@@ -718,12 +701,12 @@ export default function P2PFlow() {
                 <h2 className="text-xl font-bold">Order Declined</h2>
                 <p className="text-sm text-text-secondary">The seller has declined your trade request. No funds were charged.</p>
               </div>
-              <button
+              <Button
                 onClick={() => navigate('/wallet/deposit/p2p')}
-                className="w-full py-4 bg-accent-primary text-primary-foreground font-bold rounded-xl shadow-lg shadow-accent-primary/20"
+                className="w-full"
               >
                 Return to P2P Market
-              </button>
+              </Button>
             </div>
           )}
 
@@ -733,7 +716,9 @@ export default function P2PFlow() {
               <div>
                 <h2 className="text-xl font-bold">{orderStatus === 'paid' ? 'Buyer Says They Paid' : 'Waiting for Payment'}</h2>
                 <p className="text-sm text-text-secondary mt-0.5">
-                  {orderStatus === 'paid' ? 'The buyer says they have paid. Check your bank before releasing.' : 'The buyer has been asked to pay you. This page updates when they confirm.'}
+                  {orderStatus === 'paid'
+                    ? releaseRemaining > 0 ? 'The buyer says they have paid. Check your bank before releasing.' : 'The time to release is over. Our team will look at this trade.'
+                    : releaseRemaining > 0 ? 'The buyer has been asked to pay you. This page updates when they confirm.' : 'The time to pay is over. If the buyer does not confirm in the next minutes, the order closes and your NRT comes back.'}
                 </p>
                 {orderStatus === 'paid' && (
                   <button onClick={openProof} className="text-xs font-bold text-accent-primary underline mt-1">View payment proof</button>
@@ -787,13 +772,13 @@ export default function P2PFlow() {
               </div>
 
               <div className="flex gap-3">
-                <button
+                <Button
                   onClick={handleReleaseEscrow}
                   disabled={orderStatus !== 'paid'}
-                  className="flex-2 flex-grow py-3 rounded-xl bg-accent-primary text-primary-foreground font-bold shadow-lg shadow-accent-primary/20 flex items-center justify-center gap-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="flex-2 flex-grow"
                 >
                   <Check size={16} /> Confirm & Release NRT
-                </button>
+                </Button>
               </div>
               {orderStatus === 'paid' && (
                 <button onClick={() => { setReportReason('payment_not_received'); setShowReportModal(true); }} className="w-full py-3 rounded-xl bg-red-500/10 border border-red-500/30 font-bold text-red-400 text-sm">
@@ -811,7 +796,7 @@ export default function P2PFlow() {
                 <p className="text-sm text-text-secondary mt-0.5">
                   {step === 'review-order'
                     ? isSelling ? 'A buyer wants to purchase NRT from you. Review and accept or decline.' : 'A seller wants to sell you NRT. Review and accept or decline.'
-                    : 'Complete payment before the timer expires'}
+                    : remaining > 0 ? 'Complete payment before the timer expires' : 'Time is up. Do not pay now. If you have already paid, tap "I\'ve Paid" at once.'}
                 </p>
               </div>
 
@@ -837,7 +822,7 @@ export default function P2PFlow() {
                 </div>
                 <div className="flex justify-between text-sm">
                   <span className="text-text-secondary">Payment method</span>
-                  <span className="font-bold text-text-primary">{loadedPaymentMethod || paymentAccounts.find(a => a.id === paymentMethodId)?.provider || 'Bank Transfer'}</span>
+                  <span className="font-bold text-text-primary">{loadedPaymentMethod}</span>
                 </div>
                 <div className="flex justify-between text-sm">
                   <span className="text-text-secondary">{isSelling ? 'Buyer' : 'Seller'}</span>
@@ -853,7 +838,7 @@ export default function P2PFlow() {
                         <p className="text-sm text-text-secondary">Name: {sellerAccount.account_name}</p>
                       </>
                     ) : (
-                      <p className="text-sm text-amber-500">{accountChecked ? 'This seller has not added a payment account. Do not pay. Cancel this trade.' : 'Loading account details...'}</p>
+                      <p className="text-sm text-amber-500">{accountChecked ? 'The seller\'s account for this method is missing. Do not pay. Cancel this trade.' : 'Loading account details...'}</p>
                     )}
                   </div>
                 )}
@@ -888,15 +873,15 @@ export default function P2PFlow() {
                   <button onClick={handleDeclineOrder} className="flex-1 py-3 rounded-xl bg-red-500/10 border border-red-500/30 font-bold text-red-400 text-sm">
                     Decline
                   </button>
-                  <button onClick={handleAcceptOrder} className="flex-2 flex-grow py-3 rounded-xl bg-accent-primary text-primary-foreground font-bold shadow-lg shadow-accent-primary/20 flex items-center justify-center gap-2 text-sm">
+                  <Button onClick={handleAcceptOrder} className="flex-2 flex-grow">
                     <Check size={16} /> Accept Order
-                  </button>
+                  </Button>
                 </div>
               ) : (
                 <div className="flex gap-3">
-                  <button onClick={() => setStep('upload-proof')} disabled={!sellerAccount} className="disabled:opacity-50 disabled:cursor-not-allowed flex-2 flex-grow py-3 rounded-xl bg-accent-primary text-primary-foreground font-bold shadow-lg shadow-accent-primary/20 flex items-center justify-center gap-2 text-sm">
+                  <Button onClick={() => setStep('upload-proof')} disabled={!sellerAccount} className="flex-2 flex-grow">
                     <Check size={16} /> I've Paid
-                  </button>
+                  </Button>
                 </div>
               )}
             </div>
@@ -938,7 +923,7 @@ export default function P2PFlow() {
                 <span>Video proof is optional but may speed up release</span>
               </div>
 
-              <button
+              <Button
                 onClick={async () => {
                   if (!currentOrderId || !user || !proofFile || isSendingProof) return;
                   setIsSendingProof(true);
@@ -956,10 +941,10 @@ export default function P2PFlow() {
                   }
                 }}
                 disabled={!proofFile || isSendingProof}
-                className="w-full py-4 bg-accent-primary text-primary-foreground font-bold rounded-xl shadow-lg shadow-accent-primary/20 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full"
               >
                 {isSendingProof ? 'Uploading...' : 'Submit Proof'}
-              </button>
+              </Button>
             </div>
           )}
 
@@ -1008,6 +993,30 @@ export default function P2PFlow() {
                   <Flag size={16} /> Report Trade
                 </button>
               </div>
+            </div>
+          )}
+
+          {/* ── UNDER REVIEW ───────────────────────────────────── */}
+          {step === 'disputed' && (
+            <div className="space-y-5 pt-8 text-center">
+              <div className="w-16 h-16 bg-amber-500/10 rounded-full mx-auto flex items-center justify-center">
+                <ShieldAlert size={32} className="text-amber-500" />
+              </div>
+              <div className="space-y-2">
+                <h2 className="text-xl font-bold">Trade Under Review</h2>
+                <p className="text-sm text-text-secondary">Our team looks at this trade. The {nrtAmountDisplay} NRT stay locked until it is decided.</p>
+              </div>
+              <Button onClick={() => navigate('/wallet/deposit/p2p/disputes')} variant="secondary" className="w-full">
+                Open the dispute and add details
+              </Button>
+              {isSelling && (
+                <div className="space-y-2">
+                  <Button onClick={handleReleaseEscrow} className="w-full">
+                    <Check size={16} /> The Money Arrived, Release NRT
+                  </Button>
+                  <p className="text-xs text-text-secondary">Releasing also closes the dispute.</p>
+                </div>
+              )}
             </div>
           )}
 
@@ -1069,12 +1078,19 @@ export default function P2PFlow() {
                   <span className="font-bold text-emerald-400">$0.00</span>
                 </div>
               </div>
-              <button
-                onClick={() => navigate('/wallet/deposit/p2p')}
-                className="w-full py-4 bg-accent-primary text-primary-foreground font-bold rounded-xl shadow-lg shadow-accent-primary/20"
-              >
-                Return to P2P Market
-              </button>
+              <div className="w-full space-y-3">
+                {canRate && (
+                  <Button onClick={() => setShowReviewModal(true)} className="w-full">
+                    Rate {selectedOffer?.userName || 'the other trader'}
+                  </Button>
+                )}
+                <button
+                  onClick={() => navigate('/wallet/deposit/p2p')}
+                  className={`w-full py-4 font-bold rounded-xl ${canRate ? 'bg-bg-secondary border border-glass-border text-text-primary' : 'bg-accent-primary text-primary-foreground shadow-lg shadow-accent-primary/20'}`}
+                >
+                  Return to P2P Market
+                </button>
+              </div>
             </div>
           )}
         </motion.div>
@@ -1090,22 +1106,22 @@ export default function P2PFlow() {
                 </div>
                 <h3 className="font-bold text-lg">Cancel Trade?</h3>
                 <p className="text-sm text-text-secondary">
-                  Are you sure you want to cancel this trade? Frequent cancellations may affect your trading reputation.
+                  {step === 'waiting-acceptance' ? 'The other person is told and the NRT goes back to the seller.' : 'Do not cancel if you have already paid. After three unpaid trades in a day you cannot buy for 24 hours.'}
                 </p>
               </div>
               <div className="flex gap-3 pt-2">
-                <button
+                <Button
                   onClick={() => setShowCancelConfirm(false)}
-                  className="flex-1 py-3 rounded-xl bg-bg-secondary border border-glass-border font-semibold text-text-primary"
+                  variant="secondary" className="flex-1"
                 >
                   Keep Trading
-                </button>
-                <button
+                </Button>
+                <Button
                   onClick={() => { setShowCancelConfirm(false); handleCancelOrder(); }}
-                  className="flex-1 py-3 rounded-xl bg-red-500 text-white font-bold shadow-lg shadow-red-500/20"
+                  variant="danger" className="flex-1"
                 >
                   Cancel Trade
-                </button>
+                </Button>
               </div>
             </ModalFrame>
         )}
@@ -1119,14 +1135,14 @@ export default function P2PFlow() {
           </div>
           <div className="space-y-2">
             <h2 className="text-xl font-bold">Trade Cancelled</h2>
-            <p className="text-sm text-text-secondary">This order has been cancelled and any locked escrow has been refunded.</p>
+            <p className="text-sm text-text-secondary">This order is closed. The NRT went back to the seller. Do not pay for it any more.</p>
           </div>
-          <button
+          <Button
             onClick={() => navigate('/wallet/deposit/p2p/my-offers')}
-            className="w-full max-w-sm py-4 bg-bg-secondary border border-glass-border font-bold rounded-xl mt-4"
+            variant="secondary" className="w-full max-w-sm mt-4"
           >
             Return to My Orders
-          </button>
+          </Button>
         </div>
       )}
 
@@ -1151,6 +1167,7 @@ export default function P2PFlow() {
                     <button
                       key={star}
                       onClick={() => setRating(star)}
+                      aria-label={star === 1 ? '1 star' : `${star} stars`}
                       className="p-1 transition-transform active:scale-90"
                     >
                       <svg
@@ -1169,12 +1186,13 @@ export default function P2PFlow() {
                   ))}
                 </div>
 
-                <textarea
+                <Textarea
                   value={reviewComment}
                   onChange={(e) => setReviewComment(e.target.value)}
+                  maxLength={500}
                   placeholder="Share your experience (optional)..."
-                  className="w-full bg-bg-secondary border border-glass-border rounded-xl p-3 text-sm min-h-[100px] outline-none focus:border-accent-primary transition-colors resize-none"
-                ></textarea>
+                  className="min-h-[100px] resize-none"
+                ></Textarea>
 
                 <div className="flex gap-3 pt-2">
                   <button
@@ -1183,13 +1201,13 @@ export default function P2PFlow() {
                   >
                     Skip
                   </button>
-                  <button
+                  <Button
                     onClick={submitReview}
                     disabled={isSubmittingReview || rating === 0}
-                    className="flex-1 py-3 rounded-xl bg-accent-primary text-white font-bold text-sm shadow-lg shadow-accent-primary/20 disabled:opacity-50"
+                    className="flex-1"
                   >
                     {isSubmittingReview ? <Loader2 size={18} className="animate-spin mx-auto" /> : 'Submit'}
-                  </button>
+                  </Button>
                 </div>
               </div>
 
@@ -1214,30 +1232,27 @@ export default function P2PFlow() {
                 </div>
 
                 <div className="space-y-4">
-                  <div>
-                    <label className="text-xs font-bold text-text-secondary uppercase mb-2 block">Reason for Dispute</label>
-                    <select aria-label="Reason for Dispute" 
+                  <Field label="Reason for Dispute">
+                    <Select aria-label="Reason for Dispute" 
                       value={reportReason}
                       onChange={e => setReportReason(e.target.value)}
-                      className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-3 text-sm focus:border-accent-primary outline-none transition-colors"
                     >
                       <option value="payment_not_received">Payment not received</option>
                       <option value="nrt_not_released">NRT not released</option>
                       <option value="wrong_amount">Incorrect amount paid</option>
                       <option value="scam_attempt">Suspicious behavior/Scam attempt</option>
                       <option value="other">Other issue</option>
-                    </select>
-                  </div>
+                    </Select>
+                  </Field>
 
-                  <div>
-                    <label className="text-xs font-bold text-text-secondary uppercase mb-2 block">Detailed Description</label>
-                    <textarea aria-label="Detailed Description"
+                  <Field label="Detailed Description">
+                    <Textarea aria-label="Detailed Description"
                       value={reportDescription}
                       onChange={e => setReportDescription(e.target.value)}
                       placeholder="Describe exactly what happened..."
-                      className="w-full bg-bg-secondary border border-glass-border rounded-xl p-4 text-sm min-h-[120px] outline-none focus:border-accent-primary transition-colors resize-none"
-                    ></textarea>
-                  </div>
+                      className="min-h-[120px] resize-none"
+                    ></Textarea>
+                  </Field>
                 </div>
 
                 <div className="flex gap-3">
@@ -1247,13 +1262,13 @@ export default function P2PFlow() {
                   >
                     Cancel
                   </button>
-                  <button
+                  <Button
                     onClick={() => handleReportTrade()}
                     disabled={!reportDescription.trim()}
-                    className="flex-1 py-4 rounded-xl bg-red-500 text-white font-bold text-sm shadow-lg shadow-red-500/20 disabled:opacity-50"
+                    variant="danger" className="flex-1"
                   >
                     Raise Dispute
-                  </button>
+                  </Button>
                 </div>
               </div>
 

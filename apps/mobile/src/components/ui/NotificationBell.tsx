@@ -1,6 +1,7 @@
 import ToastHost from '@/components/ui/ToastHost';
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, Pressable, Modal, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, Modal, ScrollView } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { Bell, X, CreditCard, Package, MessageCircle, ShieldAlert, ExternalLink } from 'lucide-react-native';
 import { useThemeColors } from '@/theme';
 import { useNotificationStore } from '@/stores/useNotificationStore';
@@ -124,7 +125,7 @@ export default function NotificationBell() {
 const createStyles = (colors: any) => StyleSheet.create({
   bellBtn: { position: 'relative', padding: 4 },
   badge: { position: 'absolute', top: 0, right: 0, minWidth: 16, height: 16, borderRadius: 16, backgroundColor: '#ef4444', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.bgPrimary, paddingHorizontal: 2 },
-  badgeText: { color: '#fff', fontSize: 8, fontWeight: 'bold' },
+  badgeText: { color: '#fff', fontSize: 12, fontWeight: 'bold' },
   
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 20 },
   modalContent: { backgroundColor: colors.bgPrimary, borderRadius: 20, borderWidth: 1, borderColor: colors.glassBorder, overflow: 'hidden' },
@@ -142,10 +143,10 @@ const createStyles = (colors: any) => StyleSheet.create({
   contentWrapper: { flex: 1 },
   titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
   notifTitle: { fontSize: 14, fontWeight: 'bold', color: colors.textSecondary, flex: 1, marginRight: 8 },
-  dateText: { fontSize: 10, color: colors.textSecondary },
+  dateText: { fontSize: 12, color: colors.textSecondary },
   messageText: { fontSize: 12, color: colors.textSecondary, lineHeight: 18 },
   linkRow: { flexDirection: 'row', alignItems: 'center', marginTop: 8 },
-  linkText: { fontSize: 10, fontWeight: 'bold', color: colors.accentText },
+  linkText: { fontSize: 12, fontWeight: 'bold', color: colors.accentText },
   unreadDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.accentFill, marginTop: 4, marginLeft: 8 },
   
   footer: { padding: 16, borderTopWidth: 1, borderTopColor: colors.glassBorder, backgroundColor: colors.bgPrimary, alignItems: 'center' },

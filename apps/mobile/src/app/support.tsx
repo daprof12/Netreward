@@ -1,7 +1,8 @@
 import { readableId } from '@/lib/readableId';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, ActivityIndicator } from 'react-native';;
+import { View, Text, StyleSheet, ScrollView, TextInput, ActivityIndicator } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';;
 import { useRouter } from 'expo-router';
 import { ChevronLeft, HelpCircle, Plus, MessageSquare, Send, AlertCircle, Inbox } from 'lucide-react-native';
 import { useForm, Controller } from 'react-hook-form';
@@ -11,6 +12,7 @@ import { useToastStore } from '@/stores/useToastStore';
 import { useSupportTickets } from '@/hooks/useSupportTickets';
 import { useThemeColors, shadows } from '@/theme';
 import BottomSheet from '@/components/ui/BottomSheet';
+import { Button, Input } from '@/components/ui/Kit';
 
 const supportSchema = z.object({
   category: z.string().min(1, 'Please select a category'),
@@ -164,7 +166,7 @@ export default function SupportScreen() {
                     <View style={{ marginTop: 12, gap: 8 }}>
                       {ticket.messages.map(m => (
                         <View key={m.id} style={{ padding: 12, borderRadius: 12, backgroundColor: m.is_admin ? 'rgba(139, 92, 246, 0.1)' : colors.bgSecondary }}>
-                          <Text style={{ fontSize: 10, fontWeight: 'bold', color: colors.textSecondary, marginBottom: 4 }}>{m.is_admin ? 'Support' : 'You'}</Text>
+                          <Text style={{ fontSize: 12, fontWeight: 'bold', color: colors.textSecondary, marginBottom: 4 }}>{m.is_admin ? 'Support' : 'You'}</Text>
                           <Text style={{ fontSize: 14, color: colors.textPrimary }}>{m.message}</Text>
                         </View>
                       ))}
@@ -172,10 +174,7 @@ export default function SupportScreen() {
                         <View style={{ flexDirection: 'row', gap: 8 }}>
                           <TextInput value={reply} onChangeText={setReply} placeholder="Write a reply..." placeholderTextColor={colors.textSecondary} maxLength={2000}
                             style={{ flex: 1, borderWidth: 1, borderColor: colors.glassBorder, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, color: colors.textPrimary }} />
-                          <Pressable onPress={() => sendReply(ticket.id)} disabled={!reply.trim() || isReplying}
-                            style={{ backgroundColor: colors.accentFill, borderRadius: 12, paddingHorizontal: 16, justifyContent: 'center', opacity: !reply.trim() || isReplying ? 0.5 : 1 }}>
-                            <Text style={{ color: '#fff', fontWeight: 'bold' }}>Send</Text>
-                          </Pressable>
+                          <Button disabled={!reply.trim() || isReplying} onPress={() => sendReply(ticket.id)}>Send</Button>
                         </View>
                       )}
                     </View>
@@ -190,9 +189,7 @@ export default function SupportScreen() {
 
             <View style={styles.inputGroup}>
               <Text style={styles.label}>Category</Text>
-              <Pressable style={styles.pickerBtn} onPress={() => setShowCategoryPicker(true)}>
-                <Text style={styles.pickerText}>{selectedCategory}</Text>
-              </Pressable>
+              <Button kind="secondary" onPress={() => setShowCategoryPicker(true)} style={{ width: '100%' }}>{selectedCategory}</Button>
               {errors.category && (
                 <View style={styles.errorRow}>
                   <AlertCircle size={12} color={colors.error} />
@@ -207,10 +204,9 @@ export default function SupportScreen() {
                 control={control}
                 name="subject"
                 render={({ field: { onChange, onBlur, value } }) => (
-                  <TextInput
-                    style={[styles.input, errors.subject && styles.inputError]}
+                  <Input
+                    style={[{ width: '100%' }, errors.subject && styles.inputError]}
                     placeholder="Brief summary of your issue"
-                    placeholderTextColor={colors.textTertiary}
                     onBlur={onBlur}
                     onChangeText={onChange}
                     value={value}
@@ -231,10 +227,9 @@ export default function SupportScreen() {
                 control={control}
                 name="description"
                 render={({ field: { onChange, onBlur, value } }) => (
-                  <TextInput
-                    style={[styles.inputArea, errors.description && styles.inputError]}
+                  <Input
+                    style={[{ width: '100%' }, errors.description && styles.inputError]}
                     placeholder="Please provide as much detail as possible..."
-                    placeholderTextColor={colors.textTertiary}
                     onBlur={onBlur}
                     onChangeText={onChange}
                     value={value}
@@ -252,29 +247,11 @@ export default function SupportScreen() {
             </View>
 
             <View style={styles.actionRow}>
-              <Pressable
-                style={styles.cancelBtn}
-                onPress={() => {
+              <Button kind="secondary" onPress={() => {
                   reset();
                   setView('list');
-                }}
-              >
-                <Text style={styles.cancelBtnText}>Cancel</Text>
-              </Pressable>
-              <Pressable
-                style={[styles.submitBtn, isCreating && { opacity: 0.7 }]}
-                onPress={handleSubmit(onSubmit)}
-                disabled={isCreating}
-              >
-                {isCreating ? (
-                  <ActivityIndicator size="small" color="#fff" />
-                ) : (
-                  <>
-                    <Send size={18} color="#fff" />
-                    <Text style={styles.submitBtnText}>Submit</Text>
-                  </>
-                )}
-              </Pressable>
+                }} style={{ flex: 1 }}>Cancel</Button>
+              <Button icon={Send} busy={isCreating} onPress={handleSubmit(onSubmit)} style={{ flex: 1 }}>Submit</Button>
             </View>
           </View>
         )}
@@ -326,7 +303,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   ticketHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
   ticketId: { fontSize: 12, fontFamily: 'monospace', color: colors.textSecondary },
   statusBadge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 16 },
-  statusText: { fontSize: 11, fontWeight: 'bold' },
+  statusText: { fontSize: 12, fontWeight: 'bold' },
   ticketSubject: { fontSize: 15, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 16 },
   ticketFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   ticketDate: { fontSize: 12, color: colors.textSecondary },

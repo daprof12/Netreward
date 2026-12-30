@@ -20,7 +20,10 @@ export interface P2POffer {
   asset?: string;
   rating?: number;
   reviewCount?: number;
-  completionRate?: number;
+  /** Finished trades of the person who posted the offer */
+  trades?: number;
+  /** Their identity check is approved; without it nobody else sees the offer */
+  isVerified?: boolean;
   maxAmount?: number;
   /** NRT left after open and finished trades */
   available?: number;
@@ -68,9 +71,10 @@ function normalizeOffer(o: any): P2POffer {
     userName: o.users?.display_name || o.display_name || 'Unknown',
     userId: o.user_id,
     asset: 'NRT',
-    rating: null,
-    reviewCount: 0,
-    completionRate: 100,
+    rating: o.rating,
+    reviewCount: o.rating_count || 0,
+    trades: o.trades || 0,
+    isVerified: o.verified,
     price: o.price_per_nrt || 0,
     minAmount: o.min_limit || 0,
     maxAmount: o.max_limit || o.nrt_amount || 0,
@@ -120,8 +124,8 @@ export const useP2PStore = create<P2PState>((set, get) => ({
       set({
         offers: data.map((o: any) => {
           const extra = byId.get(o.id);
-          return { ...normalizeOffer({ ...o, display_name: extra?.trader_name }), available: Number(extra?.available ?? o.nrt_amount) };
-        }).filter(o => o.available > 0 || o.user_id === session?.user.id),
+          return { ...normalizeOffer({ ...o, display_name: extra?.trader_name, rating: extra?.rating, rating_count: extra?.rating_count, trades: extra?.trades, verified: extra?.verified }), available: Number(extra?.available ?? o.nrt_amount) };
+        }).filter(o => (o.available > 0 && o.isVerified !== false) || o.user_id === session?.user.id),
       });
     }
     set({ isLoading: false });

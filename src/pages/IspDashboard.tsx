@@ -1,3 +1,4 @@
+import MyShares from '@/components/MyShares';
 import GettingStarted from '@/components/GettingStarted';
 import { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
@@ -20,6 +21,7 @@ import { usePageTitle } from '@/hooks/usePageTitle';
 import CampaignAnalyticsModal from '@/components/campaigns/CampaignAnalyticsModal';
 import { AnimatePresence } from 'framer-motion';
 import { getRoleKycStatus } from '@/lib/kycUtils';
+import { Loaded } from '@/components/ServerNotice';
 
 type TimeFilter = '24H' | '7D' | '3M' | 'All';
 
@@ -132,7 +134,6 @@ export default function IspDashboard() {
   const totalUsersReached = networkStats.reduce((sum, stat) => sum + Number(stat.active_users || 0), 0);
 
   // Using actual earnings from the RPC
-  // The RPC dashboard stats should be returning an 'earnings' field
   // Wait, we don't have dashboardStats fetched here natively in IspDashboard. 
   // Let's rely on the previous logic if dashboardStats is not available?
   // Ah, the RPC get_isp_dashboard_stats is not currently fetched by IspDashboard.
@@ -163,22 +164,22 @@ export default function IspDashboard() {
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-bold tracking-tight text-text-primary capitalize">{profile?.display_name || user?.email?.split('@')[0] || 'Operator'}</h1>
             {getRoleKycStatus(profile, 'isp') === 'verified' ? (
-              <span className="flex items-center gap-1 px-2 py-0.5 bg-green-500/10 text-green-500 text-[10px] font-black rounded-md border border-green-500/20 tracking-tighter">
+              <span className="flex items-center gap-1 px-2 py-0.5 bg-green-500/10 text-green-500 text-xs font-black rounded-md border border-green-500/20 tracking-tighter">
                 <ShieldCheck size={12} />
                 ISP
               </span>
             ) : getRoleKycStatus(profile, 'isp') === 'pending' ? (
-              <span className="flex items-center gap-1 px-2 py-0.5 bg-amber-500/10 text-amber-500 text-[10px] font-black rounded-md border border-amber-500/20 tracking-tighter">
+              <span className="flex items-center gap-1 px-2 py-0.5 bg-amber-500/10 text-amber-500 text-xs font-black rounded-md border border-amber-500/20 tracking-tighter">
                 <Clock size={12} />
                 PENDING REVIEW
               </span>
             ) : getRoleKycStatus(profile, 'isp') === 'rejected' ? (
-              <span className="flex items-center gap-1 px-2 py-0.5 bg-red-500/10 text-red-500 text-[10px] font-black rounded-md border border-red-500/20 tracking-tighter">
+              <span className="flex items-center gap-1 px-2 py-0.5 bg-red-500/10 text-red-500 text-xs font-black rounded-md border border-red-500/20 tracking-tighter">
                 <ShieldAlert size={12} />
                 REJECTED
               </span>
             ) : (
-              <span className="flex items-center gap-1 px-2 py-0.5 bg-text-secondary/10 text-text-secondary text-[10px] font-black rounded-md border border-glass-border tracking-tighter">
+              <span className="flex items-center gap-1 px-2 py-0.5 bg-text-secondary/10 text-text-secondary text-xs font-black rounded-md border border-glass-border tracking-tighter">
                 <ShieldAlert size={12} />
                 UNVERIFIED ISP
               </span>
@@ -187,7 +188,7 @@ export default function IspDashboard() {
         </div>
         <div className="flex items-center gap-3">
           <NotificationBell />
-          <Link to="/settings" className="w-10 h-10 rounded-full bg-accent-primary flex items-center justify-center text-primary-foreground font-bold text-sm shadow-md uppercase overflow-hidden border-2 border-glass-border">
+          <Link to="/settings" className="w-11 h-11 rounded-full bg-accent-primary flex items-center justify-center text-primary-foreground font-bold text-sm shadow-md uppercase overflow-hidden border-2 border-glass-border">
             {profileLogo ? (
               <img src={profileLogo} alt="" className="w-full h-full object-cover" />
             ) : (
@@ -232,6 +233,8 @@ export default function IspDashboard() {
 
       <GettingStarted seller={{ role: 'isp', items: networks, campaigns }} />
 
+      <MyShares />
+
       {/* SDK Integration Status Card */}
       <div className="bg-bg-card border border-glass-border rounded-[20px] p-5 mt-6 relative overflow-hidden group">
         <div className="absolute top-0 right-0 w-32 h-32 bg-accent-primary/5 rounded-full blur-2xl -mr-10 -mt-10 pointer-events-none" />
@@ -270,7 +273,7 @@ export default function IspDashboard() {
                 <h3 className="font-bold flex items-center gap-2">
                   <Code size={18} className="text-accent-primary" />
                   Usage Reporting
-                  <span className={`text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-md ${derivedSdkStatus === 'receiving_data' ? 'bg-green-500/10 text-green-500' :
+                  <span className={`text-xs uppercase tracking-wider font-bold px-2 py-0.5 rounded-md ${derivedSdkStatus === 'receiving_data' ? 'bg-green-500/10 text-green-500' :
                       derivedSdkStatus === 'no_data_yet' ? 'bg-amber-500/10 text-amber-500' :
                         'bg-text-secondary/10 text-text-secondary'
                     }`}>
@@ -316,7 +319,7 @@ export default function IspDashboard() {
                                 )}
                               </div>
                               <div className="min-w-0 flex-1">
-                                <p className="text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-0.5 truncate">
+                                <p className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-0.5 truncate">
                                   {item?.name || 'Network'}
                                 </p>
                                 <code className="text-xs font-mono text-text-primary">
@@ -349,17 +352,17 @@ export default function IspDashboard() {
                   )}
                 </>
               ) : (
-                <div className="flex items-center justify-between bg-bg-secondary/50 rounded-xl p-3 border border-glass-border">
+                <Loaded of="networks isp_profiles"><div className="flex items-center justify-between bg-bg-secondary/50 rounded-xl p-3 border border-glass-border">
                   <div className="flex items-center gap-3">
                     <div className="w-8 h-8 rounded-full bg-accent-primary/10 flex items-center justify-center">
                       <Key size={14} className="text-accent-primary" />
                     </div>
                     <div>
-                      <p className="text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-0.5">No Networks</p>
+                      <p className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-0.5">No Networks</p>
                       <Link to="/campaigns/create-network" className="text-xs text-text-secondary hover:text-accent-primary">Register a network to get your API key</Link>
                     </div>
                   </div>
-                </div>
+                </div></Loaded>
               )}
 
               <div className="flex justify-between items-center text-xs">
@@ -383,7 +386,7 @@ export default function IspDashboard() {
               <Signal size={20} className="text-accent-primary" />
               Network Usage
             </h3>
-            <span className="text-[10px] font-black text-green-500 bg-green-500/10 px-2 py-0.5 rounded uppercase">Live</span>
+            <span className="text-xs font-black text-green-500 bg-green-500/10 px-2 py-0.5 rounded uppercase">Live</span>
           </div>
 
           {isIspTelemetryLoading ? (
@@ -391,7 +394,7 @@ export default function IspDashboard() {
           ) : (!ispTelemetry || ispTelemetry.length === 0) ? (
             <EmptyState
               icon={<Server size={24} />}
-              title="Insufficient Data"
+              title="Insufficient Data" of="get_isp_telemetry_insights isp_profiles"
               message="This fills in once people use your network through a campaign."
               className="border-none bg-transparent"
             />
@@ -428,9 +431,9 @@ export default function IspDashboard() {
         <div className="flex justify-between items-center mb-4">
           <div>
             <h3 className="font-bold text-sm">Network Activity</h3>
-            <p className="text-[10px] text-text-secondary">Traffic volume over the last 16 weeks</p>
+            <p className="text-xs text-text-secondary">Traffic volume over the last 16 weeks</p>
           </div>
-          <div className="flex items-center gap-1 text-[9px] text-text-secondary">
+          <div className="flex items-center gap-1 text-xs text-text-secondary">
             <span>Less</span>
             <div className="w-[10px] h-[10px] rounded-[2px] bg-bg-secondary" />
             <div className="w-[10px] h-[10px] rounded-[2px]" style={{ backgroundColor: 'rgba(var(--accent-primary-rgb), 0.25)' }} />
@@ -446,7 +449,7 @@ export default function IspDashboard() {
         ) : (!ispHeatmap || ispHeatmap.length === 0) ? (
           <EmptyState
             icon={<Activity size={24} />}
-            title="No Network Activity"
+            title="No Network Activity" of="get_isp_network_activity_heatmap isp_profiles"
             message="Your network activity will appear here once traffic routes through your node."
             className="border-none bg-transparent"
           />
@@ -456,7 +459,7 @@ export default function IspDashboard() {
             <div className="flex flex-col gap-[3px] pr-1 shrink-0 w-6">
               {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => (
                 <div key={day} className="flex-1 flex items-center justify-end">
-                  <span className="text-[9px] text-text-secondary leading-none">{day}</span>
+                  <span className="text-xs text-text-secondary leading-none">{day}</span>
                 </div>
               ))}
             </div>
@@ -499,13 +502,13 @@ export default function IspDashboard() {
             <div className="flex gap-1 bg-bg-secondary p-1 rounded-lg">
               <button aria-label="Area chart"
                 onClick={() => setChartType('area')}
-                className={`p-1.5 rounded-md transition-colors ${chartType === 'area' ? 'bg-accent-primary text-white' : 'text-text-secondary'}`}
+                className={`p-1.5 rounded-md transition-colors touch ${chartType === 'area' ? 'bg-accent-primary text-white' : 'text-text-secondary'}`}
               >
                 <TrendingUpIcon size={14} />
               </button>
               <button aria-label="Bar chart"
                 onClick={() => setChartType('bar')}
-                className={`p-1.5 rounded-md transition-colors ${chartType === 'bar' ? 'bg-accent-primary text-white' : 'text-text-secondary'}`}
+                className={`p-1.5 rounded-md transition-colors touch ${chartType === 'bar' ? 'bg-accent-primary text-white' : 'text-text-secondary'}`}
               >
                 <BarChart3 size={14} />
               </button>
@@ -515,13 +518,13 @@ export default function IspDashboard() {
           <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
             <button
               onClick={() => setChartView('campaigns')}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-full whitespace-nowrap transition-colors ${chartView === 'campaigns' ? 'bg-[#2563EB] text-white' : 'bg-bg-secondary text-text-secondary'}`}
+              className={`touch px-3 py-1.5 text-xs font-semibold rounded-full whitespace-nowrap transition-colors ${chartView === 'campaigns' ? 'bg-[#2563EB] text-white' : 'bg-bg-secondary text-text-secondary'}`}
             >
               Campaign
             </button>
             <button
               onClick={() => setChartView('data')}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-full whitespace-nowrap transition-colors ${chartView === 'data' ? 'bg-[#10B981] text-white' : 'bg-bg-secondary text-text-secondary'}`}
+              className={`touch px-3 py-1.5 text-xs font-semibold rounded-full whitespace-nowrap transition-colors ${chartView === 'data' ? 'bg-[#10B981] text-white' : 'bg-bg-secondary text-text-secondary'}`}
             >
               Data
             </button>
@@ -538,7 +541,7 @@ export default function IspDashboard() {
             <div className="absolute inset-0 flex items-center justify-center border border-glass-border rounded-xl">
               <EmptyState
                 icon={<BarChart3 size={24} />}
-                title="No Analytics Data"
+                title="No Analytics Data" of="get_isp_network_stats networks isp_profiles"
                 message="Your network timeline data will populate once your nodes are active."
                 className="border-none bg-transparent"
               />
@@ -578,11 +581,11 @@ export default function IspDashboard() {
         </div>
 
         {runningCampaigns.length === 0 ? (
-          <div className="glass p-8 rounded-xl border border-glass-border flex flex-col items-center justify-center text-center">
+          <Loaded of="campaigns networks isp_profiles"><div className="glass p-8 rounded-xl border border-glass-border flex flex-col items-center justify-center text-center">
             <Zap size={32} className="text-text-secondary mb-3 opacity-20" />
             <p className="text-sm text-text-secondary">No active campaigns running.</p>
             <Link to="/campaigns?tab=campaigns" className="text-accent-primary text-xs font-bold mt-2">Create one now</Link>
-          </div>
+          </div></Loaded>
         ) : (
           runningCampaigns.slice(0, 3).map((camp) => (
             <button

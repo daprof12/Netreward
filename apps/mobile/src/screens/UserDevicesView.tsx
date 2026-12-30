@@ -1,17 +1,21 @@
+import { useQuery } from '@tanstack/react-query';
 import ToastHost from '@/components/ui/ToastHost';
 import React, { useState, useMemo } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Modal, Dimensions } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Modal, Dimensions } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { useThemeColors, shadows } from '@/theme';
-import { Smartphone, Laptop, Plus, Wifi, WifiOff, ChevronRight, X, Monitor, Tablet, Check, Activity, MapPin, Trash2, AlertTriangle } from 'lucide-react-native';
+import { Link2, Gamepad2, Tv, Smartphone, Laptop, Plus, Wifi, WifiOff, ChevronRight, X, Monitor, Tablet, Check, Activity, MapPin, Trash2, AlertTriangle } from 'lucide-react-native';
 import WebViewChart from '@/components/WebViewChart';
 import { useRouter } from 'expo-router';
 import { useAuthStore } from '@/stores/useAuthStore';
-import { useDevices } from '@/hooks/useDevices';
+import { isConnection, useDevices } from '@/hooks/useDevices';
+import { getDeviceRules, virtualBadge } from '@/lib/deviceRules';
 import { useDeviceManager } from '@/hooks/useDeviceManager';
 import { useUserDeviceStats, useDeviceSummaries, TimeFilter } from '@/hooks/useDeviceAnalytics';
 import { formatNrtText } from '@/lib/formatNrt';
 import MeasureCard from '@/components/MeasureCard';
 import NrtAmount from '@/components/ui/NrtAmount';
+import { Button } from '@/components/ui/Kit';
 
 const { width: screenWidth } = Dimensions.get('window');
 
@@ -20,6 +24,8 @@ const getDeviceIcon = (type: string) => {
     case 'laptop': return Laptop;
     case 'desktop': return Monitor;
     case 'tablet': return Tablet;
+    case 'console': return Gamepad2;
+    case 'tv': return Tv;
     default: return Smartphone;
   }
 };
@@ -53,6 +59,7 @@ export default function UserDevicesView() {
   const [addSuccess, setAddSuccess] = useState(false);
 
   const { devices, addDevice, removeDevice, isAdding, isRemoving, isLoading } = useDevices();
+  const { data: rules } = useQuery({ queryKey: ['device_rules'], queryFn: getDeviceRules, staleTime: 5 * 60_000, retry: false });
   const { data: summaries = {} } = useDeviceSummaries(timeFilter);
 
   const sortedDevices = useMemo(() => {
@@ -61,6 +68,7 @@ export default function UserDevicesView() {
     const others = devices.filter(d => d.fingerprint !== currentDevice?.fingerprint);
     
     const sortFn = (a: any, b: any) => {
+      if (isConnection(a) !== isConnection(b)) return isConnection(a) ? 1 : -1; // connections after the devices
       const timeA = new Date(a.created_at || 0).getTime();
       const timeB = new Date(b.created_at || 0).getTime();
       const validA = Number.isNaN(timeA) ? 0 : timeA;
@@ -194,7 +202,8 @@ export default function UserDevicesView() {
           ) : sortedDevices.map(device => {
             const isCurrent = device.fingerprint === currentDevice?.fingerprint;
             const dynamicStatus = isCurrent ? 'active' : getDynamicStatus(device.updated_at, device.status, device.created_at);
-            const DeviceIcon = getDeviceIcon(device.device_type);
+            const connection = isConnection(device);
+            const DeviceIcon = connection ? Link2 : getDeviceIcon(device.device_type);
             const devSummary = summaries[device.id];
 
             return (
@@ -219,13 +228,14 @@ export default function UserDevicesView() {
                   </View>
                   <View style={styles.deviceInfo}>
                     <View style={styles.deviceNameRow}>
-                      <Text style={styles.deviceName} numberOfLines={1} ellipsizeMode="tail">{device.device_name}</Text>
+                      <Text style={styles.deviceName} numberOfLines={1} ellipsizeMode="tail">{connection ? device.device_name.replace(/^Linked: /, '') : device.device_name}</Text>
                       {device.fingerprint === currentDevice?.fingerprint && (
                         <View style={styles.thisDeviceBadge}>
                           <Text style={styles.thisDeviceText}>THIS DEVICE</Text>
                         </View>
                       )}
                     </View>
+                    {connection ? <Text style={styles.metaText}>Partner connection, for all your devices there</Text> :
                     <View style={styles.deviceMetaRow}>
                       <View style={[
                         styles.metaBadge, 
@@ -245,13 +255,17 @@ export default function UserDevicesView() {
                       </View>
                       <Text style={styles.metaDot}>•</Text>
                       <Text style={styles.metaText}>
-                        {device.isp_name || 'Unknown ISP'}
+                        {device.partner_name ? `Used with ${device.partner_name}` : device.isp_name || 'Unknown ISP'}
                       </Text>
                       <Text style={styles.metaDot}>•</Text>
                       <Text style={styles.metaText}>
                         {devSummary ? devSummary.total_data_gb.toFixed(6) : '0.00'} GB
                       </Text>
                     </View>
+                    }
+                    {device.trust === 'virtual' || device.trust === 'blocked' ? <Text style={[styles.metaText, { color: '#ef4444' }]}>{device.trust === 'virtual' ? virtualBadge(rules) : 'Blocked, does not earn'}{device.trust_note ? `: ${device.trust_note}` : ''}</Text>
+                      : device.trust === 'check' ? <Text style={[styles.metaText, { color: colors.amber }]}>Being checked</Text>
+                        : device.trust === 'ok' && !device.partner_name ? <Text style={[styles.metaText, { color: colors.accentText }]}>Real device</Text> : null}
                     </View>
                   <View style={styles.deviceRight}>
                     <NrtAmount value={devSummary ? devSummary.total_nrt_earned : 0} showSign style={styles.deviceNrt} />
@@ -372,16 +386,14 @@ export default function UserDevicesView() {
               <AlertTriangle size={24} color="#ef4444" />
             </View>
             <Text style={styles.removeTitle}>Remove Device?</Text>
-            <Text style={styles.removeText}>{devices?.find(d => d.id === deviceToRemove)?.fingerprint?.startsWith('member:')
-                  ? 'This is your connection to a partner. Removing it stops their reports, so you earn nothing there until you connect again with a new code. What you already earned stays.'
+            <Text style={styles.removeText}>{devices?.find(d => d.id === deviceToRemove)?.partner_name
+                  ? 'Use on this device stops earning. Your other devices go on. Connect the partner again if you want this one back.'
+                  : devices?.find(d => d.id === deviceToRemove)?.fingerprint?.startsWith('member:')
+                  ? 'This is your connection to a partner. Removing it stops their reports, so you earn nothing there until you connect again. What you already earned stays.'
                   : 'It stops earning NRT for your account. What you already earned stays, and you can add it again later.'}</Text>
             <View style={styles.removeActions}>
-              <Pressable style={styles.removeCancelBtn} onPress={() => !isRemoving && setDeviceToRemove(null)}>
-                <Text style={styles.removeCancelText}>Cancel</Text>
-              </Pressable>
-              <Pressable style={styles.removeConfirmBtn} onPress={handleRemoveDevice} disabled={isRemoving}>
-                {isRemoving ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.removeConfirmText}>Remove</Text>}
-              </Pressable>
+              <Button kind="secondary" onPress={() => !isRemoving && setDeviceToRemove(null)} style={{ flex: 1 }}>Cancel</Button>
+              <Button kind="danger" busy={isRemoving} onPress={handleRemoveDevice} style={{ flex: 1 }}>Remove</Button>
             </View>
           </View>
         </View>
@@ -407,7 +419,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   timeFilterContainer: { flexDirection: 'row', backgroundColor: colors.bgSecondary, borderRadius: 16, padding: 4, marginBottom: 16 },
   timeFilterBtn: { flex: 1, paddingVertical: 6, alignItems: 'center', borderRadius: 14 },
   timeFilterBtnActive: { backgroundColor: colors.accentFill },
-  timeFilterText: { fontSize: 11, fontWeight: 'bold', color: colors.textSecondary },
+  timeFilterText: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary },
   timeFilterTextActive: { color: '#fff' },
 
   chartWrapper: { height: 180, justifyContent: 'center', alignItems: 'center', overflow: 'hidden' },
@@ -418,7 +430,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   legendRow: { flexDirection: 'row', justifyContent: 'center', gap: 24, marginTop: 12 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendDot: { width: 10, height: 10, borderRadius: 5 },
-  legendText: { fontSize: 11, color: colors.textSecondary },
+  legendText: { fontSize: 12, color: colors.textSecondary },
 
   sectionTitle: { fontSize: 18, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 16 },
   devicesList: { flex: 1 },
@@ -437,15 +449,15 @@ const createStyles = (colors: any) => StyleSheet.create({
   deviceNameRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
   deviceName: { fontSize: 15, fontWeight: 'bold', color: colors.textPrimary, flexShrink: 1 },
   thisDeviceBadge: { backgroundColor: 'rgba(16, 185, 129, 0.2)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, flexShrink: 0 },
-  thisDeviceText: { fontSize: 9, fontWeight: 'bold', color: colors.accentText },
+  thisDeviceText: { fontSize: 12, fontWeight: 'bold', color: colors.accentText },
   deviceMetaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
   metaBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 14, flexShrink: 0 },
   metaBadgeActive: { backgroundColor: 'rgba(16, 185, 129, 0.1)' },
   metaBadgeInactive: { backgroundColor: colors.bgSecondary },
-  metaBadgeText: { fontSize: 10, fontWeight: 'bold' },
+  metaBadgeText: { fontSize: 12, fontWeight: 'bold' },
   metaRowItem: { flexDirection: 'row', alignItems: 'center', flexShrink: 0, maxWidth: 70 },
-  metaText: { fontSize: 10, color: colors.textSecondary },
-  metaDot: { fontSize: 10, color: colors.textSecondary },
+  metaText: { fontSize: 12, color: colors.textSecondary },
+  metaDot: { fontSize: 12, color: colors.textSecondary },
   
   deviceRight: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 0, marginTop: 24 },
   deviceNrt: { fontSize: 13, fontWeight: 'bold', color: colors.accentText },
@@ -474,7 +486,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   linkedItem: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.glass, ...shadows.glass, padding: 12, borderRadius: 20, marginBottom: 12, borderWidth: 1, borderColor: colors.glassBorder },
   linkedItemIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center' },
   linkedItemName: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary },
-  linkedItemStatus: { fontSize: 11, color: colors.textSecondary, marginTop: 2 },
+  linkedItemStatus: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
 
   removeOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', alignItems: 'center', padding: 20 },
   removeModal: { width: '100%', maxWidth: 320, backgroundColor: colors.bgPrimary, borderRadius: 24, padding: 24, alignItems: 'center' },

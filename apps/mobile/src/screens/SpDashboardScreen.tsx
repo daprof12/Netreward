@@ -1,6 +1,7 @@
 import GettingStarted from '@/components/GettingStarted';
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, Dimensions, ActivityIndicator, Image } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Dimensions, ActivityIndicator, Image } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { getRoleKycStatus } from '@/lib/kycUtils';
 import PulseDot from '@/components/ui/PulseDot';
@@ -19,6 +20,7 @@ import { useRouter } from 'expo-router';
 import NotificationBell from '@/components/ui/NotificationBell';
 import NrtAmount from '@/components/ui/NrtAmount';
 import { useToastStore } from '@/stores/useToastStore';
+import { Button } from '@/components/ui/Kit';
 
 // Helper to add alpha to hex safely
 const getRgba = (hex: string, alpha: number) => {
@@ -196,12 +198,7 @@ export default function SpDashboardScreen({ store = false }: { store?: boolean }
               <Text style={{ fontSize: 14, color: colors.textSecondary, textAlign: 'center', marginBottom: 24, lineHeight: 22 }}>
                 Your server must report your users' data usage, or they earn nothing from your campaigns. Earn {settings.spCashbackPercentage}% NRT back.
               </Text>
-              <Pressable
-                onPress={() => router.push({ pathname: '/settings/kyc', params: { targetRole: kind } } as any)}
-                style={{ backgroundColor: colors.accentFill, paddingHorizontal: 32, paddingVertical: 14, borderRadius: 12 }}
-              >
-                <Text style={{ color: '#fff', fontWeight: 'bold' }}>Get Started with Verification</Text>
-              </Pressable>
+              <Button onPress={() => router.push({ pathname: '/settings/kyc', params: { targetRole: kind } } as any)}>Get Started with Verification</Button>
             </View>
           ) : (
             <>
@@ -327,18 +324,18 @@ export default function SpDashboardScreen({ store = false }: { store?: boolean }
             <View style={{ paddingVertical: 16 }}>
               <View style={{ flexDirection: 'row', gap: 12, marginBottom: 20 }}>
                 <View style={{ flex: 1, backgroundColor: 'rgba(128,128,128,0.1)', padding: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder }}>
-                  <Text style={{ fontSize: 10, color: colors.textSecondary, fontWeight: '900', textTransform: 'uppercase', marginBottom: 4 }}>Sessions Rewarded</Text>
+                  <Text style={{ fontSize: 12, color: colors.textSecondary, fontWeight: '900', textTransform: 'uppercase', marginBottom: 4 }}>Sessions Rewarded</Text>
                   <Text style={{ fontSize: 20, fontWeight: '900', color: colors.textPrimary }}>
                     {(100 * spTelemetry.reduce((n, t) => n + t.conversions, 0) / Math.max(1, spTelemetry.reduce((n, t) => n + t.views, 0))).toFixed(1)}%
                   </Text>
-                  <Text style={{ fontSize: 10, color: colors.success, fontWeight: 'bold', marginTop: 4 }}>Last 30 days</Text>
+                  <Text style={{ fontSize: 12, color: colors.success, fontWeight: 'bold', marginTop: 4 }}>Last 30 days</Text>
                 </View>
                 <View style={{ flex: 1, backgroundColor: 'rgba(128,128,128,0.1)', padding: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder }}>
-                  <Text style={{ fontSize: 10, color: colors.textSecondary, fontWeight: '900', textTransform: 'uppercase', marginBottom: 4 }}>NRT per Rewarded Session</Text>
+                  <Text style={{ fontSize: 12, color: colors.textSecondary, fontWeight: '900', textTransform: 'uppercase', marginBottom: 4 }}>NRT per Rewarded Session</Text>
                   <Text style={{ fontSize: 20, fontWeight: '900', color: colors.textPrimary }}>
                     {(spTelemetry.reduce((n, t) => n + Number(t.total_cost_nrt), 0) / Math.max(1, spTelemetry.reduce((n, t) => n + t.conversions, 0))).toFixed(3)} NRT
                   </Text>
-                  <Text style={{ fontSize: 10, color: '#3B82F6', fontWeight: 'bold', marginTop: 4 }}>Last 30 days</Text>
+                  <Text style={{ fontSize: 12, color: '#3B82F6', fontWeight: 'bold', marginTop: 4 }}>Last 30 days</Text>
                 </View>
               </View>
 
@@ -393,8 +390,8 @@ export default function SpDashboardScreen({ store = false }: { store?: boolean }
             return (
               <View style={{ paddingVertical: 16 }}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 }}>
-                  <Text style={{ fontSize: 10, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase' }}>Device Types</Text>
-                  <Text style={{ fontSize: 10, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase' }}>% Total</Text>
+                  <Text style={{ fontSize: 12, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase' }}>Device Types</Text>
+                  <Text style={{ fontSize: 12, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase' }}>% Total</Text>
                 </View>
                 {[
                   { label: 'Mobile App', value: share('Mobile App'), color: colors.accentText },
@@ -417,12 +414,12 @@ export default function SpDashboardScreen({ store = false }: { store?: boolean }
                 <View style={{ borderTopWidth: 1, borderTopColor: colors.glassBorder, paddingTop: 16, marginTop: 8 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 }}>
                     <MapPin size={14} color={colors.textSecondary} />
-                    <Text style={{ fontSize: 10, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase' }}>Campaigns</Text>
+                    <Text style={{ fontSize: 12, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase' }}>Campaigns</Text>
                   </View>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                     {categories.map((tag: any) => (
                       <View key={tag} style={{ paddingHorizontal: 12, paddingVertical: 6, backgroundColor: 'rgba(128,128,128,0.1)', borderRadius: 12, borderWidth: 1, borderColor: colors.glassBorder }}>
-                        <Text style={{ fontSize: 10, fontWeight: 'bold', color: colors.textPrimary }}>{tag}</Text>
+                        <Text style={{ fontSize: 12, fontWeight: 'bold', color: colors.textPrimary }}>{tag}</Text>
                       </View>
                     ))}
                   </View>
@@ -599,7 +596,7 @@ export default function SpDashboardScreen({ store = false }: { store?: boolean }
                   <Text style={styles.liveCampName} numberOfLines={1}>{camp.name}</Text>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
                     <View style={styles.livePulse} />
-                    <Text style={{ fontSize: 11, color: colors.textSecondary }}>Running</Text>
+                    <Text style={{ fontSize: 12, color: colors.textSecondary }}>Running</Text>
                   </View>
                 </View>
                 {/* Budget */}
@@ -633,7 +630,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   nameContainer: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   name: { fontSize: 24, fontWeight: 'bold', color: colors.textPrimary, textTransform: 'capitalize' },
   roleBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(59, 130, 246, 0.1)', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(59, 130, 246, 0.2)' },
-  roleText: { color: colors.blue, fontSize: 10, fontWeight: '900' },
+  roleText: { color: colors.blue, fontSize: 12, fontWeight: '900' },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.accentFill, alignItems: 'center', justifyContent: 'center' },
   avatarText: { color: '#fff', fontWeight: 'bold', fontSize: 16 },
@@ -646,15 +643,15 @@ const createStyles = (colors: any) => StyleSheet.create({
   card: { backgroundColor: colors.glass, ...shadows.glass, padding: 20, borderRadius: 20, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 20, ...shadows.sm },
   cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
   cardTitle: { fontSize: 16, fontWeight: 'bold', color: colors.textPrimary },
-  cardSubtitle: { fontSize: 10, color: colors.textSecondary, marginTop: 2 },
+  cardSubtitle: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
   cardDescription: { fontSize: 12, color: colors.textSecondary, lineHeight: 18, marginBottom: 16 },
 
   verifiedBadge: { backgroundColor: 'rgba(16, 185, 129, 0.1)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
-  verifiedText: { color: colors.success, fontSize: 8, fontWeight: '900', letterSpacing: 0.5 },
+  verifiedText: { color: colors.success, fontSize: 12, fontWeight: '900', letterSpacing: 0.5 },
 
   networkBox: { flexDirection: 'row', alignItems: 'center', backgroundColor: getRgba(colors.bgSecondary, 0.5), padding: 12, borderRadius: 20, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 16 },
   networkIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(5, 150, 104, 0.12)', alignItems: 'center', justifyContent: 'center' },
-  networkName: { fontSize: 10, fontWeight: '800', color: colors.textSecondary, letterSpacing: 1, marginBottom: 2, textTransform: 'uppercase' },
+  networkName: { fontSize: 12, fontWeight: '800', color: colors.textSecondary, letterSpacing: 1, marginBottom: 2, textTransform: 'uppercase' },
   networkDesc: { fontSize: 12, color: colors.textSecondary },
 
   sdkFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderTopWidth: 1, borderTopColor: colors.glassBorder, paddingTop: 16 },
@@ -666,13 +663,13 @@ const createStyles = (colors: any) => StyleSheet.create({
   emptyText: { fontSize: 12, color: colors.textSecondary, textAlign: 'center', maxWidth: 250, lineHeight: 18 },
 
   heatmapLegend: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  heatmapLegendText: { fontSize: 9, color: colors.textSecondary },
+  heatmapLegendText: { fontSize: 12, color: colors.textSecondary },
   heatmapDot: { width: 10, height: 10, borderRadius: 2 },
 
   heatmapGrid: { flexDirection: 'row', gap: 4 },
   heatmapDays: { justifyContent: 'space-between', paddingVertical: 2, marginRight: 8 },
   heatmapDayWrapper: { height: 12, justifyContent: 'center' },
-  heatmapDayText: { fontSize: 10, color: colors.textSecondary },
+  heatmapDayText: { fontSize: 12, color: colors.textSecondary },
   heatmapCol: { justifyContent: 'space-between', gap: 4 },
   heatmapCell: { width: 12, height: 12, backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: 3 },
 
@@ -697,7 +694,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   liveCampName: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary },
   livePulse: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.accentFill },
   liveCampBudget: { fontSize: 13, fontWeight: 'bold', color: colors.accentText },
-  liveCampBudgetLabel: { fontSize: 10, color: colors.textSecondary, marginTop: 2 },
+  liveCampBudgetLabel: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
 
   sectionTitle: { fontSize: 18, fontWeight: 'bold', color: colors.textPrimary },
   manageLink: { fontSize: 14, fontWeight: '600', color: colors.accentText },

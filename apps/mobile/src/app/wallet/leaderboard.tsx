@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
@@ -143,7 +144,7 @@ export default function LeaderboardScreen() {
                 </View>
                 <View style={styles.listColScore}>
                   <Text style={styles.scoreText}>{formatScore(entry.score)}</Text>
-                  {(entry.reward_amount ?? prizeFor(event, entry.rank)) > 0 && <Text style={{ fontSize: 10, color: colors.textSecondary }}>{formatScore(entry.reward_amount ?? prizeFor(event, entry.rank))} NRT</Text>}
+                  {(entry.reward_amount ?? prizeFor(event, entry.rank)) > 0 && <Text style={{ fontSize: 12, color: colors.textSecondary }}>{formatScore(entry.reward_amount ?? prizeFor(event, entry.rank))} NRT</Text>}
                 </View>
               </View>
             ))
@@ -178,9 +179,9 @@ const createStyles = (colors: any) => StyleSheet.create({
   eventTitle: { fontSize: 16, fontWeight: '900', color: colors.textPrimary, marginBottom: 4 },
   badgeRow: { flexDirection: 'row' },
   badgeEnded: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.bgSecondary, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 14 },
-  badgeTextEnded: { fontSize: 10, fontWeight: 'bold', color: colors.textSecondary },
+  badgeTextEnded: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary },
   badgeActive: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(5, 150, 105, 0.1)', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 14 },
-  badgeTextActive: { fontSize: 10, fontWeight: 'bold', color: colors.accentText },
+  badgeTextActive: { fontSize: 12, fontWeight: 'bold', color: colors.accentText },
 
   container: { flex: 1 },
   podiumContainer: { alignItems: 'center', paddingVertical: 20, paddingHorizontal: 20 },

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, Image, Animated, ActivityIndicator, Modal } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TextInput, Image, Animated, ActivityIndicator, Modal } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { 
@@ -14,6 +15,7 @@ import { useAuthStore } from '@/stores/useAuthStore';
 import { useToastStore } from '@/stores/useToastStore';
 import { supabase } from '@/lib/supabase';
 import { getRoleKycStatus } from '@/lib/kycUtils';
+import { Button, Input } from '@/components/ui/Kit';
 
 type KycStatus = 'none' | 'pending' | 'verified' | 'rejected';
 type TargetRole = 'user' | 'sp' | 'isp' | 'store' | 'influencer';
@@ -44,6 +46,7 @@ export default function KycScreen() {
   const [previewDoc, setPreviewDoc] = useState<any | null>(null);
   const [uploadingDocId, setUploadingDocId] = useState<string | null>(null);
 
+  const [legalName, setLegalName] = useState('');
   // Business Form
   const [businessForm, setBusinessForm] = useState({
     businessName: '', website: '', businessEmail: '', phoneNumber: '', businessAddress: ''
@@ -143,10 +146,11 @@ export default function KycScreen() {
     }
   };
 
+  const nameOk = /[^\d\W_]{2}|[^\x00-\x7F]{2}/.test(legalName);
   const allDocsUploaded = documents.every(d => d.url !== null);
   const isFormValid = isBusinessRole
-    ? allDocsUploaded && Object.values(businessForm).every(v => v.trim() !== '') && selfieUrl
-    : allDocsUploaded && selfieUrl;
+    ? allDocsUploaded && Object.values(businessForm).every(v => v.trim() !== '') && selfieUrl && nameOk
+    : allDocsUploaded && selfieUrl && nameOk;
 
   const handleSubmit = async () => {
     if (!isFormValid || !user?.id) return;
@@ -160,6 +164,7 @@ export default function KycScreen() {
       const { error } = await supabase.from('kyc_submissions').insert({
         user_id: user.id,
         target_role: targetRole,
+        legal_name: legalName.trim(),
         selfie_url: selfieUrl,
         id_doc_type: 'government_id',
         id_doc_url: idDoc,
@@ -284,7 +289,7 @@ export default function KycScreen() {
                 <Text style={styles.cardTitle}>What you'll unlock</Text>
                 {[
                   targetRole === 'user' ? 'Verified account badge' : `${roleLabel} dashboard access`,
-                  targetRole === 'user' ? 'Higher withdrawal limits' : 'Usage reporting & API key',
+                  targetRole === 'user' ? 'Withdrawals to your bank account' : 'Usage reporting & API key',
                   targetRole === 'user' ? 'Full P2P trading access' : 'Campaign creation & management',
                 ].map((item, i) => (
                   <View key={i} style={styles.unlockItem}>
@@ -296,16 +301,9 @@ export default function KycScreen() {
             )}
 
             {(getRoleKycStatus(profile, targetRole) === 'pending' || existingSubmission?.status === 'pending' || getRoleKycStatus(profile, targetRole) === 'verified' || existingSubmission?.status === 'verified' || existingSubmission?.status === 'approved') ? (
-              <Pressable style={styles.secondaryBtn} onPress={() => router.replace('/(tabs)')}>
-                <UserIcon size={18} color={colors.textPrimary} />
-                <Text style={styles.secondaryBtnText}>Back to Dashboard</Text>
-              </Pressable>
+              <Button kind="secondary" icon={UserIcon} onPress={() => router.replace('/(tabs)')} style={{ marginTop: 16, width: '100%' }}>Back to Dashboard</Button>
             ) : (
-              <Pressable style={styles.primaryBtn} onPress={() => setPageStep('liveness')}>
-                <Text style={styles.primaryBtnText}>
-                  {getRoleKycStatus(profile, targetRole) === 'rejected' || existingSubmission?.status === 'rejected' ? 'Resubmit KYC Documents' : 'Start Verification'}
-                </Text>
-              </Pressable>
+              <Button onPress={() => setPageStep('liveness')} style={{ width: '100%', marginTop: 16 }}>{getRoleKycStatus(profile, targetRole) === 'rejected' || existingSubmission?.status === 'rejected' ? 'Resubmit KYC Documents' : 'Start Verification'}</Button>
             )}
           </View>
         )}
@@ -323,10 +321,7 @@ export default function KycScreen() {
             </View>
 
             {selfieUrl && (
-              <Pressable style={[styles.primaryBtn, { backgroundColor: '#22c55e' }]} onPress={() => setPageStep('documents')}>
-                <CheckCircle2 size={20} color="#fff" />
-                <Text style={styles.primaryBtnText}>Continue to Documents</Text>
-              </Pressable>
+              <Button icon={CheckCircle2} onPress={() => setPageStep('documents')} style={{ width: '100%', marginTop: 16 }}>Continue to Documents</Button>
             )}
             <Pressable style={selfieUrl ? styles.secondaryBtn : styles.primaryBtn} onPress={takeSelfie} disabled={isTakingSelfie}>
               {isTakingSelfie ? <ActivityIndicator size="small" color={selfieUrl ? colors.textPrimary : '#fff'} /> : null}
@@ -337,25 +332,30 @@ export default function KycScreen() {
 
         {pageStep === 'documents' && (
           <View style={styles.documentsView}>
+            <View style={styles.card}>
+              <Text style={styles.inputLabel}>Full name on your ID *</Text>
+              <Input value={legalName} onChangeText={setLegalName} maxLength={120} autoComplete="name" placeholder="e.g. Ada Mary Okeke" />
+              <Text style={{ fontSize: 12, lineHeight: 18, color: colors.textSecondary }}>Exactly as on the ID. You can only withdraw to a bank account in this name.</Text>
+            </View>
             
             {isBusinessRole && (
               <View style={styles.card}>
                 <Text style={styles.cardTitle}>Business Information</Text>
                 
                 <Text style={styles.inputLabel}>{targetRole === 'sp' ? 'SP Name' : 'ISP Name'} *</Text>
-                <TextInput style={styles.input} value={businessForm.businessName} onChangeText={t => setBusinessForm({...businessForm, businessName: t})} placeholder="Acme Corp" placeholderTextColor="#666" />
+                <Input value={businessForm.businessName} onChangeText={t => setBusinessForm({...businessForm, businessName: t})} placeholder="Acme Corp" />
                 
                 <Text style={styles.inputLabel}>Website URL *</Text>
-                <TextInput style={styles.input} value={businessForm.website} onChangeText={t => setBusinessForm({...businessForm, website: t})} placeholder="https://acme.com" placeholderTextColor="#666" />
+                <Input value={businessForm.website} onChangeText={t => setBusinessForm({...businessForm, website: t})} placeholder="https://acme.com" />
                 
                 <Text style={styles.inputLabel}>Business Email *</Text>
-                <TextInput style={styles.input} value={businessForm.businessEmail} onChangeText={t => setBusinessForm({...businessForm, businessEmail: t})} placeholder="contact@acme.com" placeholderTextColor="#666" />
+                <Input value={businessForm.businessEmail} onChangeText={t => setBusinessForm({...businessForm, businessEmail: t})} placeholder="contact@acme.com" />
                 
                 <Text style={styles.inputLabel}>Phone Number *</Text>
-                <TextInput style={styles.input} value={businessForm.phoneNumber} onChangeText={t => setBusinessForm({...businessForm, phoneNumber: t})} placeholder="+1 234 567 8900" placeholderTextColor="#666" />
+                <Input value={businessForm.phoneNumber} onChangeText={t => setBusinessForm({...businessForm, phoneNumber: t})} placeholder="+1 234 567 8900" />
                 
                 <Text style={styles.inputLabel}>Business Address *</Text>
-                <TextInput style={styles.input} value={businessForm.businessAddress} onChangeText={t => setBusinessForm({...businessForm, businessAddress: t})} placeholder="123 Corporate Blvd" placeholderTextColor="#666" />
+                <Input value={businessForm.businessAddress} onChangeText={t => setBusinessForm({...businessForm, businessAddress: t})} placeholder="123 Corporate Blvd" />
               </View>
             )}
 
@@ -423,7 +423,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   cardTitle: { fontSize: 16, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 12 },
   row: { flexDirection: 'row', gap: 16 },
   col: { flex: 1 },
-  label: { fontSize: 10, fontWeight: '900', color: colors.textSecondary, marginBottom: 4 },
+  label: { fontSize: 12, fontWeight: '900', color: colors.textSecondary, marginBottom: 4 },
   value: { fontSize: 12, fontWeight: 'bold', color: colors.textPrimary },
   
   unlockItem: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
@@ -466,5 +466,5 @@ const createStyles = (colors: any) => StyleSheet.create({
   uploadBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(139, 92, 246, 0.1)', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16 },
   uploadBtnText: { fontSize: 12, fontWeight: 'bold', color: colors.accentText },
   uploadedBadge: { backgroundColor: 'rgba(34, 197, 94, 0.1)', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 4 },
-  uploadedBadgeText: { fontSize: 10, fontWeight: 'bold', color: colors.green },
+  uploadedBadgeText: { fontSize: 12, fontWeight: 'bold', color: colors.green },
 });

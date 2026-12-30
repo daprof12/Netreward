@@ -1,8 +1,9 @@
 import { pressOnKey } from '@/lib/pressOnKey';
 import { confirmIdentity } from '@/lib/identity';
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowRight, Building, CheckCircle2, AlertCircle, Loader2, Plus } from 'lucide-react';
+import { ArrowRight, Building, CheckCircle2, AlertCircle, Loader2, Plus, ShieldCheck } from 'lucide-react';
 import { useWallet } from '@/hooks/useWallet';
 import { useWithdrawals } from '@/hooks/useWithdrawals';
 import { useCurrencyStore } from '@/stores/useCurrencyStore';
@@ -10,6 +11,9 @@ import { useToastStore } from '@/stores/useToastStore';
 import { useWalletStore } from '@/stores/useWalletStore';
 import Modal from '@/components/ui/Modal';
 import NrtAmount from '@/components/ui/NrtAmount';
+import PercentPick from '@/components/ui/PercentPick';
+import { Button } from '@/components/ui/Button';
+import { Field, Input, Select } from '@/components/ui/Field';
 
 interface WithdrawModalProps {
   isOpen: boolean;
@@ -19,7 +23,8 @@ interface WithdrawModalProps {
 export default function WithdrawModal({ isOpen, onClose }: WithdrawModalProps) {
   useWallet(); // keeps the balance below up to date
   const { balanceNRT } = useWalletStore();
-  const { banks, noBanks, paymentMethods, addPaymentMethod, requestWithdrawal, isRequestingWithdrawal, isAddingMethod } = useWithdrawals(isOpen);
+  const navigate = useNavigate();
+  const { mustVerify, verifiedName, banks, noBanks, paymentMethods, addPaymentMethod, requestWithdrawal, isRequestingWithdrawal, isAddingMethod } = useWithdrawals(isOpen);
   const { selectedCurrency, convertNrt } = useCurrencyStore();
   const { showToast } = useToastStore();
 
@@ -90,8 +95,17 @@ export default function WithdrawModal({ isOpen, onClose }: WithdrawModalProps) {
           <div className="pt-4">
             <AnimatePresence mode="wait">
               
+              {mustVerify && !isSuccess && (
+                <motion.div key="verify" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="text-center space-y-4 py-4">
+                  <ShieldCheck size={40} className="mx-auto text-accent-primary" />
+                  <h4 className="font-bold text-lg">Verify your identity first</h4>
+                  <p className="text-sm text-text-secondary">Money only goes to a bank account in your own name. This protects your NRT if someone gets into your account. It stays in your wallet until then.</p>
+                  <Button onClick={() => { onClose(); navigate('/settings/kyc'); }} className="w-full">Verify my identity</Button>
+                </motion.div>
+              )}
+
               {/* STEP 1: AMOUNT */}
-              {step === 1 && (
+              {!mustVerify && step === 1 && (
                 <motion.div key="step1" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-6">
                   <div className="text-center">
                     <p className="text-sm text-text-secondary mb-1">Available Balance</p>
@@ -99,22 +113,17 @@ export default function WithdrawModal({ isOpen, onClose }: WithdrawModalProps) {
                   </div>
                   
                   <div>
-                    <label className="text-xs font-bold text-text-secondary mb-2 block uppercase tracking-wider">Withdraw Amount (NRT)</label>
+                    <label htmlFor="withdraw-modal-withdraw-amount-nrt" className="field-label">Withdraw Amount (NRT)</label>
                     <div className="relative">
-                      <input aria-label="Withdraw Amount (NRT)"
+                      <Input id="withdraw-modal-withdraw-amount-nrt" aria-label="Withdraw Amount (NRT)"
                         type="number"
                         value={amount}
                         onChange={e => setAmount(e.target.value)}
                         placeholder="0.00"
-                        className="w-full bg-bg-secondary border border-glass-border rounded-xl pl-4 pr-16 py-4 text-xl font-bold focus:outline-none focus:border-accent-primary"
+                        className="text-xl font-bold"
                       />
-                      <button 
-                        onClick={() => setAmount(availableBalance.toString())}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold bg-accent-primary/10 text-accent-primary px-3 py-1.5 rounded-lg"
-                      >
-                        MAX
-                      </button>
                     </div>
+                    <div className="mt-3"><PercentPick base={availableBalance} value={amount} onPick={setAmount} caption="Part of your balance" /></div>
                     {withdrawAmount > availableBalance && (
                       <p className="text-xs text-red-500 mt-2 flex items-center gap-1"><AlertCircle size={12}/> Insufficient balance</p>
                     )}
@@ -128,16 +137,16 @@ export default function WithdrawModal({ isOpen, onClose }: WithdrawModalProps) {
                       <span className="text-sm text-text-secondary">You will receive approx:</span>
                       <span className="font-bold text-lg text-emerald-400">{payout}</span>
                     </div>
-                    <p className="text-[10px] text-text-secondary text-right">Based on current NRT rate</p>
+                    <p className="text-xs text-text-secondary text-right">Based on current NRT rate</p>
                   </div>
 
-                  <button
+                  <Button
                     onClick={handleNextAmount}
                     disabled={!isAmountValid || tooSmall}
-                    className="w-full py-4 rounded-xl bg-accent-primary text-white font-bold text-lg disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 hover:opacity-90 transition-opacity shadow-lg shadow-accent-primary/20"
+                    className="w-full text-lg"
                   >
                     Continue <ArrowRight size={20} />
-                  </button>
+                  </Button>
                 </motion.div>
               )}
 
@@ -181,50 +190,45 @@ export default function WithdrawModal({ isOpen, onClose }: WithdrawModalProps) {
                 <motion.div key="step3" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-4">
                   <h4 className="font-bold mb-4">Add Bank Account</h4>
                   
-                  <div>
-                    <label className="text-xs font-bold text-text-secondary mb-1 block uppercase">Select Bank</label>
-                    <select aria-label="Select Bank" 
+                  <Field label="Select Bank">
+                    <Select aria-label="Select Bank" 
                       value={bankCode} 
                       onChange={e => setBankCode(e.target.value)}
-                      className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-accent-primary appearance-none"
                     >
                       <option value="">{banks ? '-- Choose your bank --' : 'Loading the banks'}</option>
                       {banks?.map(bank => (
                         <option key={bank.code} value={bank.code}>{bank.name}</option>
                       ))}
-                    </select>
-                  </div>
+                    </Select>
+                  </Field>
 
-                  <div>
-                    <label className="text-xs font-bold text-text-secondary mb-1 block uppercase">Account Number</label>
-                    <input aria-label="Account Number" 
+                  <Field label="Account Number">
+                    <Input aria-label="Account Number" 
                       type="text" 
                       value={accountNumber} 
                       onChange={e => setAccountNumber(e.target.value)}
-                      className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-accent-primary"
                       placeholder="e.g. 0123456789"
                     />
-                  </div>
+                  </Field>
 
                   <div>
-                    <label className="text-xs font-bold text-text-secondary mb-1 block uppercase">Account Name</label>
-                    <input aria-label="Account Name" 
+                    <label htmlFor="withdraw-modal-account-name" className="field-label">Account Name</label>
+                    <Input id="withdraw-modal-account-name" aria-label="Account Name" 
                       type="text" 
                       value={accountName} 
                       onChange={e => setAccountName(e.target.value)}
-                      className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-accent-primary"
                       placeholder="Exact name on account"
                     />
-                    <p className="text-[10px] text-text-secondary mt-1">Must match your verified KYC document.</p>
+                    <p className="text-xs text-text-secondary mt-1">{verifiedName ? `The account must be in your verified name: ${verifiedName}.` : 'The account must be in your own name, as on your ID.'}</p>
                   </div>
 
-                  <button 
+                  <Button 
                     onClick={handleAddBank}
                     disabled={isAddingMethod || !bankCode || !accountNumber || !accountName}
-                    className="w-full py-4 rounded-xl bg-accent-primary text-white font-bold text-sm disabled:opacity-50 mt-4 flex justify-center"
+                    className="w-full mt-4"
                   >
                     {isAddingMethod ? <Loader2 size={18} className="animate-spin" /> : 'Save Bank & Continue'}
-                  </button>
+                  </Button>
                   <button onClick={() => setStep(2)} className="w-full py-3 text-sm font-bold text-text-secondary">Back</button>
                 </motion.div>
               )}
@@ -258,16 +262,16 @@ export default function WithdrawModal({ isOpen, onClose }: WithdrawModalProps) {
 
                   <div className="bg-amber-500/10 border border-amber-500/20 p-3 rounded-xl flex items-start gap-2">
                     <AlertCircle size={16} className="text-amber-500 shrink-0 mt-0.5" />
-                    <p className="text-[10px] text-amber-500">Withdrawals may take up to 24 hours to process and reflect in your bank account.</p>
+                    <p className="text-xs text-amber-500">Withdrawals may take up to 24 hours to process and reflect in your bank account.</p>
                   </div>
 
-                  <button 
+                  <Button 
                     onClick={handleConfirmWithdrawal}
                     disabled={isRequestingWithdrawal}
-                    className="w-full py-4 rounded-xl bg-accent-primary text-white font-bold text-lg disabled:opacity-50 flex justify-center items-center shadow-lg shadow-accent-primary/20"
+                    className="w-full text-lg"
                   >
                     {isRequestingWithdrawal ? <Loader2 size={24} className="animate-spin" /> : 'Confirm Withdrawal'}
-                  </button>
+                  </Button>
                   <button onClick={() => setStep(2)} className="w-full py-3 text-sm font-bold text-text-secondary">Back</button>
                 </motion.div>
               )}

@@ -1,7 +1,8 @@
 import ToastHost from '@/components/ui/ToastHost';
 import { readableId, readableText } from '@/lib/readableId';
 import React from 'react';
-import { View, Text, StyleSheet, Pressable, Modal } from 'react-native';
+import { View, Text, StyleSheet, Modal } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { TrendingUp, ArrowDownToLine, TrendingDown, Gift, QrCode, Repeat, Coins, Lock, RefreshCw, AlertCircle } from 'lucide-react-native';
 import { useThemeColors, ink } from '@/theme';
 import { formatNrtText } from '@/lib/formatNrt';
@@ -124,7 +125,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   receiptDesc: { fontSize: 14, color: colors.textSecondary, textAlign: 'center', marginBottom: 12 },
   receiptBadgeRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   receiptBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 14 },
-  receiptBadgeText: { fontSize: 10, fontWeight: '900', letterSpacing: 0.5 },
+  receiptBadgeText: { fontSize: 12, fontWeight: '900', letterSpacing: 0.5 },
   receiptBody: { padding: 24, gap: 16 },
   receiptRow: { flexDirection: 'row', justifyContent: 'space-between' },
   receiptLabel: { fontSize: 14, color: colors.textSecondary },

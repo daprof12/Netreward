@@ -1,9 +1,11 @@
 import { create } from 'zustand';
-import { persist, createJSONStorage } from 'zustand/middleware';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import { newId } from '@/lib/platform';
 import { customStorage } from '@/lib/storage';
 import { supabase } from '@/lib/supabase';
 import { fetchProviderKeys, replaceProviderKey } from '@/lib/providerKeys';
 import { useWalletStore } from './useWalletStore';
+import { useAuthStore } from './useAuthStore';
 
 export interface TargetLocation {
   id?: string;
@@ -53,13 +55,13 @@ export interface SpCampaign {
   startDate: string;
   endDate: string;
   isRecurring: boolean;
-  isFeatured?: boolean;
-  featuredFeeNrt?: number;
-  customTargetIncentiveUsd?: number | null;
   status: 'active' | 'paused' | 'completed' | 'canceled';
   createdAt: string;
   country?: string;
   spentNrt: number; // Mock tracking
+  isFeatured?: boolean;
+  featuredFeeNrt?: number;
+  customTargetIncentiveUsd?: number | null;
 }
 
 export interface CheckoutSession {
@@ -79,6 +81,7 @@ interface SpStore {
   campaigns: SpCampaign[];
   profileId: string | null;
   profileLogo: string | null;
+  storeApiKey: string | null;
   checkoutSessions: CheckoutSession[];
   isLoading: boolean;
   error: string | null;
@@ -99,6 +102,9 @@ interface SpStore {
  
   // Checkout
   createCheckoutSession: (amountNrt: number, description: string) => Promise<CheckoutSession>;
+
+  // Clear state
+  clear: () => void;
 }
 
 export const useSpStore = create<SpStore>()(
@@ -108,9 +114,14 @@ export const useSpStore = create<SpStore>()(
       campaigns: [],
       profileId: null,
       profileLogo: null,
+      storeApiKey: null,
       checkoutSessions: [],
       isLoading: false,
       error: null,
+      
+      clear: () => set({
+        services: [], campaigns: [], profileId: null, profileLogo: null, storeApiKey: null, checkoutSessions: [], error: null
+      }),
       
       initialize: async (spId: string) => {
         const { services } = get();
@@ -118,7 +129,30 @@ export const useSpStore = create<SpStore>()(
         if (services.length === 0) set({ isLoading: true, error: null });
         
         try {
+          const role = useAuthStore.getState().role;
           let profileId = spId;
+          
+          if (role === 'store') {
+             const { data: storeProfile } = await supabase.from('store_profiles').select('id, platform_key').eq('user_id', spId).maybeSingle();
+             if (!storeProfile) {
+                const { data: newStoreProfile } = await supabase.from('store_profiles').upsert({ user_id: spId, store_name: 'Alpha Store' }, { onConflict: 'user_id', ignoreDuplicates: true }).select('id').maybeSingle();
+                if (newStoreProfile) {
+                   const { data: { user } } = await supabase.auth.getUser();
+                   const { data: newKey } = await supabase.from('store_api_keys').insert({ store_id: newStoreProfile.id, store_email: user?.email || 'store@example.com', sdk_key: 'sk_live_' + newId() }).select('sdk_key').single();
+                   if (newKey) set({ storeApiKey: newKey.sdk_key });
+                }
+             } else {
+                const { data: storeKey } = await supabase.from('store_api_keys').select('sdk_key').eq('store_id', storeProfile.id).maybeSingle();
+                if (storeKey) {
+                   set({ storeApiKey: storeKey.sdk_key });
+                } else {
+                   const { data: { user } } = await supabase.auth.getUser();
+                   const { data: newKey } = await supabase.from('store_api_keys').insert({ store_id: storeProfile.id, store_email: user?.email || 'store@example.com', sdk_key: 'sk_live_' + newId() }).select('sdk_key').single();
+                   if (newKey) set({ storeApiKey: newKey.sdk_key });
+                }
+             }
+          }
+
           const { data: profile } = await supabase.from('sp_profiles').select('id, logo_url').eq('user_id', spId).maybeSingle();
           if (profile) {
             profileId = profile.id;
@@ -428,7 +462,7 @@ export const useSpStore = create<SpStore>()(
         if (!user) throw new Error('Not authenticated');
 
         const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
-        const ref = crypto.randomUUID();
+        const ref = newId();
 
         const { data, error } = await supabase
           .from('scan2pay_sessions')

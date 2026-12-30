@@ -1,9 +1,9 @@
 import ToastHost from '@/components/ui/ToastHost';
 import React, { useState } from 'react';
 import {
-  View, Text, StyleSheet, ScrollView, Pressable, Modal,
-  TextInput, ActivityIndicator, Image,
+  View, Text, StyleSheet, ScrollView, Modal, TextInput, ActivityIndicator, Image,
 } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { X, TrendingUp, Laptop, Smartphone, Search } from 'lucide-react-native';
 import { useThemeColors, shadows } from '@/theme';
 import { useCampaignAnalytics } from '@/hooks/useCampaignAnalytics';
@@ -227,21 +227,21 @@ const createStyles = (colors: any) =>
     campLogo: { width: '100%', height: '100%' },
     campLogoText: { fontSize: 22, fontWeight: 'bold', color: colors.accentText },
     campName: { fontSize: 16, fontWeight: 'bold', color: colors.textPrimary },
-    campMeta: { fontSize: 11, color: colors.textSecondary, marginTop: 2 },
+    campMeta: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
     liveBadge: {
       flexDirection: 'row', alignItems: 'center', gap: 5,
       backgroundColor: 'rgba(16,185,129,0.1)', paddingHorizontal: 8, paddingVertical: 4,
       borderRadius: 16, borderWidth: 1, borderColor: 'rgba(16,185,129,0.2)',
     },
     liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#10b981' },
-    liveBadgeText: { fontSize: 10, fontWeight: '900', color: colors.success },
+    liveBadgeText: { fontSize: 12, fontWeight: '900', color: colors.success },
 
     statsRow: { flexDirection: 'row', gap: 8, marginBottom: 16 },
     statBox: {
       flex: 1, backgroundColor: colors.glass, ...shadows.glass, borderRadius: 16, padding: 12,
       alignItems: 'center', borderWidth: 1, borderColor: colors.glassBorder,
     },
-    statLabel: { fontSize: 10, color: colors.textSecondary, marginBottom: 4, textAlign: 'center' },
+    statLabel: { fontSize: 12, color: colors.textSecondary, marginBottom: 4, textAlign: 'center' },
     statValue: { fontSize: 13, fontWeight: 'bold', color: colors.textPrimary, textAlign: 'center' },
 
     card: {
@@ -252,12 +252,12 @@ const createStyles = (colors: any) =>
     timeFilterContainer: { flexDirection: 'row', backgroundColor: colors.bgSecondary, borderRadius: 16, padding: 4 },
     timeFilterTab: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 14 },
     timeFilterTabActive: { backgroundColor: colors.accentFill },
-    timeFilterText: { fontSize: 10, fontWeight: 'bold', color: colors.textSecondary },
+    timeFilterText: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary },
     timeFilterTextActive: { color: '#fff' },
     cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     cardTitle: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary },
     chartPlaceholder: { height: 180, alignItems: 'center', justifyContent: 'center', gap: 8 },
-    chartCaption: { fontSize: 10, color: colors.textSecondary, textAlign: 'center', marginTop: 8, fontStyle: 'italic' },
+    chartCaption: { fontSize: 12, color: colors.textSecondary, textAlign: 'center', marginTop: 8, fontStyle: 'italic' },
 
     sectionTitle: { fontSize: 16, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 12 },
     searchBar: {
@@ -280,7 +280,7 @@ const createStyles = (colors: any) =>
       alignItems: 'center', justifyContent: 'center',
     },
     participantEmail: { fontSize: 14, fontWeight: '600', color: colors.textPrimary, maxWidth: 180 },
-    participantMeta: { fontSize: 10, color: colors.textSecondary, fontWeight: 'bold', marginTop: 2 },
+    participantMeta: { fontSize: 12, color: colors.textSecondary, fontWeight: 'bold', marginTop: 2 },
     participantNrt: { fontSize: 13, fontWeight: 'bold', color: colors.accentText },
-    participantStatus: { fontSize: 10, fontWeight: '900', marginTop: 2 },
+    participantStatus: { fontSize: 12, fontWeight: '900', marginTop: 2 },
   });

@@ -29,6 +29,7 @@ import { usePageTitle } from '@/hooks/usePageTitle';
 import NrtAmount from '@/components/ui/NrtAmount';
 import MarqueeText from '@/components/ui/MarqueeText';
 import { formatNrtText } from '@/lib/formatNrt';
+import { Loaded } from '@/components/ServerNotice';
 
 function relativeTime(ts: number): string {
   const now = Date.now();
@@ -260,22 +261,22 @@ export default function UserHome() {
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-bold tracking-tight text-text-primary capitalize">{displayName}</h1>
             {getRoleKycStatus(profile, 'user') === 'verified' ? (
-              <span className="flex items-center gap-1 px-2 py-0.5 bg-green-500/10 text-green-500 text-[10px] font-black rounded-md border border-green-500/20 tracking-tighter">
+              <span className="flex items-center gap-1 px-2 py-0.5 bg-green-500/10 text-green-500 text-xs font-black rounded-md border border-green-500/20 tracking-tighter">
                 <ShieldCheck size={12} />
                 USER
               </span>
             ) : getRoleKycStatus(profile, 'user') === 'pending' ? (
-              <span className="flex items-center gap-1 px-2 py-0.5 bg-amber-500/10 text-amber-500 text-[10px] font-black rounded-md border border-amber-500/20 tracking-tighter">
+              <span className="flex items-center gap-1 px-2 py-0.5 bg-amber-500/10 text-amber-500 text-xs font-black rounded-md border border-amber-500/20 tracking-tighter">
                 <Clock size={12} />
                 PENDING REVIEW
               </span>
             ) : getRoleKycStatus(profile, 'user') === 'rejected' ? (
-              <span className="flex items-center gap-1 px-2 py-0.5 bg-red-500/10 text-red-500 text-[10px] font-black rounded-md border border-red-500/20 tracking-tighter">
+              <span className="flex items-center gap-1 px-2 py-0.5 bg-red-500/10 text-red-500 text-xs font-black rounded-md border border-red-500/20 tracking-tighter">
                 <ShieldAlert size={12} />
                 REJECTED
               </span>
             ) : (
-              <span className="flex items-center gap-1 px-2 py-0.5 bg-text-secondary/10 text-text-secondary text-[10px] font-black rounded-md border border-glass-border tracking-tighter">
+              <span className="flex items-center gap-1 px-2 py-0.5 bg-text-secondary/10 text-text-secondary text-xs font-black rounded-md border border-glass-border tracking-tighter">
                 <ShieldAlert size={12} />
                 UNVERIFIED USER
               </span>
@@ -283,7 +284,7 @@ export default function UserHome() {
             {Number(avgRating) > 0 && (
               <div className="flex items-center gap-1 bg-accent-primary/10 px-2 py-0.5 rounded-full border border-accent-primary/20">
                 <Star size={10} className="text-accent-primary fill-accent-primary" />
-                <span className="text-[10px] font-bold text-accent-primary">{avgRating}</span>
+                <span className="text-xs font-bold text-accent-primary">{avgRating}</span>
               </div>
             )}
           </div>
@@ -291,7 +292,7 @@ export default function UserHome() {
         <div className="flex items-center gap-3">
           <NotificationBell />
           <Link to="/settings" className="flex flex-col items-end gap-1">
-            <div className="w-10 h-10 rounded-full bg-accent-primary flex items-center justify-center text-primary-foreground font-bold text-sm shadow-md uppercase overflow-hidden">
+            <div className="w-11 h-11 rounded-full bg-accent-primary flex items-center justify-center text-primary-foreground font-bold text-sm shadow-md uppercase overflow-hidden">
               {profile?.avatar_url ? (
                 <img src={profile.avatar_url} alt="" className="w-full h-full object-cover" />
               ) : (
@@ -352,7 +353,7 @@ export default function UserHome() {
             </motion.button>
           </div>
           {totalUnclaimed > 0 && (
-            <p className="text-[10px] text-white/50 mt-2 text-center flex items-center justify-center gap-1">
+            <p className="text-xs text-white/50 mt-2 text-center flex items-center justify-center gap-1">
               <Percent size={10} /> If your country has a tax rate, it is taken off when you claim
             </p>
           )}
@@ -392,7 +393,7 @@ export default function UserHome() {
                 <div className={`w-10 h-10 rounded-full ${bg} flex items-center justify-center`}>
                   <Icon size={20} style={{ color }} />
                 </div>
-                <span className="text-[10px] font-semibold text-text-secondary">{label}</span>
+                <span className="text-xs font-semibold text-text-secondary">{label}</span>
               </motion.div>
             </Link>
           ))}
@@ -412,7 +413,7 @@ export default function UserHome() {
             <Flame size={16} className="text-orange-500" />
             Earnings Heatmap
           </h3>
-          <div className="flex items-center gap-1 text-[9px] text-text-secondary">
+          <div className="flex items-center gap-1 text-xs text-text-secondary">
             <span>Less</span>
             <div className="w-[10px] h-[10px] rounded-[2px] bg-bg-secondary" />
             <div className="w-[10px] h-[10px] rounded-[2px]" style={{ backgroundColor: 'rgba(var(--accent-primary-rgb), 0.25)' }} />
@@ -428,7 +429,7 @@ export default function UserHome() {
         ) : (!userHeatmap || userHeatmap.length === 0) ? (
            <EmptyState 
              icon={<ActivityIcon size={24} />}
-             title="No Activity Yet"
+             title="No Activity Yet" of="get_user_earnings_heatmap users"
              message="Connect a device and join a campaign to start tracking your daily NRT earnings here."
              className="border-none bg-transparent"
            />
@@ -438,7 +439,7 @@ export default function UserHome() {
             <div className="flex flex-col gap-[3px] pr-1 shrink-0 w-6">
               {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => (
                 <div key={day} className="flex-1 flex items-center justify-end">
-                  <span className="text-[9px] text-text-secondary leading-none">{day}</span>
+                  <span className="text-xs text-text-secondary leading-none">{day}</span>
                 </div>
               ))}
             </div>
@@ -479,19 +480,19 @@ export default function UserHome() {
         <div className="flex justify-between items-end mb-3">
           <h3 className="font-semibold text-base">Active Campaigns</h3>
           {enrollmentCount > 0 && (
-            <Link to="/campaigns?tab=joined" className="text-accent-primary text-xs font-medium flex items-center gap-0.5">
+            <Link to="/campaigns?tab=joined" className="pointer-coarse:min-h-11 text-accent-primary text-xs font-medium flex items-center gap-0.5">
               View all <ArrowRight size={12} />
             </Link>
           )}
         </div>
         
         {activeEnrollments.length === 0 ? (
-          <div className="glass p-8 rounded-xl border border-glass-border flex flex-col items-center justify-center text-center">
+          <Loaded of="user_campaigns campaigns"><div className="glass p-8 rounded-xl border border-glass-border flex flex-col items-center justify-center text-center">
             <Zap size={32} className="text-text-secondary mb-3 opacity-20" />
             <p className="text-sm font-bold text-text-primary mb-1">No Active Campaigns</p>
             <p className="text-xs text-text-secondary max-w-[250px] mb-3">Join data-reward campaigns to start monetizing your internet usage.</p>
             <Link to="/campaigns" className="text-accent-primary text-xs font-bold">Browse Campaigns</Link>
-          </div>
+          </div></Loaded>
         ) : (
           <div className="space-y-3">
             {([...activeEnrollments].sort((a: any, b: any) => {
@@ -544,7 +545,7 @@ export default function UserHome() {
                                 </span>
                               )}
                             </div>
-                            <div className="text-[10px] text-text-secondary mt-0.5 font-medium flex items-center gap-1 min-w-0">
+                            <div className="text-xs text-text-secondary mt-0.5 font-medium flex items-center gap-1 min-w-0">
                               <MarqueeText text={(camp as any)?.creator_name || 'NetReward Partner'} className="max-w-[100px] inline-block text-text-secondary" />
                               <span className="shrink-0">•</span>
                               <span className="shrink-0">{(camp as any)?.category || 'General'}</span>
@@ -552,7 +553,7 @@ export default function UserHome() {
                           </div>
                           <div className="flex flex-col items-end shrink-0">
                             <p className="text-xs font-bold text-accent-primary">{Number(en.data_consumed_gb).toFixed(6)} GB</p>
-                            <p className="text-[8px] text-text-secondary font-bold uppercase tracking-tighter">Consumed</p>
+                            <p className="text-xs text-text-secondary font-bold uppercase tracking-tighter">Consumed</p>
                           </div>
                         </div>
                         
@@ -563,8 +564,8 @@ export default function UserHome() {
                               style={{ width: `${(camp?.budget_spent / camp?.total_budget) * 100 || 0}%` }} 
                             />
                           </div>
-                          <span className="text-[10px] font-black text-accent-primary">
-                            +<NrtAmount value={en.nrt_earned || 0} hideUnit className="text-[10px] font-black text-accent-primary" /> NRT
+                          <span className="text-xs font-black text-accent-primary">
+                            +<NrtAmount value={en.nrt_earned || 0} hideUnit className="text-xs font-black text-accent-primary" /> NRT
                           </span>
                         </div>
                       </div>
@@ -584,11 +585,11 @@ export default function UserHome() {
         </div>
         
         {recentActivity.length === 0 ? (
-          <div className="glass p-8 rounded-xl border border-glass-border flex flex-col items-center justify-center text-center">
+          <Loaded of="transactions device_data_sessions devices"><div className="glass p-8 rounded-xl border border-glass-border flex flex-col items-center justify-center text-center">
             <History size={32} className="text-text-secondary mb-3 opacity-20" />
             <p className="text-sm font-bold text-text-primary mb-1">No Recent Activity</p>
             <p className="text-xs text-text-secondary max-w-[250px]">Your rewards and activity will appear here once you start using connected apps.</p>
-          </div>
+          </div></Loaded>
         ) : (
           <div className="glass rounded-xl border border-glass-border divide-y divide-glass-border/50 overflow-hidden">
             {recentActivity.slice(0, visibleCount).map((activity, i) => {

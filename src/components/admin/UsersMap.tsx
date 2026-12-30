@@ -79,7 +79,7 @@ export default function UsersMap({ countries, selected, onSelect }: Props) {
       ) : <p className="text-sm text-text-secondary text-center mt-3">No user has a country yet</p>}
       <p className="flex flex-wrap justify-between gap-x-4 text-xs text-text-secondary mt-3">
         <span>{missing > 0 && `${people(missing)} without a country`}</span>
-        <a href="https://github.com/mledoze/countries" target="_blank" rel="noreferrer" className="hover:underline">Map: mledoze/countries (ODbL)</a>
+        <a href="https://github.com/mledoze/countries" target="_blank" rel="noreferrer" className="inline-block py-3.5 hover:underline">Map: mledoze/countries (ODbL)</a>
       </p>
     </div>
   );

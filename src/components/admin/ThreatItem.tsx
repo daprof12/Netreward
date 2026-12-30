@@ -5,8 +5,8 @@ import { useCanOpen } from '@/stores/useAdminAccess';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { ago, browserName, kindOf, when, type Security, type Threat } from '@/lib/security';
 
-const btn = 'inline-flex items-center justify-center gap-2 min-h-11 px-3.5 rounded-xl text-sm font-bold disabled:opacity-50 transition-colors';
-export const soft = `${btn} border border-glass-border bg-bg-secondary hover:bg-glass-border`;
+const btn = 'btn px-3.5';
+export const soft = `${btn} btn-secondary`;
 export const strong = `${btn} bg-red-600 text-white hover:bg-red-700`;
 
 interface Button { a: string; label: string; icon?: typeof Ban; go?: () => Promise<unknown>; to?: string }

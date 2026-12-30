@@ -1,7 +1,8 @@
 import QRCode from 'react-native-qrcode-svg';
 import ToastHost from '@/components/ui/ToastHost';
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, Image, TextInput, Modal, TouchableWithoutFeedback } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Image, TextInput, Modal, TouchableWithoutFeedback } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
@@ -27,6 +28,7 @@ import { supabase } from '@/lib/supabase';
 import BottomSheet from '@/components/ui/BottomSheet';
 import LogoutConfirmModal from '@/components/ui/LogoutConfirmModal';
 import { getRoleKycStatus } from '@/lib/kycUtils';
+import { Button, Input } from '@/components/ui/Kit';
 
 export default function SettingsScreen() {
   const colors = useThemeColors();
@@ -41,14 +43,12 @@ export default function SettingsScreen() {
 
   const { selectedCurrency, setCurrency } = useCurrencyStore();
   const { theme, setTheme } = useThemeStore();
-  const [language, setLanguage] = useState('English (US)');
 
   const [selectedUpgradeRole, setSelectedUpgradeRole] = useState<'user' | 'sp' | 'isp' | 'store' | 'influencer'>('sp');
 
   // Modal States
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [showCurrencySheet, setShowCurrencySheet] = useState(false);
-  const [showLanguageSheet, setShowLanguageSheet] = useState(false);
   const [showThemeSheet, setShowThemeSheet] = useState(false);
   const [showServiceDetail, setShowServiceDetail] = useState(false);
   const [showNetworkDetail, setShowNetworkDetail] = useState(false);
@@ -90,7 +90,7 @@ export default function SettingsScreen() {
     <Pressable onPress={() => handleCopy(text, id)} style={{ padding: 4 }}>
       {copiedId === id ? (
         <View style={{ backgroundColor: 'rgba(16, 185, 129, 0.1)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 10 }}>
-          <Text style={{ color: colors.success, fontSize: 10, fontWeight: 'bold' }}>Copied</Text>
+          <Text style={{ color: colors.success, fontSize: 12, fontWeight: 'bold' }}>Copied</Text>
         </View>
       ) : (
         <Copy size={16} color={colors.accentText} />
@@ -179,7 +179,6 @@ export default function SettingsScreen() {
 
         {renderGroup('Preferences', [
           { icon: Banknote, label: 'Default Currency', value: selectedCurrency, onPress: () => setShowCurrencySheet(true) },
-          { icon: Globe, label: 'Language', value: language, onPress: () => setShowLanguageSheet(true) },
           { icon: Moon, label: 'Theme', value: theme, onPress: () => setShowThemeSheet(true) },
           { icon: Bell, label: 'Notifications', value: 'Enabled', href: '/settings/notifications' },
         ])}
@@ -222,15 +221,6 @@ export default function SettingsScreen() {
           <Pressable key={opt} style={[styles.sheetOption, selectedCurrency === opt && styles.sheetOptionActive]} onPress={() => { setCurrency(opt); setShowCurrencySheet(false); }}>
             <Text style={[styles.sheetOptionText, selectedCurrency === opt && styles.sheetOptionTextActive]}>{opt}</Text>
             {selectedCurrency === opt && <Check size={18} color={colors.accentText} />}
-          </Pressable>
-        ))}
-      </BottomSheet>
-
-      <BottomSheet visible={showLanguageSheet} onClose={() => setShowLanguageSheet(false)} title="Language">
-        {['English (US)', 'English (UK)', 'Español', 'Français'].map(opt => (
-          <Pressable key={opt} style={[styles.sheetOption, language === opt && styles.sheetOptionActive]} onPress={() => { setLanguage(opt); setShowLanguageSheet(false); }}>
-            <Text style={[styles.sheetOptionText, language === opt && styles.sheetOptionTextActive]}>{opt}</Text>
-            {language === opt && <Check size={18} color={colors.accentText} />}
           </Pressable>
         ))}
       </BottomSheet>
@@ -304,10 +294,7 @@ export default function SettingsScreen() {
               {selectedUpgradeRole === 'influencer' && <Check size={18} color={colors.accentText} />}
             </Pressable>
 
-            <Pressable
-              style={[styles.primaryBtn, isSwitchingRole && { opacity: 0.7 }]}
-              disabled={isSwitchingRole}
-              onPress={async () => {
+            <Button disabled={isSwitchingRole} onPress={async () => {
                 if (selectedUpgradeRole === 'user') {
                   try {
                     await switchRole('user');
@@ -331,10 +318,7 @@ export default function SettingsScreen() {
                     }
                   }
                 }
-              }}
-            >
-              <Text style={styles.primaryBtnText}>{selectedUpgradeRole === 'user' ? 'Switch to Standard User' : 'Continue'}</Text>
-            </Pressable>
+              }} style={{ marginTop: 24 }}>{selectedUpgradeRole === 'user' ? 'Switch to Standard User' : 'Continue'}</Button>
           </View>
         ) : (
           <View style={styles.upgradeContent}>
@@ -368,16 +352,12 @@ export default function SettingsScreen() {
             )}
 
             <View style={{ flexDirection: 'row', gap: 12, marginTop: 16 }}>
-              <Pressable style={styles.backBtn} onPress={() => setUpgradeStep('select')}>
-                <Text style={styles.backBtnText}>Back</Text>
-              </Pressable>
+              <Button kind="secondary" onPress={() => setUpgradeStep('select')} style={{ flex: 1 }}>Back</Button>
               {upgradeKycStatus !== 'pending' && (
-                <Pressable style={[styles.primaryBtn, { flex: 1, marginTop: 0 }]} onPress={() => {
+                <Button onPress={() => {
                   setShowUpgradeSheet(false);
                   router.push({ pathname: '/settings/kyc', params: { targetRole: selectedUpgradeRole } } as any);
-                }}>
-                  <Text style={styles.primaryBtnText}>Start KYC</Text>
-                </Pressable>
+                }} style={{ marginTop: 0, flex: 1 }}>Start KYC</Button>
               )}
             </View>
           </View>
@@ -485,15 +465,10 @@ export default function SettingsScreen() {
               <Text style={{ fontSize: 14, color: colors.textSecondary, textAlign: 'center', paddingHorizontal: 20, marginBottom: 24 }}>
                 Create a service first to enable Payment API. Each service gets its own API key for both SDK tracking and payments.
               </Text>
-              <Pressable
-                style={[styles.primaryBtn, { width: '100%', marginTop: 0 }]}
-                onPress={() => {
+              <Button onPress={() => {
                   setShowPaymentHub(false);
                   router.push('/campaigns/create-service');
-                }}
-              >
-                <Text style={styles.primaryBtnText}>Create Service</Text>
-              </Pressable>
+                }} style={{ marginTop: 0, width: '100%' }}>Create Service</Button>
             </View>
           ) : (
             <View style={{ gap: 16 }}>
@@ -515,7 +490,7 @@ export default function SettingsScreen() {
                           <Image source={{ uri: svc.logoUrl }} style={{ width: 20, height: 20, borderRadius: 10 }} />
                         ) : (
                           <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: 'rgba(139, 92, 246, 0.2)', alignItems: 'center', justifyContent: 'center' }}>
-                            <Text style={{ fontSize: 10, fontWeight: 'bold', color: colors.accentText }}>{svc.name[0]}</Text>
+                            <Text style={{ fontSize: 12, fontWeight: 'bold', color: colors.accentText }}>{svc.name[0]}</Text>
                           </View>
                         )}
                         <Text style={[styles.selectorBtnText, idx === selectedPaymentServiceIdx && { color: colors.accentText }]}>{svc.name}</Text>
@@ -537,7 +512,7 @@ export default function SettingsScreen() {
                         <Text style={[styles.statusBannerTitle, svc.verified ? { color: colors.amber } : { color: '#F59E0B' }]}>
                           {svc.verified ? 'Payment Ready' : 'Pending Verification'}
                         </Text>
-                        <Text style={{ fontSize: 10, color: colors.textSecondary }}>{svc.name} • {svc.category}</Text>
+                        <Text style={{ fontSize: 12, color: colors.textSecondary }}>{svc.name} • {svc.category}</Text>
                       </View>
                     </View>
 
@@ -560,30 +535,26 @@ export default function SettingsScreen() {
                         <View style={{ gap: 12 }}>
                           <View>
                             <Text style={styles.inputLabel}>Amount (NRT)</Text>
-                            <TextInput
+                            <Input
                               keyboardType="numeric"
                               placeholder="15.00"
-                              placeholderTextColor={colors.textTertiary}
                               value={testAmount}
                               onChangeText={setTestAmount}
-                              style={styles.textInput}
+                              
                             />
                           </View>
 
                           <View>
                             <Text style={styles.inputLabel}>Description</Text>
-                            <TextInput
+                            <Input
                               placeholder="Netflix Subscription"
-                              placeholderTextColor={colors.textTertiary}
                               value={testDesc}
                               onChangeText={setTestDesc}
-                              style={styles.textInput}
+                              
                             />
                           </View>
 
-                          <Pressable
-                            style={styles.testBtn}
-                            onPress={async () => {
+                          <Button onPress={async () => {
                               if (!testAmount || parseFloat(testAmount) <= 0) { showToast('Enter a valid amount', 'warning'); return; }
                               if (!testDesc.trim()) { showToast('Enter a description', 'warning'); return; }
                               try {
@@ -596,10 +567,7 @@ export default function SettingsScreen() {
                               } catch (err: any) {
                                 showToast(err.message || 'Failed', 'danger');
                               }
-                            }}
-                          >
-                            <Text style={styles.testBtnText}>Generate Test QR Code</Text>
-                          </Pressable>
+                            }} style={{ marginTop: 4 }}>Generate Test QR Code</Button>
                         </View>
  
                         {/* Active Sessions */}
@@ -625,15 +593,10 @@ export default function SettingsScreen() {
                     )}
 
                     {/* View Documentation Link */}
-                    <Pressable
-                      style={styles.docsLinkBtn}
-                      onPress={() => {
+                    <Button kind="secondary" onPress={() => {
                         setShowPaymentHub(false);
                         router.push('/documentation/sdk');
-                      }}
-                    >
-                      <Text style={styles.docsLinkBtnText}>View Documentation</Text>
-                    </Pressable>
+                      }}>View Documentation</Button>
                   </View>
                 );
               })()}
@@ -666,7 +629,7 @@ export default function SettingsScreen() {
 
                     <View style={{ alignItems: 'center' }}>
                       <Text style={{ fontSize: 24, fontWeight: '900', color: colors.accentText }}>{activeQrSession.amountNrt} NRT</Text>
-                      <Text style={{ fontSize: 10, color: colors.textSecondary, fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: 1, marginTop: 4 }}>Pay with NetReward App</Text>
+                      <Text style={{ fontSize: 12, color: colors.textSecondary, fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: 1, marginTop: 4 }}>Pay with NetReward App</Text>
                     </View>
 
                     <View style={styles.qrInfoBox}>
@@ -706,7 +669,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   profileName: { fontSize: 18, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 4 },
   profileEmail: { fontSize: 14, color: colors.textSecondary },
   roleBadge: { backgroundColor: 'rgba(139, 92, 246, 0.1)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(139, 92, 246, 0.2)' },
-  roleText: { color: colors.accentText, fontSize: 10, fontWeight: 'bold', textTransform: 'uppercase' },
+  roleText: { color: colors.accentText, fontSize: 12, fontWeight: 'bold', textTransform: 'uppercase' },
 
   groupContainer: { marginBottom: 24 },
   groupTitle: { fontSize: 12, fontWeight: '600', color: colors.textSecondary, textTransform: 'uppercase', letterSpacing: 1, marginLeft: 8, marginBottom: 12 },
@@ -751,7 +714,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   reqRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 12, borderBottomWidth: 1, borderBottomColor: colors.glassBorder },
   reqText: { fontSize: 14, fontWeight: '500', color: colors.textPrimary },
   reqBadge: { backgroundColor: 'rgba(249, 115, 22, 0.1)', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 14 },
-  reqBadgeText: { fontSize: 10, fontWeight: '900', color: colors.orange },
+  reqBadgeText: { fontSize: 12, fontWeight: '900', color: colors.orange },
 
   backBtn: { flex: 1, padding: 16, borderRadius: 16, backgroundColor: colors.bgSecondary, alignItems: 'center' },
   backBtnText: { color: colors.textPrimary, fontSize: 16, fontWeight: 'bold' },
@@ -759,15 +722,15 @@ const createStyles = (colors: any) => StyleSheet.create({
   detailHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   detailLogo: { width: 40, height: 40, borderRadius: 20 },
   detailTitle: { fontSize: 15, fontWeight: 'bold', color: colors.textPrimary },
-  detailSubtitle: { fontSize: 11, color: colors.textSecondary, marginTop: 2 },
+  detailSubtitle: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
   verifiedBadge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 14 },
   verifiedBadgeActive: { backgroundColor: 'rgba(16, 185, 129, 0.1)' },
   verifiedBadgePending: { backgroundColor: 'rgba(245, 158, 11, 0.1)' },
-  verifiedBadgeText: { fontSize: 9, fontWeight: '900', letterSpacing: 0.5, textTransform: 'uppercase' },
+  verifiedBadgeText: { fontSize: 12, fontWeight: '900', letterSpacing: 0.5, textTransform: 'uppercase' },
   urlText: { fontSize: 12, color: colors.textSecondary, marginTop: 6 },
   apiKeyCopyContainer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.bgSecondary, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 8, marginTop: 8 },
-  apiKeyText: { fontSize: 10, fontFamily: 'monospace', color: colors.textSecondary, flex: 1, marginRight: 8 },
-  sectionLabel: { fontSize: 11, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8 },
+  apiKeyText: { fontSize: 12, fontFamily: 'monospace', color: colors.textSecondary, flex: 1, marginRight: 8 },
+  sectionLabel: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8 },
   selectorBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 20, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.bgSecondary, paddingHorizontal: 12, paddingVertical: 8 },
   selectorBtnActive: { backgroundColor: 'rgba(139, 92, 246, 0.1)', borderColor: colors.accentPrimary },
   selectorBtnText: { fontSize: 13, fontWeight: 'bold', color: colors.textSecondary },
@@ -776,18 +739,18 @@ const createStyles = (colors: any) => StyleSheet.create({
   statusBannerPending: { backgroundColor: 'rgba(245, 158, 11, 0.1)', borderColor: 'rgba(245, 158, 11, 0.2)' },
   statusBannerTitle: { fontSize: 13, fontWeight: 'bold' },
   apiBox: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.bgSecondary, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 10, borderWidth: 1, borderColor: colors.glassBorder },
-  apiBoxLabel: { fontSize: 9, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 2 },
-  apiBoxValue: { fontSize: 11, fontFamily: 'monospace', color: colors.textPrimary },
+  apiBoxLabel: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 2 },
+  apiBoxValue: { fontSize: 12, fontFamily: 'monospace', color: colors.textPrimary },
   testCard: { backgroundColor: colors.glass, ...shadows.glass, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: colors.glassBorder },
   testCardTitle: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 12 },
-  inputLabel: { fontSize: 10, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 4 },
+  inputLabel: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 4 },
   textInput: { backgroundColor: colors.bgSecondary, borderColor: colors.glassBorder, borderRadius: 16, paddingHorizontal: 10, paddingVertical: 8, fontSize: 13, color: colors.textPrimary, borderWidth: 1 },
   testBtn: { backgroundColor: colors.accentFill, paddingVertical: 10, borderRadius: 10, alignItems: 'center', marginTop: 4 },
   testBtnText: { color: '#fff', fontSize: 12, fontWeight: 'bold' },
-  activeSessionsLabel: { fontSize: 10, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.5 },
+  activeSessionsLabel: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.5 },
   activeSessionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.bgSecondary, borderRadius: 16, padding: 10 },
   activeSessionDesc: { fontSize: 12, fontWeight: 'bold', color: colors.textPrimary },
-  activeSessionAmount: { fontSize: 11, color: colors.textSecondary, marginTop: 2 },
+  activeSessionAmount: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
   qrIconBtn: { padding: 6, backgroundColor: colors.glass, ...shadows.glass, borderRadius: 14, borderWidth: 1, borderColor: colors.glassBorder },
   docsLinkBtn: { paddingVertical: 12, borderRadius: 20, borderWidth: 1, borderColor: colors.glassBorder, alignItems: 'center', backgroundColor: colors.bgSecondary },
   docsLinkBtnText: { fontSize: 13, fontWeight: 'bold', color: colors.textPrimary },
@@ -799,5 +762,5 @@ const createStyles = (colors: any) => StyleSheet.create({
   closeBtn: { padding: 4 },
   qrCodeWrapper: { backgroundColor: '#fff', padding: 16, borderRadius: 16, alignSelf: 'center', marginBottom: 16 },
   qrInfoBox: { flexDirection: 'row', gap: 8, backgroundColor: 'rgba(139, 92, 246, 0.05)', padding: 12, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(139, 92, 246, 0.1)' },
-  qrInfoText: { flex: 1, fontSize: 11, color: colors.textSecondary, lineHeight: 16 }
+  qrInfoText: { flex: 1, fontSize: 12, color: colors.textSecondary, lineHeight: 16 }
 });

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ChevronLeft, CheckCircle2, Shield } from 'lucide-react-native';
@@ -8,6 +9,7 @@ import { useThemeColors } from '@/theme';
 import { useSecurityStore } from '@/stores/useSecurityStore';
 import PinCheck from '@/components/PinCheck';
 import PinPad from '@/components/PinPad';
+import { Button } from '@/components/ui/Kit';
 
 export default function PinScreen() {
   const colors = useThemeColors();
@@ -89,12 +91,7 @@ export default function PinScreen() {
             <Text style={styles.title}>PIN Set Successfully!</Text>
             <Text style={styles.desc}>The app now asks for it on start and after a minute in the background.</Text>
             
-            <Pressable 
-              style={styles.doneBtn}
-              onPress={() => router.back()}
-            >
-              <Text style={styles.doneBtnText}>Done</Text>
-            </Pressable>
+            <Button onPress={() => router.back()} style={{ width: '100%', marginTop: 32 }}>Done</Button>
           </View>
         )}
       </View>

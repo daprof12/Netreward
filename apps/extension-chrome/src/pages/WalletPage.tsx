@@ -97,7 +97,7 @@ export default function WalletPage() {
       </section>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12 }}>
         {([[ArrowUpFromLine, 'Withdraw', '/wallet'], [ArrowDownToLine, 'Deposit', '/wallet/deposit'], [Users, 'Referral', '/wallet/referral'], [QrCode, 'Scan2Pay', '/wallet/scan-to-pay']] as const).map(([Icon, label, path]) => (
-          <button key={label} className="glass tap" style={{ padding: '12px 4px', display: 'grid', justifyItems: 'center', gap: 8, fontSize: 10, fontWeight: 600 }} onClick={() => openWeb(path)}><span className="dot big accent"><Icon size={18} /></span>{label}</button>
+          <button key={label} className="glass tap" style={{ padding: '12px 4px', display: 'grid', justifyItems: 'center', gap: 8, fontSize: 12, fontWeight: 600 }} onClick={() => openWeb(path)}><span className="dot big accent"><Icon size={18} /></span>{label}</button>
         ))}
       </div>
       <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>

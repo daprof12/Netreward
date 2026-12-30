@@ -59,6 +59,6 @@ export function canUse(areas: string[], area: string | null) {
 
 /** A page that is not in the list is for Owners only. */
 export function canOpenPage(areas: string[], path: string) {
-  const page = path.replace(/\/+$/, '');
+  const page = path.split('?')[0].replace(/\/+$/, '');
   return canUse(areas, page in PAGE_AREA ? PAGE_AREA[page] : 'owner');
 }

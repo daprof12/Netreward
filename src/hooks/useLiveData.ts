@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { catchUp, has, onLive, refreshLists, startLive, syncPreferences } from '@/lib/liveSync';
+import { onReturn } from '@/lib/platform';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { CURRENCIES, refreshPrice, useCurrencyStore } from '@/stores/useCurrencyStore';
 import { useIspStore } from '@/stores/useIspStore';
@@ -11,7 +12,7 @@ import { useStoreStore } from '@/stores/useStoreStore';
 import { useThemeStore } from '@/stores/useThemeStore';
 import { useWalletStore } from '@/stores/useWalletStore';
 
-/** Keeps everything on screen up to date while someone is signed in. Used once, in App. */
+/** Keeps everything on screen up to date while someone is signed in. Used once, at the top of the app. */
 export function useLiveData() {
   const lists = useQueryClient(), id = useAuthStore((s) => s.user?.id), isAdmin = useAuthStore((s) => s.role === 'admin');
   useEffect(() => {
@@ -31,9 +32,8 @@ export function useLiveData() {
         if (role === 'sp') void useSpStore.getState().initialize(id); else if (role === 'isp') void useIspStore.getState().initialize(id); else if (role === 'store') void useStoreStore.getState().initialize(id);
       }
     });
-    const back = () => { if (!document.hidden) catchUp(); };
-    window.addEventListener('online', back); document.addEventListener('visibilitychange', back);
-    return () => { stop(); off(); window.removeEventListener('online', back); document.removeEventListener('visibilitychange', back); };
+    const back = onReturn(catchUp);
+    return () => { stop(); off(); back(); };
   }, [id, isAdmin, lists]);
 
   useEffect(() => {

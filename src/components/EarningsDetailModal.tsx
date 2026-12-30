@@ -3,6 +3,7 @@ import { AnimatePresence } from 'framer-motion';
 import { X, Globe, Wifi, MapPin, ArrowDownToLine, Clock, CheckCircle2, Loader2 } from 'lucide-react';
 import NrtAmount from '@/components/ui/NrtAmount';
 import { useNetworkStatus } from '@/hooks/useNetworkStatus';
+import { Button } from '@/components/ui/Button';
 
 function SignalBars({ strength = 4 }: { strength?: number }) {
   return (
@@ -86,7 +87,7 @@ export default function EarningsDetailModal({
                       {earningCampaign.category || 'General'}
                     </p>
                   </div>
-                  <span className="ml-auto text-[10px] font-bold uppercase px-2 py-0.5 rounded-md bg-green-500/10 text-green-400 flex items-center gap-1.5">
+                  <span className="ml-auto text-xs font-bold uppercase px-2 py-0.5 rounded-md bg-green-500/10 text-green-400 flex items-center gap-1.5">
                     {recentActivity?.some((s: any) => s.campaign_id === earningCampaign.id && (new Date().getTime() - new Date(s.session_end).getTime() < 15 * 60 * 1000)) && (
                       <span className="relative flex h-1.5 w-1.5">
                         <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-100"></span>
@@ -116,12 +117,12 @@ export default function EarningsDetailModal({
                 {/* Locations List */}
                 {earningCampaign.target_locations && earningCampaign.target_locations.length > 0 && (
                   <div className="pt-2 border-t border-glass-border/50">
-                    <p className="text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-2 flex items-center gap-1">
+                    <p className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-2 flex items-center gap-1">
                       <MapPin size={10} /> Target Regions
                     </p>
                     <div className="flex flex-wrap gap-1.5">
                       {earningCampaign.target_locations.map((loc: any, idx: number) => (
-                        <div key={idx} className="px-2 py-1 bg-bg-secondary rounded-md text-[10px] font-medium text-text-primary border border-glass-border">
+                        <div key={idx} className="px-2 py-1 bg-bg-secondary rounded-md text-xs font-medium text-text-primary border border-glass-border">
                           {loc.name?.split(',')[0]} <span className="text-accent-primary">({loc.radiusKm}km)</span>
                         </div>
                       ))}
@@ -144,18 +145,18 @@ export default function EarningsDetailModal({
                 {/* Totals */}
                 <div className="flex items-center justify-between pt-2 border-t border-glass-border/50">
                   <div>
-                    <p className="text-[10px] text-text-secondary uppercase tracking-wider">Total Data</p>
+                    <p className="text-xs text-text-secondary uppercase tracking-wider">Total Data</p>
                     <p className="font-bold text-text-primary">{Number(totalData).toFixed(6)} GB</p>
                   </div>
                   <div className="text-right">
-                    <p className="text-[10px] text-text-secondary uppercase tracking-wider">NRT Earned</p>
+                    <p className="text-xs text-text-secondary uppercase tracking-wider">NRT Earned</p>
                     <p className="font-bold text-accent-primary"><NrtAmount value={nrtEarned} /></p>
                   </div>
                   <div className="text-right">
-                    <p className="text-[10px] text-text-secondary uppercase tracking-wider">Rate</p>
+                    <p className="text-xs text-text-secondary uppercase tracking-wider">Rate</p>
                     <div className="flex items-baseline font-bold text-text-primary">
                       <NrtAmount value={earningCampaign?.reward_rate_per_gb} hideUnit />
-                      <span className="text-[10px] text-text-secondary ml-1">NRT/GB</span>
+                      <span className="text-xs text-text-secondary ml-1">NRT/GB</span>
                     </div>
                   </div>
                 </div>
@@ -165,16 +166,16 @@ export default function EarningsDetailModal({
 
             {/* Pinned bottom actions — always visible */}
             <div className="flex gap-3 px-5 pt-4 pb-10 border-t border-glass-border/50">
-              <button
+              <Button
                 onClick={onClose}
-                className="flex-1 py-3 rounded-xl bg-bg-secondary text-text-primary font-semibold border border-glass-border"
+                variant="secondary" className="flex-1"
               >
                 Close
-              </button>
-              <button
+              </Button>
+              <Button
                 onClick={handleClaim}
                 disabled={isClaiming || (enrollment?.unclaimed_nrt || 0) <= 0}
-                className="flex-1 py-3 rounded-xl bg-accent-primary text-primary-foreground font-semibold shadow-lg shadow-accent-primary/20 flex items-center justify-center gap-2 disabled:opacity-50"
+                className="flex-1"
               >
                 {isClaiming ? (
                   <Loader2 size={16} className="animate-spin" />
@@ -182,7 +183,7 @@ export default function EarningsDetailModal({
                   <CheckCircle2 size={16} />
                 )}
                 Claim Rewards
-              </button>
+              </Button>
             </div>
           </ModalFrame>
       )}

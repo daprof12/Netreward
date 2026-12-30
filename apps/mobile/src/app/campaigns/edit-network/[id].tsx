@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, ScrollView, TextInput, Pressable, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TextInput, ActivityIndicator, Alert } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useThemeColors, shadows } from '@/theme';
@@ -10,6 +11,7 @@ import ApiKeyCard from '@/components/ApiKeyCard';
 import MerchantWebhookCard from '@/components/MerchantWebhookCard';
 import UsageReportingCard from '@/components/UsageReportingCard';
 import Slider from '@react-native-community/slider';
+import { Button, Input } from '@/components/ui/Kit';
 
 const CATEGORIES = ['Telecommunication', 'Satellite', 'Fiber', 'Mobile Network', 'Broadband', 'Other'];
 
@@ -90,14 +92,7 @@ export default function EditNetworkScreen() {
           <ChevronLeft size={24} color={colors.textPrimary} />
         </Pressable>
         <Text style={styles.headerTitle}>Edit Network</Text>
-        <Pressable 
-          onPress={handleSave} 
-          disabled={!canSave || isSaving} 
-          style={[styles.saveBtn, (!canSave || isSaving) && { opacity: 0.5 }]}
-        >
-          {isSaving ? <ActivityIndicator size="small" color="#fff" /> : <Save size={16} color="#fff" />}
-          <Text style={styles.saveBtnText}>Save</Text>
-        </Pressable>
+        <Button icon={Save} busy={isSaving} disabled={!canSave} onPress={handleSave}>Save</Button>
       </View>
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20, paddingBottom: 100 }} showsVerticalScrollIndicator={false}>
@@ -109,10 +104,9 @@ export default function EditNetworkScreen() {
 
         <View style={styles.inputGroup}>
           <Text style={styles.label}>Network Name *</Text>
-          <TextInput
-            style={styles.input}
+          <Input
+            
             placeholder="e.g. T-Mobile, Starlink..."
-            placeholderTextColor={colors.textSecondary}
             value={name}
             onChangeText={setName}
           />
@@ -135,10 +129,9 @@ export default function EditNetworkScreen() {
 
         <View style={styles.inputGroup}>
           <Text style={styles.label}>Location *</Text>
-          <TextInput
-            style={styles.input}
+          <Input
+            
             placeholder="Country or Region..."
-            placeholderTextColor={colors.textSecondary}
             value={country}
             onChangeText={setCountry}
           />
@@ -159,10 +152,9 @@ export default function EditNetworkScreen() {
 
         <View style={styles.inputGroup}>
           <Text style={styles.label}>Coverage Regions</Text>
-          <TextInput
-            style={styles.input}
+          <Input
+            
             placeholder="e.g. North America, Europe"
-            placeholderTextColor={colors.textSecondary}
             value={coverage}
             onChangeText={setCoverage}
           />
@@ -185,17 +177,17 @@ export default function EditNetworkScreen() {
 
           <View style={styles.inputGroup}>
             <Text style={styles.label}>ASN</Text>
-            <TextInput style={styles.input} placeholder="e.g. AS6453" placeholderTextColor={colors.textSecondary} value={asn} onChangeText={setAsn} />
+            <Input placeholder="e.g. AS6453" value={asn} onChangeText={setAsn} />
           </View>
 
           <View style={styles.inputGroup}>
             <Text style={styles.label}>IP Ranges (One per line)</Text>
-            <TextInput style={[styles.input, { height: 80, textAlignVertical: 'top', fontFamily: 'monospace' }]} placeholder="197.210.0.0/16" placeholderTextColor={colors.textSecondary} value={ipRanges} onChangeText={setIpRanges} multiline />
+            <Input style={{ height: 80, textAlignVertical: 'top', fontFamily: 'monospace' }} placeholder="197.210.0.0/16" value={ipRanges} onChangeText={setIpRanges} multiline />
           </View>
 
           <View style={styles.inputGroup}>
             <Text style={styles.label}>Handshake URL</Text>
-            <TextInput style={styles.input} placeholder="https://..." placeholderTextColor={colors.textSecondary} value={handshakeUrl} onChangeText={setHandshakeUrl} keyboardType="url" autoCapitalize="none" />
+            <Input placeholder="https://..." value={handshakeUrl} onChangeText={setHandshakeUrl} keyboardType="url" autoCapitalize="none" />
           </View>
         </View>
 
@@ -213,10 +205,10 @@ const createStyles = (colors: any) => StyleSheet.create({
   saveBtnText: { color: '#fff', fontSize: 12, fontWeight: 'bold', marginLeft: 4 },
   
   imageUpload: { alignSelf: 'center', width: 96, height: 96, borderRadius: 24, borderWidth: 2, borderStyle: 'dashed', borderColor: colors.glassBorder, alignItems: 'center', justifyContent: 'center', marginBottom: 24, backgroundColor: colors.bgSecondary },
-  imageUploadText: { fontSize: 10, fontWeight: 'bold', color: colors.textSecondary, marginTop: 4 },
+  imageUploadText: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary, marginTop: 4 },
 
   inputGroup: { marginBottom: 20 },
-  label: { fontSize: 11, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase', marginBottom: 8 },
+  label: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase', marginBottom: 8 },
   input: { backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 14, color: colors.textPrimary, fontSize: 14 },
   
   categoryChip: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 20, backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder },

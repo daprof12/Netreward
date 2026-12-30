@@ -17,6 +17,8 @@ import { useToastStore } from '@/stores/useToastStore';
 import { PlatformLogo, PlatformLogoCircle } from '@/components/ui/PlatformLogos';
 import type { LegacyPlatformKey } from '@/hooks/useLinkedAccounts';
 import { useLive } from '@/lib/liveSync';
+import { Button } from '@/components/ui/Button';
+import { Field, Input, Select } from '@/components/ui/Field';
 
 interface Enrollment {
   id: string;
@@ -272,7 +274,7 @@ export default function EarningTasks() {
             <h1 className="text-2xl font-black text-text-primary">Earn with posts</h1>
             <p className="mt-1 text-sm text-text-secondary">Tell your followers about a campaign and get paid in NRT.</p>
           </div>
-          <button onClick={() => navigate('/leaderboard')} className="btn btn-secondary shrink-0 px-3" aria-label="Leaderboard"><Trophy size={18} /><span className="hidden sm:inline">Leaderboard</span></button>
+          <Button onClick={() => navigate('/leaderboard')} variant="secondary" className="shrink-0 px-3.5" aria-label="Leaderboard"><Trophy size={18} /><span className="hidden sm:inline">Leaderboard</span></Button>
         </header>
 
         {isCreator ? (
@@ -382,15 +384,15 @@ export default function EarningTasks() {
                         </div>
                         <PostSteps status={post.status} />
                         {(post.status === 'enrolled' || post.status === 'rejected') && (
-                          <button onClick={() => { setSubmissionUrl(''); setShowSubmitModal(post.id); }} className="btn btn-primary mt-3 w-full"><Send size={16} />{post.status === 'rejected' ? 'Send the link again' : 'Send the link to my post'}</button>
+                          <Button onClick={() => { setSubmissionUrl(''); setShowSubmitModal(post.id); }} className="mt-3 w-full"><Send size={16} />{post.status === 'rejected' ? 'Send the link again' : 'Send the link to my post'}</Button>
                         )}
                       </div>
                     ))}
 
                     <div className="mt-4 flex gap-2">
-                      <button aria-expanded={isExpanded} onClick={() => setExpandedTask(isExpanded ? null : task.id)} className="btn btn-secondary flex-1">
+                      <Button aria-expanded={isExpanded} onClick={() => setExpandedTask(isExpanded ? null : task.id)} variant="secondary" className="flex-1">
                         {isExpanded ? 'Hide the brief' : 'Read the brief'} <ChevronDown size={16} className={`transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
-                      </button>
+                      </Button>
                       {running && (posts.length === 0 || free.length > 0) && (
                         <button disabled={actionLoading} onClick={() => join(task, free)} className={`btn flex-1 ${posts.length ? 'btn-secondary' : 'btn-primary'}`}>
                           {posts.length ? <><Plus size={16} /> Another channel</> : 'Join'}
@@ -459,36 +461,33 @@ export default function EarningTasks() {
               </div>
 
               <div className="space-y-4">
-                <div>
-                  <label className="block text-xs font-bold text-text-secondary mb-1.5">Your country</label>
-                  <select aria-label="Your Country"
+                <Field label="Your country">
+                  <Select aria-label="Your Country"
                     value={enrollForm.country}
                     onChange={e => setEnrollForm(p => ({ ...p, country: e.target.value }))}
-                    className="w-full px-4 py-2.5 bg-bg-secondary border border-glass-border rounded-xl text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-accent-primary/40"
                   >
                     <option value="">Select country</option>
                     {COUNTRIES.map(c => <option key={c} value={c}>{c}</option>)}
-                  </select>
-                </div>
+                  </Select>
+                </Field>
 
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
-                    <label className="text-xs font-bold text-text-secondary">Channel</label>
+                    <label htmlFor="earning-tasks-channel" className="field-label !mb-0">Channel</label>
                     <button
                       onClick={() => setShowLinkModal(true)}
-                      className="text-[10px] font-bold text-accent-primary active:scale-95 transition-transform"
+                      className="text-xs font-bold text-accent-primary active:scale-95 transition-transform"
                     >
                       + Link another supported account
                     </button>
                   </div>
-                  <select
+                  <Select id="earning-tasks-channel"
                     value={enrollForm.promotion_channel}
                     onChange={e => {
                       const selectedPlatform = e.target.value;
                       const linkedAcc = linkedAccounts.find(a => a.platform === selectedPlatform);
                       setEnrollForm(p => ({ ...p, promotion_channel: selectedPlatform, channel_link: linkedAcc?.url || '' }));
                     }}
-                    className="w-full px-4 py-2.5 bg-bg-secondary border border-glass-border rounded-xl text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-accent-primary/40"
                   >
                     <option value="">Select channel</option>
                     {linkedAccounts
@@ -503,27 +502,27 @@ export default function EarningTasks() {
                       .map(acc => (
                         <option key={acc.platform} value={acc.platform}>{channelName(acc.platform)}</option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-text-secondary mb-1.5">Your profile</label>
-                  <input aria-label="Your Profile Link"
+                  <label htmlFor="earning-tasks-your-profile" className="field-label">Your profile</label>
+                  <Input id="earning-tasks-your-profile" aria-label="Your Profile Link"
                     type="url"
                     value={enrollForm.channel_link}
                     readOnly
-                    className="w-full px-4 py-2.5 bg-bg-secondary/50 border border-glass-border rounded-xl text-sm text-text-primary/70 placeholder:text-text-secondary/50 outline-none cursor-not-allowed"
+                    className="bg-bg-secondary/50 text-text-primary/70 cursor-not-allowed"
                   />
-                  <p className="text-[10px] text-text-secondary mt-1">This is your linked profile URL.</p>
+                  <p className="text-xs text-text-secondary mt-1">This is your linked profile URL.</p>
                 </div>
 
-                <button
+                <Button
                   onClick={() => handleEnroll(showEnrollModal)}
                   disabled={actionLoading || !enrollForm.country || !enrollForm.promotion_channel || !enrollForm.channel_link}
-                  className="w-full py-3 bg-accent-primary text-white rounded-xl font-bold text-sm active:scale-[0.98] transition-all shadow-lg shadow-accent-primary/30 disabled:opacity-50"
+                  className="w-full"
                 >
                   {actionLoading ? 'Joining…' : 'Join'}
-                </button>
+                </Button>
               </div>
           </ModalFrame>
         )}
@@ -543,24 +542,22 @@ export default function EarningTasks() {
               </div>
 
               <div className="space-y-4">
-                <div>
-                  <label className="block text-xs font-bold text-text-secondary mb-1.5">Address of your post</label>
-                  <input aria-label="Content Link"
+                <Field label="Address of your post">
+                  <Input aria-label="Content Link"
                     type="url"
                     value={submissionUrl}
                     onChange={e => setSubmissionUrl(e.target.value)}
                     placeholder="https://tiktok.com/@you/video/123..."
-                    className="w-full px-4 py-2.5 bg-bg-secondary border border-glass-border rounded-xl text-sm text-text-primary placeholder:text-text-secondary/50 focus:outline-none focus:ring-2 focus:ring-accent-primary/40"
                   />
-                </div>
+                </Field>
 
-                <button
+                <Button
                   onClick={() => handleSubmit(showSubmitModal)}
                   disabled={actionLoading || !submissionUrl}
-                  className="btn btn-primary w-full"
+                  className="w-full"
                 >
                   {actionLoading ? 'Sending…' : 'Send for review'}
-                </button>
+                </Button>
               </div>
             </ModalFrame>
         )}
@@ -590,7 +587,7 @@ export default function EarningTasks() {
                           <PlatformLogoCircle platform={(acct.platform as LegacyPlatformKey)} size={32} iconSize={16} />
                           <div className="flex-1 min-w-0">
                             <p className="font-bold text-text-primary text-xs">{platform?.label || acct.platform}</p>
-                            <p className="text-[10px] text-text-secondary truncate">{acct.handle || acct.url}</p>
+                            <p className="text-xs text-text-secondary truncate">{acct.handle || acct.url}</p>
                           </div>
                           <button aria-label="Delete"
                             onClick={() => removeSocialAccount(i)}
@@ -607,7 +604,7 @@ export default function EarningTasks() {
 
               <div className="space-y-4">
                 <div>
-                  <label className="block text-xs font-bold text-text-secondary mb-2">Platform *</label>
+                  <label className="field-label">Platform *</label>
                   <div className="grid grid-cols-3 gap-2">
                     {LINK_PLATFORMS.map(p => {
                       const isSelected = newSocialAccount.platform === p.key;
@@ -629,44 +626,41 @@ export default function EarningTasks() {
                   </div>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-bold text-text-secondary mb-1.5">Handle / Username</label>
-                  <input aria-label="Handle / Username"
+                <Field label="Handle / Username">
+                  <Input aria-label="Handle / Username"
                     type="text"
                     value={newSocialAccount.handle}
                     onChange={e => setNewSocialAccount(p => ({ ...p, handle: e.target.value }))}
                     placeholder="@yourhandle"
-                    className="w-full px-4 py-2.5 bg-bg-secondary border border-glass-border rounded-xl text-sm text-text-primary placeholder:text-text-secondary/50 focus:outline-none focus:ring-2 focus:ring-accent-primary/40"
                   />
-                </div>
+                </Field>
 
                 <div>
-                  <label className="block text-xs font-bold text-text-secondary mb-1.5">Profile URL *</label>
-                  <input aria-label="Profile URL"
+                  <label htmlFor="earning-tasks-profile-url" className="field-label">Profile URL *</label>
+                  <Input id="earning-tasks-profile-url" aria-label="Profile URL"
                     type="url"
                     value={newSocialAccount.url}
                     onChange={e => setNewSocialAccount(p => ({ ...p, url: e.target.value }))}
                     placeholder={`${LINK_PLATFORMS.find(p => p.key === newSocialAccount.platform)?.urlPattern || 'https://'}yourprofile`}
-                    className="w-full px-4 py-2.5 bg-bg-secondary border border-glass-border rounded-xl text-sm text-text-primary placeholder:text-text-secondary/50 focus:outline-none focus:ring-2 focus:ring-accent-primary/40"
                   />
                 </div>
 
-                <button
+                <Button
                   onClick={addSocialAccount}
                   disabled={!newSocialAccount.platform || !newSocialAccount.url}
-                  className="w-full py-2.5 bg-bg-secondary border border-glass-border text-text-primary rounded-xl font-bold text-sm active:scale-[0.98] transition-all disabled:opacity-40 flex items-center justify-center gap-2"
+                  variant="secondary" className="w-full"
                 >
                   <Plus size={16} /> Add Account
-                </button>
+                </Button>
 
-                <button
+                <Button
                   onClick={saveInfluencerAccounts}
                   disabled={linkSaving || linkedAccounts.length === 0}
-                  className="w-full py-3 bg-accent-primary text-white rounded-xl font-bold text-sm active:scale-[0.98] transition-all disabled:opacity-50 flex items-center justify-center gap-2 shadow-lg shadow-accent-primary/20"
+                  className="w-full"
                 >
                   {linkSaving ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle size={16} />}
                   {linkSaving ? 'Saving...' : role === 'influencer' ? `Save Accounts (${linkedAccounts.length} linked)` : `Start as a creator (${linkedAccounts.length} linked)`}
-                </button>
+                </Button>
               </div>
             </ModalFrame>
         )}

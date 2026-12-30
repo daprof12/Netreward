@@ -21,7 +21,7 @@ export default function PaymentDocs() {
             <Text accessibilityRole="header" style={{ fontSize: 18, fontWeight: 'bold', color: c.textPrimary }}>{title}</Text>
             {parts.map((x, i) => 'code' in x ? (
               <View key={i} style={{ borderRadius: 20, backgroundColor: '#0f172a' }}>
-                <ScrollView horizontal contentContainerStyle={{ padding: 16, paddingRight: 56 }}><Text selectable style={{ fontFamily: 'monospace', fontSize: 11, lineHeight: 17, color: '#d1d5db' }}>{x.code}</Text></ScrollView>
+                <ScrollView horizontal contentContainerStyle={{ padding: 16, paddingRight: 56 }}><Text selectable style={{ fontFamily: 'monospace', fontSize: 12, lineHeight: 17, color: '#d1d5db' }}>{x.code}</Text></ScrollView>
                 <View style={{ position: 'absolute', top: 6, right: 6 }}><RoundButton icon={Copy} label="Copy" size={36} color="#d1d5db" bg="#1e293b" onPress={() => { void Clipboard.setStringAsync(x.code); showToast('Copied', 'success'); }} /></View>
               </View>
             ) : 'warning' in x ? <Text key={i} style={{ fontSize: 14, lineHeight: 21, color: c.amber, padding: 12, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(245,158,11,0.2)', backgroundColor: 'rgba(245,158,11,0.1)' }}>{words(x.warning)}</Text>

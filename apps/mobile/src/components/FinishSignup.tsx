@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import CountrySelect from '@/components/CountrySelect';
 import NrtLoader from '@/components/ui/NrtLoader';
@@ -7,6 +8,7 @@ import { forgetSignupChoices, signupChoices } from '@/lib/socialLogin';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useThemeColors } from '@/theme';
+import { Button, Input } from '@/components/ui/Kit';
 
 const TYPES = [
   ['user', 'Personal', 'Earn NRT for the internet you use'],
@@ -60,8 +62,8 @@ export default function FinishSignup({ onDone }: { onDone: () => void }) {
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={styles.title} accessibilityRole="header">Finish your account</Text>
         <Text style={styles.text}>You are signed in as {user?.email}. Three answers and you are ready.</Text>
-        <TextInput style={styles.input} value={name} onChangeText={setName} maxLength={40} accessibilityLabel="Display name"
-          placeholder="Display name (others can see it)" placeholderTextColor={colors.textTertiary} />
+        <Input value={name} onChangeText={setName} maxLength={40} accessibilityLabel="Display name"
+          placeholder="Display name (others can see it)" />
         <CountrySelect value={country} onChange={setCountry} placeholder="Select your country" />
         <Text style={styles.label}>Account type</Text>
         {TYPES.map(([id, label, text]) => (
@@ -75,9 +77,7 @@ export default function FinishSignup({ onDone }: { onDone: () => void }) {
           </Pressable>
         ))}
         {!!problem && <Text style={styles.problem} accessibilityRole="alert">{problem}</Text>}
-        <Pressable style={styles.button} disabled={saving} onPress={save} accessibilityRole="button">
-          {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Continue</Text>}
-        </Pressable>
+        <Button busy={saving} onPress={save}>Continue</Button>
         <Pressable onPress={() => void signOut()} accessibilityRole="button" style={{ padding: 12 }}>
           <Text style={[styles.text, { marginBottom: 0 }]}>Use another account</Text>
         </Pressable>

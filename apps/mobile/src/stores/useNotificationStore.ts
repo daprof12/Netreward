@@ -75,14 +75,15 @@ export const useNotificationStore = create<NotificationStore>((set, get) => ({
 
   markAllAsRead: async () => {
     const { notifications } = get();
-    const unreadIds = notifications.filter(n => !n.is_read).map(n => n.id);
-    if (unreadIds.length === 0) return;
+    const userId = notifications.find(n => !n.is_read)?.user_id;
+    if (!userId) return;
 
     try {
       const { error } = await supabase
         .from('notifications')
         .update({ is_read: true })
-        .in('id', unreadIds);
+        .eq('user_id', userId) // a list of ids makes the address too long for the server
+        .eq('is_read', false);
 
       if (error) throw error;
 

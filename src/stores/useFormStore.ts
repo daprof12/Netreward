@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import { customStorage } from '@/lib/storage';
 
 interface FormDrafts {
   campaign: {
@@ -88,6 +89,7 @@ export const useFormStore = create<FormStore>()(
     }),
     {
       name: 'nrt-form-drafts',
+      storage: createJSONStorage(() => customStorage),
     }
   )
 );

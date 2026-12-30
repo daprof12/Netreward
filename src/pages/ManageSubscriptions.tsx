@@ -10,6 +10,7 @@ import { confirmAction } from '@/lib/confirm';
 import { Skeleton } from '@/components/ui/skeleton';
 import EmptyState from '@/components/ui/EmptyState';
 import NrtAmount from '@/components/ui/NrtAmount';
+import { Button } from '@/components/ui/Button';
 
 const TONE = { good: 'bg-green-500/10 text-green-500', warn: 'bg-orange-500/10 text-orange-500', off: 'bg-bg-secondary text-text-secondary' };
 const day = (d: string) => new Date(d).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
@@ -94,8 +95,8 @@ export default function ManageSubscriptions() {
                     {view === 'mine' && (
                       <div className="flex gap-3">
                         <Link to={`/transactions?merchant=${s.merchant_id}`} className="btn btn-secondary flex-1"><History size={16} /> Payments</Link>
-                        {renews ? <button disabled={busy === s.id} onClick={() => run(s, true)} className="btn btn-secondary flex-1 text-red-500">Cancel</button>
-                          : s.session_id && <button disabled={busy === s.id} onClick={() => run(s, false)} className="btn btn-primary flex-1">Resume</button>}
+                        {renews ? <Button disabled={busy === s.id} onClick={() => run(s, true)} variant="secondary" className="flex-1 text-red-500">Cancel</Button>
+                          : s.session_id && <Button disabled={busy === s.id} onClick={() => run(s, false)} className="flex-1">Resume</Button>}
                       </div>
                     )}
                   </motion.li>

@@ -1,4 +1,6 @@
+import './lib/errors.ts'; // first, so it also sees errors while it starts
 import { socialSignIn } from './lib/socialSignIn.js';
+import { checkDevice } from './lib/deviceCheck.js';
 
 // NetReward Background Service Worker
 // Handles: telemetry metering, badge updates, alarm-based flushing
@@ -193,6 +195,14 @@ async function flushTelemetry() {
     if (!token) {
       console.log('[NetReward] User not logged in, keeping telemetry for later');
       return;
+    }
+
+    const before = await getFingerprint();
+    const device = await checkDevice({ url: SUPABASE_URL, key: SUPABASE_KEY, token, device: before });
+    if (!device) return;
+    if (device !== before) {
+      deviceFingerprint = device;
+      queue = queue.map(e => ({ ...e, device_id: device }));
     }
 
     const response = await fetch(TRACKING_ENDPOINT, {

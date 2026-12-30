@@ -8,16 +8,17 @@ import { usePageTitle } from '@/hooks/usePageTitle';
 import { AREA_LABEL, hasEveryArea } from '@/lib/adminAreas';
 import { makeAvatar } from '@/lib/avatar';
 import { confirmAction } from '@/lib/confirm';
-import { supabase } from '@/lib/supabase';
+import { supabase, wrongPassword } from '@/lib/supabase';
 import { useAdminAccess } from '@/stores/useAdminAccess';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useThemeStore } from '@/stores/useThemeStore';
 import { useToastStore } from '@/stores/useToastStore';
+import { MyAuthenticators } from '@/components/admin/SecondStep';
 
 const card = 'bg-bg-card border border-glass-border rounded-2xl';
-const input = 'w-full min-h-11 bg-bg-secondary border border-glass-border rounded-xl px-3.5 text-sm outline-none focus:border-accent-primary';
+const input = 'field';
 const label = 'block text-xs font-bold text-text-secondary mb-1.5';
-const soft = 'inline-flex items-center justify-center gap-2 min-h-11 px-4 rounded-xl border border-glass-border bg-bg-secondary text-sm font-bold hover:bg-glass-border disabled:opacity-50';
+const soft = 'btn btn-secondary';
 const strong = 'inline-flex items-center justify-center gap-2 min-h-11 px-5 rounded-xl bg-accent-primary text-white text-sm font-bold disabled:opacity-50';
 const day = (d?: string) => (d ? new Date(d).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Unknown');
 const words = (e: unknown, fallback: string) => (e as { message?: string })?.message || fallback;
@@ -86,7 +87,7 @@ export default function AdminProfile() {
     setBusy('password'); setPwError('');
     try {
       if (hasPassword) {
-        const { error } = await supabase.auth.signInWithPassword({ email: user!.email!, password: pw.now });
+        const error = await wrongPassword(user!.email!, pw.now);
         if (error) return setPwError(/invalid/i.test(error.message) ? 'Your current password is not right.' : error.message);
       }
       const { error } = await supabase.auth.updateUser({ password: pw.next });
@@ -167,6 +168,8 @@ export default function AdminProfile() {
           <button className={strong} disabled={!!busy || !pw.next || !pw.again}>{busy === 'password' && <Loader2 size={16} className="animate-spin" />}Change password</button>
         </form>
       </div>
+
+      <MyAuthenticators className={`${card} p-5 md:p-6`} />
 
       <section className={`${card} p-5 md:p-6`}>
         <h2 className="font-bold">What you can do</h2>

@@ -1,12 +1,14 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Share } from 'react-native';;
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Share } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';;
 import { useRouter } from 'expo-router';
 import { ChevronLeft, Copy, Share2, AlertTriangle, Check } from 'lucide-react-native';
 import QRCode from 'react-native-qrcode-svg';
 import * as Clipboard from 'expo-clipboard';
 import { useWallet } from '@/hooks/useWallet';
 import { useThemeColors, shadows } from '@/theme';
+import { Button } from '@/components/ui/Kit';
 
 export default function DepositAddressScreen() {
   const router = useRouter();
@@ -83,10 +85,7 @@ export default function DepositAddressScreen() {
             </Pressable>
           </View>
 
-          <Pressable style={styles.shareBtn} onPress={handleShare}>
-            <Share2 size={18} color={colors.textPrimary} />
-            <Text style={styles.shareBtnText}>Share Address</Text>
-          </Pressable>
+          <Button kind="secondary" icon={Share2} onPress={handleShare} style={{ width: '100%' }}>Share Address</Button>
         </View>
 
         {/* Warning Box */}

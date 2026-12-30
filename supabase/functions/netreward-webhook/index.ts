@@ -16,7 +16,7 @@
  *   https://<project-ref>.supabase.co/functions/v1/netreward-webhook
  */
 
-import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
+import { reportFault, serve } from '../_shared/monitor.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { adminKey } from '../_shared/keys.ts';
 
@@ -89,6 +89,7 @@ async function handlePaymentCompleted(
 
   if (!nrtUserId) {
     console.error('[NRT Webhook] payment.completed missing nrt_user_id', event);
+    reportFault('netreward-webhook', 'A completed payment came without a user, so it was not recorded', event?.id);
     return;
   }
 
@@ -101,6 +102,7 @@ async function handlePaymentCompleted(
 
   if (userErr || !user) {
     console.error('[NRT Webhook] Could not resolve nrt_user_id →', nrtUserId);
+    reportFault('netreward-webhook', 'A completed payment names a user that does not exist, so it was not recorded', event?.id);
     return;
   }
 
@@ -118,6 +120,7 @@ async function handlePaymentCompleted(
 
   if (txErr) {
     console.error('[NRT Webhook] Failed to insert transaction:', txErr.message);
+    reportFault('netreward-webhook', `A completed payment was not recorded: ${txErr.message}`, event?.id);
   }
 
   // If it was a subscription payment, upgrade the user tier
@@ -130,6 +133,7 @@ async function handlePaymentCompleted(
 
     if (tierErr) {
       console.error('[NRT Webhook] Failed to update tier:', tierErr.message);
+      reportFault('netreward-webhook', `A paid subscription was not switched on: ${tierErr.message}`, event?.id);
     } else {
       console.log(`[NRT Webhook] User ${user.id} upgraded to tier: ${tier}`);
     }

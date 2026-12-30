@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { supabaseKey, supabaseUrl } from '@/lib/supabase';
 
-/** Which sign-in buttons live supports. A button for a method that is switched off only gives an error, so it is not shown. */
+/** Which sign-in methods the server has switched on. Unknown (null) until it answers. A button for a method that is off only gives an error. */
 export function useSocialSignIn() {
-  const [methods, setMethods] = useState({ google: false, apple: false });
+  const [methods, setMethods] = useState<{ google: boolean; apple: boolean } | null>(null);
   useEffect(() => {
     let active = true;
     fetch(`${supabaseUrl}/auth/v1/settings`, { headers: { apikey: supabaseKey } })

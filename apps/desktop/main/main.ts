@@ -11,12 +11,34 @@ let isQuitting = false;
 let pendingLink: string | null = null;
 const developing = !app.isPackaged && (process.env.NODE_ENV === 'development' || process.argv.includes('--dev'));
 // Started with the computer: only the tray icon, no window.
-const startWithComputer = (on: boolean) => app.setLoginItemSettings({ openAtLogin: on, openAsHidden: true, args: ['--hidden'] });
+const startWithComputer = (on: boolean) => app.setLoginItemSettings({ openAtLogin: on, args: ['--hidden'] });
 
 // Tracking stats (updated by renderer via IPC)
 let trackingStats = { gbTracked: 0, nrtEarned: 0, isActive: true, activeService: '' };
 
 // ── Prevent Multiple Instances & Protocol ─────────────────────────────────────
+// Errors of this program, outside the page. They are kept on disk, because the page that sends them may be gone.
+const errorFile = () => path.join(app.getPath('userData'), 'app-errors.json');
+let lastErrors: { message: string; stack?: string }[] = [];
+function noteError(message: string, stack?: string) {
+  try {
+    lastErrors = [...lastErrors, { message, stack }].slice(-5);
+    fs.writeFileSync(errorFile(), JSON.stringify(lastErrors));
+    setTimeout(sendErrors, 1000);
+  } catch { /* a full disk must not cause the next error */ }
+}
+function sendErrors() {
+  if (!mainWindow || mainWindow.isDestroyed() || mainWindow.webContents.isLoading() || mainWindow.webContents.isCrashed() || !lastErrors.length) return;
+  for (const e of lastErrors) mainWindow.webContents.send('app-error', e);
+  lastErrors = [];
+  fs.rmSync(errorFile(), { force: true });
+}
+// Only listens: Electron still shows its own message.
+process.on('uncaughtExceptionMonitor', (e) => noteError(e?.message ?? String(e), e?.stack));
+process.on('unhandledRejection', (e: any) => { console.error(e); noteError(e?.message ?? String(e), e?.stack); });
+app.on('render-process-gone', (_event, _contents, d) => { if (d.reason !== 'clean-exit' && d.reason !== 'killed') noteError(`The page stopped: ${d.reason}`); });
+app.on('child-process-gone', (_event, d) => { if (d.reason !== 'clean-exit' && d.reason !== 'killed') noteError(`Part of the program stopped: ${d.type}, ${d.reason}`); });
+
 // Register custom protocol for netreward:// URIs
 if (process.defaultApp) {
   if (process.argv.length >= 2) {
@@ -104,6 +126,12 @@ function createWindow() {
     const link = pendingLink ?? process.argv.find(arg => arg.startsWith('netreward://'));
     pendingLink = null;
     if (link) handleProtocolUrl(link);
+  });
+
+  // What went wrong now or the last time, once the page can listen
+  mainWindow.webContents.on('did-finish-load', () => {
+    try { if (!lastErrors.length) lastErrors = JSON.parse(fs.readFileSync(errorFile(), 'utf8')); } catch { /* there were none */ }
+    sendErrors();
   });
 
   // Load the Vite dev server or built files

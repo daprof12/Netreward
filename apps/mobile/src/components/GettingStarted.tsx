@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
 import { Check, ChevronRight, X } from 'lucide-react-native';
-import { useGettingStarted } from '@/hooks/useGettingStarted';
+import { endStart, startIsOver, useGettingStarted } from '@/hooks/useGettingStarted';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useThemeColors, shadows } from '@/theme';
 
@@ -12,14 +13,17 @@ export default function GettingStarted({ seller }: { seller?: Parameters<typeof 
   const colors = useThemeColors();
   const styles = createStyles(colors);
   const router = useRouter();
-  const userId = useAuthStore((s) => s.user?.id);
-  const key = `nrt_start_closed_${userId}_${seller?.role ?? 'user'}`;
-  const [closed, setClosed] = useState(true);
+  const user = useAuthStore((s) => s.user), role = seller?.role ?? 'user';
+  const key = `nrt_start_closed_${user?.id}_${role}`;
+  const [closed, setClosed] = useState<boolean | null>(null); // null: not read yet
   const steps = useGettingStarted(seller);
 
   useEffect(() => { AsyncStorage.getItem(key).then((v) => setClosed(v === '1')).catch(() => setClosed(false)); }, [key]);
 
-  if (closed || !steps) return null;
+  const over = startIsOver(user, role), finished = !!steps?.length && steps.every((s) => s.done);
+  useEffect(() => { if ((finished || closed) && !over) void endStart(role).catch(() => {}); }, [finished, closed, over, role]);
+
+  if (over || closed !== false || !steps) return null;
   const done = steps.filter((s) => s.done).length;
   if (done === steps.length) return null;
   const next = steps.findIndex((s) => !s.done);

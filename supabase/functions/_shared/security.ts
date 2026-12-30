@@ -18,11 +18,25 @@ export async function requireUser(req: Request, db: any) {
   return data.user;
 }
 
-/** An admin whose role includes this area. Needs security-fixes/31_admin_role_limits.sql; without it nobody passes. */
+/** Whether this sign-in included the second step. Only for a token that requireUser has already checked. */
+function usedSecondStep(req: Request) {
+  try {
+    const part = (req.headers.get('Authorization') ?? '').split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(atob(part.padEnd(Math.ceil(part.length / 4) * 4, '='))).aal === 'aal2';
+  } catch {
+    return false;
+  }
+}
+
+/** An admin whose role includes this area, and who entered the code if they have a second step. Needs security-fixes/31 and 47; without them nobody passes. */
 export async function requireAdmin(req: Request, db: any, area: string) {
   const user = await requireUser(req, db);
   const { data, error } = await db.rpc('admin_has_area', { p_user: user.id, p_areas: [area] });
   if (error || data !== true) throw new Error('Your admin role does not include this area');
+  if (!usedSecondStep(req)) {
+    const step = await db.rpc('admin_has_second_step', { p_user: user.id });
+    if (step.error || step.data !== false) throw new Error('Enter your sign-in code first');
+  }
   return user;
 }
 

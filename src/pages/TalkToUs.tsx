@@ -4,9 +4,10 @@ import { CheckCircle2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { rememberCode, rememberedCode } from '@/lib/cameFrom';
+import { Button } from '@/components/ui/Button';
 
 const rpc = async (n: string, a: object): Promise<{ data: any; error: { message: string } | null }> => (supabase as any).rpc(n, a);
-const input = 'w-full min-h-12 bg-bg-primary border border-glass-border rounded-xl px-4 py-2.5 outline-none focus:border-accent-primary', label = 'block text-sm font-bold mb-1.5';
+const input = 'field', label = 'block text-sm font-bold mb-1.5';
 function Shell({ children }: { children: React.ReactNode }) { return <div className="min-h-dvh bg-bg-primary text-text-primary"><header className="max-w-5xl mx-auto px-5 h-20 flex items-center"><Link to="/" className="flex items-center gap-2.5 font-black text-lg"><img src="/nrt-logo.svg" alt="" className="w-9 h-9" onError={(e) => { e.currentTarget.style.display = 'none'; }} />NetReward</Link></header>{children}</div>; }
 
 const KINDS: [string, string][] = [['service', 'I run an app, a game or a streaming service'], ['provider', 'I am an internet provider'], ['store', 'I have a store'], ['creator', 'I make posts or videos'], ['member', 'I want to earn as a member']];
@@ -23,7 +24,7 @@ export default function TalkToUs() {
         <div><label className={label} htmlFor="m">What would you like to do?</label><textarea id="m" rows={4} maxLength={2000} className={input} value={f.message} onChange={(e) => set({ message: e.target.value })} /></div>
         <div className="hidden" aria-hidden="true"><label>Website<input tabIndex={-1} autoComplete="off" value={f.website} onChange={(e) => set({ website: e.target.value })} /></label></div>
         <div className="space-y-2"><label className="flex gap-3 items-start text-sm"><input type="checkbox" className="w-5 h-5 mt-0.5 shrink-0" checked={f.emailOk} onChange={(e) => set({ emailOk: e.target.checked })} />Send me news and offers by email. I can stop them at any time.</label>{f.phone.trim() && <label className="flex gap-3 items-start text-sm"><input type="checkbox" className="w-5 h-5 mt-0.5 shrink-0" checked={f.callOk} onChange={(e) => set({ callOk: e.target.checked })} />You may call me about this.</label>}</div>
-        {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}<button className="btn btn-primary w-full min-h-12 text-base" disabled={state === 'busy'}>{state === 'busy' ? 'Sending…' : 'Send'}</button><p className="text-xs text-text-secondary">We use what you write here only to answer you. The price of NRT can go up and down.</p></form>}</main></Shell>;
+        {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}<Button className="w-full" disabled={state === 'busy'}>{state === 'busy' ? 'Sending…' : 'Send'}</Button><p className="text-xs text-text-secondary">We use what you write here only to answer you. The price of NRT can go up and down.</p></form>}</main></Shell>;
 }
 /** A tracked link: counts the visit and goes on. */
 export function GoTo() {
@@ -34,5 +35,5 @@ export function GoTo() {
 /** The link under every email. A button, because some mail programs open every link by themselves. */
 export function Unsubscribe() {
   usePageTitle('Stop emails'); const { token = '' } = useParams(), [state, setState] = useState<'' | 'busy' | 'done' | 'bad'>('');
-  return <Shell><main className="max-w-md mx-auto px-5 pt-16 text-center"><h1 className="text-3xl font-black">{state === 'done' ? 'You get no more messages' : 'Stop messages from NetReward?'}</h1><p className="mt-3 text-text-secondary">{state === 'done' ? 'We will not write or call again. Messages about your own account still reach you.' : 'This ends news and offers by email, SMS and phone.'}</p>{state === 'bad' && <p role="alert" className="mt-3 text-red-600 dark:text-red-400">This link does not work. Open the link in our newest email.</p>}{state !== 'done' && <button className="btn btn-primary mt-6 min-h-12" disabled={state === 'busy'} onClick={async () => { setState('busy'); const r = await rpc('crm_unsubscribe', { p_token: token }).catch(() => null); setState(r?.data ? 'done' : 'bad'); }}>Yes, stop them</button>}</main></Shell>;
+  return <Shell><main className="max-w-md mx-auto px-5 pt-16 text-center"><h1 className="text-3xl font-black">{state === 'done' ? 'You get no more messages' : 'Stop messages from NetReward?'}</h1><p className="mt-3 text-text-secondary">{state === 'done' ? 'We will not write or call again. Messages about your own account still reach you.' : 'This ends news and offers by email, SMS and phone.'}</p>{state === 'bad' && <p role="alert" className="mt-3 text-red-600 dark:text-red-400">This link does not work. Open the link in our newest email.</p>}{state !== 'done' && <Button className="mt-6" disabled={state === 'busy'} onClick={async () => { setState('busy'); const r = await rpc('crm_unsubscribe', { p_token: token }).catch(() => null); setState(r?.data ? 'done' : 'bad'); }}>Yes, stop them</Button>}</main></Shell>;
 }

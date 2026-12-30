@@ -11,6 +11,8 @@ import * as z from 'zod';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { useWalletStore } from '@/stores/useWalletStore';
 import { TopUpModal } from '@/components/ui/TopUpModal';
+import { Button } from '@/components/ui/Button';
+import { Field, Input } from '@/components/ui/Field';
 
 const CATEGORIES = ['Telecommunication', 'Satellite', 'Fiber', 'Mobile Network', 'Broadband', 'Other'];
 
@@ -122,7 +124,7 @@ export default function CreateNetwork() {
             initial={{ opacity: 0, scale: 0.5 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.5 }}
-            className="flex items-center gap-1 text-[8px] font-bold text-emerald-500 bg-emerald-500/10 px-1.5 py-0.5 rounded-full"
+            className="flex items-center gap-1 text-xs font-bold text-emerald-500 bg-emerald-500/10 px-1.5 py-0.5 rounded-full"
           >
             <Check size={8} strokeWidth={3} /> Copied
           </motion.div>
@@ -189,7 +191,7 @@ export default function CreateNetwork() {
                 ) : (
                   <>
                     <ImageIcon size={28} className="mb-1" />
-                    <span className="text-[10px] font-bold uppercase tracking-wider">Logo</span>
+                    <span className="text-xs font-bold uppercase tracking-wider">Logo</span>
                   </>
                 )}
               </div>
@@ -198,8 +200,8 @@ export default function CreateNetwork() {
             {/* Basic Info */}
             <div className="space-y-4">
               <div>
-                <label className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-2 block">Network Name *</label>
-                <input aria-label="Network Name" 
+                <label htmlFor="create-network-network-name" className="field-label">Network Name *</label>
+                <input id="create-network-network-name" aria-label="Network Name" 
                   type="text" 
                   value={name}
                   onChange={e => setName(e.target.value)}
@@ -211,7 +213,7 @@ export default function CreateNetwork() {
 
               {/* Category Dropdown */}
               <div className="relative">
-                <label className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-2 block">Category</label>
+                <label className="field-label">Category</label>
                 <div role="button" tabIndex={0} onKeyDown={pressOnKey} 
                   onClick={() => setShowCategoryDropdown(!showCategoryDropdown)}
                   className={`w-full bg-bg-secondary border ${errors.category ? 'border-red-500' : 'border-glass-border'} rounded-xl px-4 py-3.5 text-sm text-text-primary flex justify-between items-center cursor-pointer font-medium hover:border-glass-border-hover transition-colors`}
@@ -251,7 +253,7 @@ export default function CreateNetwork() {
 
               {/* Location Search */}
               <div className="relative">
-                <label className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-2 block">Location *</label>
+                <label className="field-label">Location *</label>
                 <LocationSearch
                   value={country}
                   onChange={(val) => setCountry(val)}
@@ -263,11 +265,11 @@ export default function CreateNetwork() {
 
               {/* Signal Strength Slider */}
               <div>
-                <label className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-2 block">
+                <label htmlFor="create-network-signal-strength" className="field-label">
                   <span className="flex items-center gap-1.5"><Signal size={14} /> Signal Strength</span>
                 </label>
                 <div className="flex items-center gap-4">
-                  <input aria-label="Signal Strength" 
+                  <input id="create-network-signal-strength" aria-label="Signal Strength" 
                     type="range" 
                     min="0" 
                     max="100" 
@@ -279,25 +281,21 @@ export default function CreateNetwork() {
                     signalStrength >= 75 ? 'text-green-500' : signalStrength >= 40 ? 'text-amber-500' : 'text-red-500'
                   }`}>{signalStrength}%</span>
                 </div>
-                <div className="flex justify-between text-[10px] text-text-secondary mt-1">
+                <div className="flex justify-between text-xs text-text-secondary mt-1">
                   <span>Weak</span>
                   <span>Strong</span>
                 </div>
               </div>
 
               {/* Coverage */}
-              <div>
-                <label className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-2 block">
-                  <span className="flex items-center gap-1.5"><Globe size={14} /> Coverage Regions</span>
-                </label>
-                <input aria-label="Coverage Regions" 
+              <Field label={<><span className="flex items-center gap-1.5"><Globe size={14} /> Coverage Regions</span></>}>
+                <Input aria-label="Coverage Regions" 
                   type="text" 
                   value={coverage}
                   onChange={e => setCoverage(e.target.value)}
                   placeholder="e.g. North America, Europe, Asia-Pacific"
-                  className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-3.5 text-sm text-text-primary focus:outline-none focus:border-accent-primary transition-colors placeholder:text-text-secondary/50 font-medium"
                 />
-              </div>
+              </Field>
             </div>
 
             {/* Technical Details (collapsed section) */}
@@ -308,8 +306,8 @@ export default function CreateNetwork() {
               
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-1.5 block">ASN</label>
-                  <input aria-label="ASN" 
+                  <label htmlFor="create-network-asn" className="field-label">ASN</label>
+                  <input id="create-network-asn" aria-label="ASN" 
                     type="text" 
                     value={asn}
                     onChange={e => setAsn(e.target.value)}
@@ -319,8 +317,8 @@ export default function CreateNetwork() {
                   {errors.asn && <p className="text-red-500 text-xs mt-1 flex items-center gap-1"><AlertCircle size={12} /> {errors.asn}</p>}
                 </div>
                 <div>
-                  <label className="text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-1.5 block">Handshake URL</label>
-                  <input aria-label="Handshake URL" 
+                  <label htmlFor="create-network-handshake-url" className="field-label">Handshake URL</label>
+                  <input id="create-network-handshake-url" aria-label="Handshake URL" 
                     type="text" 
                     value={handshakeUrl}
                     onChange={e => setHandshakeUrl(e.target.value)}
@@ -332,8 +330,8 @@ export default function CreateNetwork() {
               </div>
               
               <div>
-                <label className="text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-1.5 block">IP Ranges (CIDR blocks, one per line)</label>
-                <textarea aria-label="IP Ranges (CIDR blocks, one per line)" 
+                <label htmlFor="create-network-ip-ranges-cidr-blocks-one-per-lin" className="field-label">IP Ranges (CIDR blocks, one per line)</label>
+                <textarea id="create-network-ip-ranges-cidr-blocks-one-per-lin" aria-label="IP Ranges (CIDR blocks, one per line)" 
                   value={ipRanges}
                   onChange={e => setIpRanges(e.target.value)}
                   placeholder={"197.210.0.0/16\n102.89.0.0/16"}
@@ -346,13 +344,13 @@ export default function CreateNetwork() {
             </div>
 
             <div className="pt-6">
-              <button
+              <Button
                 onClick={handleContinue}
                 disabled={!canContinue}
-                className="w-full flex items-center justify-center gap-2 bg-accent-primary text-primary-foreground font-bold text-sm py-4 rounded-xl disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-accent-primary/20 active:scale-95 transition-all"
+                className="w-full"
               >
                 Continue <ArrowRight size={18} />
-              </button>
+              </Button>
             </div>
           </motion.div>
         )}
@@ -396,23 +394,23 @@ export default function CreateNetwork() {
             <div className="w-full max-w-sm space-y-3 text-left">
               <div className="glass p-4 rounded-xl border border-glass-border">
                 <div className="flex items-center justify-between mb-1">
-                  <label className="text-[10px] font-bold text-text-secondary uppercase tracking-wider flex items-center gap-1"><Key size={12} /> API Key</label>
+                  <label className="field-label flex items-center gap-1 !mb-0"><Key size={12} /> API Key</label>
                   <CopyButton text={generatedApiKey} id="api-key" />
                 </div>
                 <p className="text-xs font-mono text-text-primary break-all bg-bg-secondary rounded-lg px-3 py-2">{generatedApiKey}</p>
               </div>
               <div className="flex items-start gap-2 bg-amber-500/10 border border-amber-500/20 rounded-xl px-3 py-3 mt-2">
                 <Signal size={14} className="text-amber-500 mt-0.5 shrink-0" />
-                <p className="text-[11px] text-text-secondary leading-relaxed">To report usage, open Edit Network and create a signing secret.</p>
+                <p className="text-xs text-text-secondary leading-relaxed">To report usage, open Edit Network and create a signing secret.</p>
               </div>
             </div>
 
-            <button
+            <Button
               onClick={handleFinish}
-              className="w-full max-w-sm mt-8 flex items-center justify-center bg-bg-secondary text-text-primary font-bold text-sm py-4 rounded-xl shadow-lg active:scale-95 transition-all"
+              variant="secondary" className="w-full max-w-sm mt-8"
             >
               Back to Dashboard
-            </button>
+            </Button>
           </motion.div>
         )}
       </AnimatePresence>

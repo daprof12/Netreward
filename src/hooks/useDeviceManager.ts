@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
+import { buildDeviceName, detectDeviceType, detectOS, deviceChecks, newId, onScreen, savedDeviceId, saveDeviceId, serverPlace, type DeviceKind } from '@/lib/platform';
 import { useAuthStore } from '@/stores/useAuthStore';
 
 interface DeviceInfo {
   name: string;
-  type: 'phone' | 'laptop' | 'tablet' | 'desktop' | 'other';
+  type: DeviceKind;
   os: string;
   ip: string;
   country: string;
@@ -32,69 +33,25 @@ if (typeof window !== 'undefined') {
   };
 }
 
-// ── Device & OS detection ───────────────────────────────────────────────────
-
-function detectDeviceType(): DeviceInfo['type'] {
-  const ua = navigator.userAgent;
-
-  // Modern browsers: navigator.userAgentData (Chrome 90+, Edge 90+)
-  const uaData = (navigator as any).userAgentData;
-  if (uaData?.mobile === true) return 'phone';
-  if (uaData?.mobile === false && !uaData?.platform?.toLowerCase().includes('mobile')) {
-    // Could still be tablet — fall through to UA check
-  }
-
-  // iPad iOS 13+ reports as desktop — use pointer coarseness + screen ratio
-  const isTouchDevice = navigator.maxTouchPoints > 1;
-  const isLargeScreen = Math.min(window.screen.width, window.screen.height) >= 768;
-
-  if (/ipad/i.test(ua)) return 'tablet';
-  if (isTouchDevice && isLargeScreen && /macintosh/i.test(ua)) return 'tablet'; // iPad 13+
-  if (/tablet|playbook|silk/i.test(ua)) return 'tablet';
-  if (isTouchDevice && !isLargeScreen) return 'phone';
-  if (/mobile|iphone|ipod|android.*mobile|windows phone|blackberry|opera mini/i.test(ua)) return 'phone';
-  if (/android/i.test(ua) && !/tablet/i.test(ua)) {
-    // Android without "tablet" in UA — check screen size
-    return isLargeScreen ? 'tablet' : 'phone';
-  }
-
-  return 'laptop';
-}
-
-function detectOS(): string {
-  const ua = navigator.userAgent;
-  const platform = (navigator as any).userAgentData?.platform || navigator.platform || '';
-
-  if (/iPhone|iPad|iPod/.test(ua) || /^iP/.test(platform)) return 'iOS';
-  if (/Android/.test(ua)) return 'Android';
-  if (/Win/.test(platform) || /Win/.test(ua)) return 'Windows';
-  if (/Mac/.test(platform) || /Macintosh/.test(ua)) return 'macOS';
-  if (/Linux/.test(platform) || /Linux/.test(ua)) return 'Linux';
-  if (/CrOS/.test(ua)) return 'ChromeOS';
-  return 'Unknown OS';
-}
-
-function buildDeviceName(os: string, type: DeviceInfo['type']): string {
-  const typeName = { phone: 'Phone', tablet: 'Tablet', laptop: 'Laptop', desktop: 'Desktop', other: 'Device' }[type];
-  // Try to get brand from UA
-  const ua = navigator.userAgent;
-  if (/iPhone/.test(ua)) return 'iPhone';
-  if (/iPad/.test(ua)) return 'iPad';
-  const samsungMatch = ua.match(/SM-[A-Z0-9]+/);
-  if (samsungMatch) return `Samsung ${samsungMatch[0]}`;
-  const pixelMatch = ua.match(/Pixel [0-9a-zA-Z ]+/);
-  if (pixelMatch) return pixelMatch[0].trim();
-  return `${os} ${typeName}`;
-}
-
 // ── Geo / ISP detection with fallback chain ─────────────────────────────────
 
+/** fetch that gives up after some time. Not every phone knows AbortSignal.timeout. */
+function ask(url: string, ms: number) {
+  const stop = new AbortController();
+  setTimeout(() => stop.abort(), ms);
+  return fetch(url, { signal: stop.signal });
+}
+
 async function getGeoData(): Promise<{ ip: string; country: string; isp: string }> {
-  // 1. Try Supabase Edge Function (most accurate, uses server-side IP)
-  // Removed get-location invocation because it fails locally due to missing deployment.
+  // 1. Our own server, where the app uses it
+  try {
+    const place = await serverPlace();
+    if (place) return place;
+  } catch { /* ignore */ }
+
   // 2. ipapi.co — works on most networks
   try {
-    const res = await fetch('https://ipapi.co/json/', { signal: AbortSignal.timeout(5000) });
+    const res = await ask('https://ipapi.co/json/', 5000);
     if (res.ok) {
       const d = await res.json();
       if (d.ip && !d.error) {
@@ -109,9 +66,7 @@ async function getGeoData(): Promise<{ ip: string; country: string; isp: string 
 
   // 3. ip-api.com — free, works well on mobile (HTTP, but we use HTTPS proxy)
   try {
-    const res = await fetch('https://ip-api.com/json/?fields=status,message,country,org,query', {
-      signal: AbortSignal.timeout(5000),
-    });
+    const res = await ask('https://ip-api.com/json/?fields=status,message,country,org,query', 5000);
     if (res.ok) {
       const d = await res.json();
       if (d.status === 'success') {
@@ -126,7 +81,7 @@ async function getGeoData(): Promise<{ ip: string; country: string; isp: string 
 
   // 4. ipinfo.io — fallback
   try {
-    const res = await fetch('https://ipinfo.io/json', { signal: AbortSignal.timeout(5000) });
+    const res = await ask('https://ipinfo.io/json', 5000);
     if (res.ok) {
       const d = await res.json();
       return {
@@ -139,7 +94,7 @@ async function getGeoData(): Promise<{ ip: string; country: string; isp: string 
 
   // 5. Last resort — just get the IP
   try {
-    const res = await fetch('https://api.ipify.org?format=json', { signal: AbortSignal.timeout(4000) });
+    const res = await ask('https://api.ipify.org?format=json', 4000);
     if (res.ok) {
       const d = await res.json();
       return { ip: d.ip || '0.0.0.0', country: 'Unknown', isp: 'Unknown ISP' };
@@ -147,6 +102,12 @@ async function getGeoData(): Promise<{ ip: string; country: string; isp: string 
   } catch { /* ignore */ }
 
   return { ip: '0.0.0.0', country: 'Unknown', isp: 'Unknown ISP' };
+}
+
+/** Tells the server whether this is a real device. The server decides what to do with it. */
+export async function checkInDevice(deviceId: string) {
+  const { error } = await supabase.rpc('check_in_device', { p_device_id: deviceId, p_checks: await deviceChecks() });
+  if (error) console.warn('Device check:', error.message);
 }
 
 // ── Hook ─────────────────────────────────────────────────────────────────────
@@ -204,10 +165,10 @@ export function useDeviceManager() {
         } catch { /* ignore RLS errors */ }
 
         // 4. Persistent hardware fingerprint
-        let fingerprint = localStorage.getItem('nrt_device_fingerprint');
+        let fingerprint = await savedDeviceId();
         if (!fingerprint) {
-          fingerprint = crypto.randomUUID();
-          localStorage.setItem('nrt_device_fingerprint', fingerprint);
+          fingerprint = newId();
+          await saveDeviceId(fingerprint);
         }
 
         // 5. Check device linkage in DB
@@ -240,6 +201,7 @@ export function useDeviceManager() {
             isp_name: geoData.isp,
             updated_at: new Date().toISOString(),
           }).eq('id', existingDevice.id);
+          await checkInDevice(existingDevice.id);
         }
 
         registeredUserId = user.id;
@@ -257,25 +219,9 @@ export function useDeviceManager() {
   useEffect(() => {
     if (!currentDevice?.deviceId || !currentDevice?.isLinkedToCurrentUser) return;
 
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'hidden') {
-        supabase.from('devices').update({ status: 'offline' }).eq('id', currentDevice.deviceId).then();
-      } else {
-        supabase.from('devices').update({ status: 'active', updated_at: new Date().toISOString() }).eq('id', currentDevice.deviceId).then();
-      }
-    };
-
-    const handleBeforeUnload = () => {
-      supabase.from('devices').update({ status: 'offline' }).eq('id', currentDevice.deviceId).then();
-    };
-
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    window.addEventListener('beforeunload', handleBeforeUnload);
-
-    return () => {
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.removeEventListener('beforeunload', handleBeforeUnload);
-    };
+    return onScreen((visible) => {
+      supabase.from('devices').update(visible ? { status: 'active', updated_at: new Date().toISOString() } : { status: 'offline' }).eq('id', currentDevice.deviceId).then();
+    });
   }, [currentDevice?.deviceId, currentDevice?.isLinkedToCurrentUser]);
 
   return { currentDevice, isLoading };

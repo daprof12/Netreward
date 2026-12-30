@@ -12,6 +12,9 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import NrtAmount from '@/components/ui/NrtAmount';
 import LeaderboardCard from '@/components/LeaderboardCard';
+import { Loaded } from '@/components/ServerNotice';
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Field';
 
 // ── Social share targets ────────────────────────────────────────────────────
 
@@ -183,8 +186,8 @@ export default function Referral() {
           {/* Condition badge */}
           <div className="inline-flex items-center gap-1.5 bg-white/15 backdrop-blur-sm rounded-full px-3 py-1 relative z-10">
             {condition === 'first_reward'
-              ? <><ShieldCheck size={12} className="text-white" /><span className="text-white text-[10px] font-bold uppercase tracking-wider">First Reward Condition</span></>
-              : <><Zap size={12} className="text-white" /><span className="text-white text-[10px] font-bold uppercase tracking-wider">Instant on Signup</span></>}
+              ? <><ShieldCheck size={12} className="text-white" /><span className="text-white text-xs font-bold uppercase tracking-wider">First Reward Condition</span></>
+              : <><Zap size={12} className="text-white" /><span className="text-white text-xs font-bold uppercase tracking-wider">Instant on Signup</span></>}
           </div>
         </motion.div>
 
@@ -205,8 +208,8 @@ export default function Referral() {
 
         {canUseCode && (
           <div className="glass rounded-xl border border-glass-border p-4 flex gap-2">
-            <input value={friendCode} onChange={e => setFriendCode(e.target.value)} placeholder="Code from a friend, like NR-1A2B3C4D" className="flex-1 min-w-0 bg-bg-secondary rounded-lg px-3 py-2 text-sm" />
-            <button onClick={handleFriendCode} disabled={!friendCode.trim()} className="px-4 py-2 rounded-lg bg-accent-primary text-white text-sm font-bold disabled:opacity-50">Use code</button>
+            <Input value={friendCode} onChange={e => setFriendCode(e.target.value)} placeholder="Code from a friend, like NR-1A2B3C4D" className="flex-1 min-w-0" />
+            <Button onClick={handleFriendCode} disabled={!friendCode.trim()}>Use code</Button>
           </div>
         )}
 
@@ -235,7 +238,7 @@ export default function Referral() {
                       initial={{ opacity: 0, scale: 0.5 }}
                       animate={{ opacity: 1, scale: 1 }}
                       exit={{ opacity: 0, scale: 0.5 }}
-                      className="flex items-center gap-1 text-[10px] font-bold text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-full"
+                      className="flex items-center gap-1 text-xs font-bold text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-full"
                     >
                       <Check size={10} strokeWidth={3} /> Copied
                     </motion.div>
@@ -250,10 +253,10 @@ export default function Referral() {
 
             {/* Action buttons row */}
             <div className="grid grid-cols-2 gap-2">
-              <button
+              <Button
                 id="copy-referral-btn"
                 onClick={handleCopy}
-                className="py-3 bg-bg-secondary text-text-primary font-bold rounded-xl border border-glass-border flex items-center justify-center gap-2 transition-all active:scale-[0.97]"
+                variant="secondary"
               >
                 <AnimatePresence mode="wait">
                   {copied ? (
@@ -274,15 +277,14 @@ export default function Referral() {
                     </motion.span>
                   )}
                 </AnimatePresence>
-              </button>
+              </Button>
 
-              <button
+              <Button
                 id="invite-friends-btn"
                 onClick={handleInvite}
-                className="py-3 bg-accent-primary text-primary-foreground font-bold rounded-xl shadow-lg shadow-accent-primary/20 flex items-center justify-center gap-2 transition-all active:scale-[0.97]"
               >
                 <Share2 size={15} /> Invite Friends
-              </button>
+              </Button>
             </div>
           </div>
         </div>
@@ -313,11 +315,11 @@ export default function Referral() {
           <p className="text-sm font-semibold mb-3">Referred Users</p>
           <div className="glass rounded-xl border border-glass-border divide-y divide-glass-border/50 overflow-hidden">
             {referrals.length === 0 ? (
-              <div className="p-8 text-center">
+              <Loaded of="referrals"><div className="p-8 text-center">
                 <Inbox size={32} className="mx-auto mb-3 text-text-secondary opacity-20" />
                 <p className="text-sm text-text-secondary">No referrals yet</p>
                 <p className="text-xs text-text-secondary mt-1">Share your code to start earning!</p>
-              </div>
+              </div></Loaded>
             ) : (
               referrals.map((ref, i) => {
                 const name = (ref as any).referred_user?.display_name || (ref as any).referred_user?.email?.split('@')[0] || 'User';
@@ -342,7 +344,7 @@ export default function Referral() {
                       <p className="text-sm font-bold text-accent-primary">
                         +<NrtAmount value={ref.reward_nrt} hideUnit className="text-sm font-bold text-accent-primary" /> NRT
                       </p>
-                      <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
+                      <span className={`text-xs font-bold px-1.5 py-0.5 rounded-full ${
                         ref.status === 'active' ? 'bg-emerald-500/10 text-emerald-400' : 'bg-amber-500/10 text-amber-400'
                       }`}>
                         {ref.status}
@@ -387,7 +389,7 @@ export default function Referral() {
                     style={{ color: target.color }}
                   >
                     {target.icon}
-                    <span className="text-[9px] font-semibold text-text-secondary leading-tight text-center">
+                    <span className="text-xs font-semibold text-text-secondary leading-tight text-center">
                       {target.label}
                     </span>
                   </button>
@@ -397,16 +399,16 @@ export default function Referral() {
               {/* Copy link row */}
               <div className="bg-bg-secondary rounded-xl p-3 flex items-center gap-3 border border-glass-border">
                 <div className="flex-1 min-w-0">
-                  <p className="text-[10px] text-text-secondary mb-0.5">Your referral link</p>
+                  <p className="text-xs text-text-secondary mb-0.5">Your referral link</p>
                   <p className="text-xs font-mono text-text-primary truncate">{referralLink}</p>
                 </div>
-                <button
+                <Button
                   id="share-copy-link-btn"
                   onClick={() => { handleCopy(); setShowShareSheet(false); }}
-                  className="shrink-0 flex items-center gap-1.5 px-3 py-2 bg-accent-primary text-primary-foreground text-xs font-bold rounded-lg transition-all active:scale-[0.97]"
+                  className="shrink-0 px-3.5"
                 >
                   <Copy size={12} /> Copy
-                </button>
+                </Button>
               </div>
             </ModalFrame>
         )}

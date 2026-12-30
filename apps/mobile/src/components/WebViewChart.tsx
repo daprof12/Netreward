@@ -37,7 +37,7 @@ export default function WebViewChart({
     const dataset1 = data.map(item => ({
       value: Number(item[series[0]?.key]) || 0,
       label: String(item[xKey] || ''),
-      labelTextStyle: { color: colors.textSecondary, fontSize: 10 },
+      labelTextStyle: { color: colors.textSecondary, fontSize: 12 },
       frontColor: series[0]?.color || colors.accentPrimary,
     }));
 
@@ -81,7 +81,7 @@ export default function WebViewChart({
       const val = (maxValue / 4) * i;
       return val >= 1000 ? `${(val/1000).toFixed(0)}k` : val >= 1 ? val.toFixed(1) : val.toFixed(2);
     }),
-    yAxisTextStyle: { color: colors.textSecondary, fontSize: 10 },
+    yAxisTextStyle: { color: colors.textSecondary, fontSize: 12 },
     yAxisThickness: 0,
     xAxisThickness: 0,
     rulesType: 'dashed' as const,
@@ -146,7 +146,7 @@ export default function WebViewChart({
   return (
     <View style={{ height, width: '100%', overflow: 'hidden' }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       <LineChart
-        data={dataset1.map((d, i) => ({ value: d.value, name: d.label, labelComponent: i % every === 0 ? () => <View style={{ width: 42 }}><Text numberOfLines={1} style={{ fontSize: 10, color: colors.textSecondary }}>{d.label}</Text></View> : undefined }))}
+        data={dataset1.map((d, i) => ({ value: d.value, name: d.label, labelComponent: i % every === 0 ? () => <View style={{ width: 42 }}><Text numberOfLines={1} style={{ fontSize: 12, color: colors.textSecondary }}>{d.label}</Text></View> : undefined }))}
         width={width - 40}
         endSpacing={14}
         disableScroll
@@ -197,12 +197,12 @@ const styles = StyleSheet.create({
     elevation: 5,
   },
   tooltipLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     marginBottom: 4,
   },
   tooltipValue: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     marginTop: 2,
   },

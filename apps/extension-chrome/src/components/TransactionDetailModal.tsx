@@ -90,10 +90,10 @@ export default function TransactionDetailModal({ receipt, onClose }: Props) {
           </p>
 
           <div style={{ display: 'flex', gap: 8 }}>
-            <div style={{ padding: '3px 10px', borderRadius: 999, background: 'var(--bg-secondary)', color: m.color, fontSize: 10, fontWeight: 900, letterSpacing: 0.5 }}>
+            <div style={{ padding: '3px 10px', borderRadius: 999, background: 'var(--bg-secondary)', color: m.color, fontSize: 12, fontWeight: 900, letterSpacing: 0.5 }}>
               {m.label}
             </div>
-            <div style={{ padding: '3px 10px', borderRadius: 999, background: 'var(--bg-secondary)', color: stColor, fontSize: 10, fontWeight: 900, letterSpacing: 0.5, textTransform: 'uppercase' }}>
+            <div style={{ padding: '3px 10px', borderRadius: 999, background: 'var(--bg-secondary)', color: stColor, fontSize: 12, fontWeight: 900, letterSpacing: 0.5, textTransform: 'uppercase' }}>
               {receipt.status || 'completed'}
             </div>
           </div>

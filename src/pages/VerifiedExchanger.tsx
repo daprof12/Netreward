@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { ChevronLeft, ExternalLink, ShieldCheck, Loader2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { usePageTitle } from '@/hooks/usePageTitle';
+import { Loaded } from '@/components/ServerNotice';
 
 interface Exchanger {
   id: string;
@@ -62,7 +63,7 @@ export default function VerifiedExchanger() {
       {loading ? (
         <div className="flex items-center justify-center py-16"><Loader2 className="animate-spin text-accent-primary" size={28} /></div>
       ) : exchangers.length === 0 ? (
-        <div className="text-center py-16 text-text-secondary text-sm">No verified exchangers available yet.</div>
+        <Loaded of="exchangers"><div className="text-center py-16 text-text-secondary text-sm">No verified exchangers available yet.</div></Loaded>
       ) : (
         <div className="space-y-3">
           {exchangers.map((ex, i) => (
@@ -84,7 +85,7 @@ export default function VerifiedExchanger() {
                 <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="font-bold text-text-primary">{ex.name}</h3>
                   {ex.badge && (
-                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${ex.badge_color}`}>
+                    <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${ex.badge_color}`}>
                       {ex.badge}
                     </span>
                   )}

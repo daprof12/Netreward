@@ -1,6 +1,7 @@
 import ToastHost from '@/components/ui/ToastHost';
 import React, { useState, useMemo } from 'react';
-import { View, Text, TextInput, Pressable, StyleSheet, Modal, FlatList, Platform, SafeAreaView } from 'react-native';
+import { View, Text, TextInput, StyleSheet, Modal, FlatList, Platform, SafeAreaView } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { Globe, ChevronDown, Check, Search, X } from 'lucide-react-native';
 import { useThemeColors, shadows } from '@/theme';
 import { COUNTRIES, type CountryData } from '@/lib/countries';

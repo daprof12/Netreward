@@ -1,9 +1,10 @@
 import { confirmAction } from '@/lib/confirm';
 import { confirmIdentity } from '@/lib/identity';
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, KeyboardAvoidingView, Platform, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TextInput, KeyboardAvoidingView, Platform, ActivityIndicator } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { ChevronLeft, ShieldAlert, Clock, Check, X, CreditCard } from 'lucide-react-native';
+import { ChevronLeft, ShieldAlert, Clock, Check, X, CreditCard, Star } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from '@/lib/supabase';
 import { useP2PStore } from '@/stores/useP2PStore';
@@ -13,6 +14,11 @@ import { useTokenPrice } from '@/hooks/useTokenPrice';
 import { useThemeColors, shadows } from '@/theme';
 import NrtAmount from '@/components/ui/NrtAmount';
 import { onLive } from '@/lib/liveSync';
+import P2PIdentity from '@/components/P2PIdentity';
+import { getRoleKycStatus } from '@/lib/kycUtils';
+import PercentPick from '@/components/ui/PercentPick';
+import { useWalletStore } from '@/stores/useWalletStore';
+import { Button } from '@/components/ui/Kit';
 
 type PaymentDetails = { provider: string; account_name: string; account_number: string };
 
@@ -23,7 +29,9 @@ export default function P2PFlowScreen() {
   const colors = useThemeColors();
   const styles = createStyles(colors);
 
-  const { user } = useAuthStore();
+  const { user, profile } = useAuthStore();
+  const kyc = (['user', 'sp', 'isp', 'store'] as const).map(r => getRoleKycStatus(profile, r));
+  const isVerified = kyc.includes('verified');
   const { showToast } = useToastStore();
   const { offers, paymentAccounts, fetchPaymentAccounts, acceptOrder, markOrderPaid } = useP2PStore();
   const NRT_LIVE_PRICE = useTokenPrice();
@@ -36,6 +44,11 @@ export default function P2PFlowScreen() {
   const [amount, setAmount] = useState('');
   const [paymentMethodId, setPaymentMethodId] = useState('');
   const [now, setNow] = useState(Date.now());
+  const [pickedMethod, setPickedMethod] = useState('');
+  const [rating, setRating] = useState(0);
+  const [comment, setComment] = useState('');
+  const [canRate, setCanRate] = useState(false);
+  const balance = Number(useWalletStore(w => w.balanceNRT)) || 0;
 
   const selectedOffer: any = offers.find((o: any) => o.id === params.offerId) || order?.p2p_offers;
   const isSelling = order ? order.seller_id === user?.id : selectedOffer?.type === 'buy';
@@ -43,6 +56,16 @@ export default function P2PFlowScreen() {
   const entered = parseFloat(amount || '0') || 0;
   const nrtValue = order ? Number(order.nrt_amount) : isSelling ? entered : entered / currentPrice;
   const usdValue = order ? Number(order.fiat_amount) : isSelling ? entered * currentPrice : entered;
+  const offerMethods: string[] = selectedOffer?.paymentMethods || selectedOffer?.payment_methods || [];
+  const payWith = pickedMethod || (offerMethods.length === 1 ? offerMethods[0] : '');
+  // What this offer allows, in the unit the person types: NRT when selling, dollars when buying
+  const most = Math.min(Number(selectedOffer?.maxAmount) || Infinity, Number(selectedOffer?.available ?? Infinity));
+  const least = Math.min(Number(selectedOffer?.minAmount) || 0, most);
+  const highest = isSelling ? most : Math.floor(most * currentPrice * 100 + 1e-6) / 100;
+  const lowest = isSelling ? least : Math.max(0.01, Math.ceil(least * currentPrice * 100 - 1e-6) / 100);
+  const unit = (n: number) => `${isSelling ? '' : '$'}${n.toLocaleString(undefined, { maximumFractionDigits: 6 })}`;
+  const notEnough = isSelling && entered > balance;
+  const amountFits = entered >= lowest && entered <= highest && !notEnough;
   const otherSide = isSelling ? 'buyer' : 'seller';
 
   useEffect(() => { if (user?.id) fetchPaymentAccounts(user.id); }, [user?.id, fetchPaymentAccounts]);
@@ -79,7 +102,7 @@ export default function P2PFlowScreen() {
     return () => clearInterval(t);
   }, [order]);
   const limit = status === 'pending' ? 600 : 900;
-  const remaining = order ? Math.max(0, limit - Math.floor((now - new Date(order.updated_at).getTime()) / 1000)) : limit;
+  const remaining = order ? Math.max(0, limit - Math.floor((now - new Date(order.stage_at || order.updated_at).getTime()) / 1000)) : limit;
   const clock = `${String(Math.floor(remaining / 60)).padStart(2, '0')}:${String(remaining % 60).padStart(2, '0')}`;
 
   const run = async (action: () => Promise<void>) => {
@@ -103,7 +126,7 @@ export default function P2PFlowScreen() {
   const askFirst = async (name: 'cancel_p2p_order' | 'release_p2p_escrow' | 'auto_dispute_p2p_order') => {
     const yes = await confirmAction(name === 'release_p2p_escrow'
       ? { title: 'Did the money arrive?', message: 'Open your bank app and check that the full amount is there. A picture from the buyer is not proof. After this the NRT belongs to the buyer and we cannot get it back.', confirmLabel: 'Release NRT', cancelLabel: 'Not yet', danger: true }
-      : name === 'cancel_p2p_order' ? { title: 'Cancel this trade?', message: 'Do not cancel if you already paid.', confirmLabel: 'Cancel trade', cancelLabel: 'Keep it', danger: true }
+      : name === 'cancel_p2p_order' ? { title: 'Cancel this trade?', message: status === 'pending' ? 'The other person is told and the NRT goes back to the seller.' : 'Do not cancel if you have already paid. After three unpaid trades in a day you cannot buy for 24 hours.', confirmLabel: 'Cancel trade', cancelLabel: 'Keep it', danger: true }
       : { title: 'Open a dispute?', message: 'Our team decides who gets the NRT. It stays locked until then.', confirmLabel: 'Open dispute', danger: true });
     if (yes && (name !== 'release_p2p_escrow' || (await confirmIdentity('Release the NRT')))) callRpc(name);
   };
@@ -115,15 +138,27 @@ export default function P2PFlowScreen() {
       p_buyer_id: isSelling ? selectedOffer.user_id : user.id,
       p_nrt_amount: nrtValue,
       p_fiat_amount: usdValue,
-      p_payment_method: paymentAccounts.find(a => a.id === paymentMethodId)?.provider || 'Bank Transfer',
+      p_payment_method: isSelling ? paymentAccounts.find(a => a.id === paymentMethodId)?.provider || '' : payWith,
+      p_account_id: isSelling ? paymentMethodId || null : null,
     });
     if (error) throw error;
     setOrderId(data as string);
   });
 
+  useEffect(() => {
+    if (status !== 'completed' || !orderId || !user?.id) return;
+    supabase.from('p2p_reviews').select('id').eq('order_id', orderId).eq('reviewer_id', user.id).then(({ data, error }) => { if (!error) setCanRate(data.length === 0); });
+  }, [status, orderId, user?.id]);
+  const sendRating = () => run(async () => {
+    const { error } = await supabase.rpc('rate_p2p_trade', { p_order_id: orderId, p_rating: rating, p_comment: comment });
+    if (error) throw error;
+    setCanRate(false);
+    showToast('Your rating is saved. Thank you.', 'success');
+  });
+
   const iAccept = !!order && order.p2p_offers?.user_id === user?.id;
-  const canCancel = status === 'pending' || (status === 'accepted' && (!isSelling || remaining === 0));
-  const canStart = entered > 0 && !busy && (!isSelling || !!paymentMethodId);
+  const canCancel = status === 'pending' || (status === 'accepted' && !isSelling);
+  const canStart = amountFits && !busy && (isSelling ? isVerified && !!paymentMethodId : !!payWith);
 
   const summary = (
     <View style={styles.detailsCard}>
@@ -203,14 +238,31 @@ export default function P2PFlowScreen() {
                 </View>
               </View>
 
-              <View style={styles.presetsRow}>
-                {(isSelling ? ['100', '500', '1000', '5000'] : ['10', '25', '50', '100']).map(q => (
-                  <Pressable key={q} onPress={() => setAmount(q)} style={[styles.presetBtn, amount === q && styles.presetBtnActive]}>
-                    <Text style={[styles.presetText, amount === q && styles.presetTextActive]}>{isSelling ? '' : '$'}{q}</Text>
-                  </Pressable>
-                ))}
-              </View>
+              {Number.isFinite(highest) && (
+                <PercentPick base={isSelling ? Math.min(balance, most) : highest} decimals={isSelling ? 6 : 2} prefix={isSelling ? '' : '$'} value={amount} onPick={setAmount}
+                  caption={!isSelling ? `Part of this offer ($${highest.toLocaleString(undefined, { maximumFractionDigits: 2 })})` : balance <= most ? `Part of your balance (${balance.toLocaleString(undefined, { maximumFractionDigits: 6 })} NRT)` : `Part of what this offer can take (${most.toLocaleString(undefined, { maximumFractionDigits: 6 })} of your ${balance.toLocaleString(undefined, { maximumFractionDigits: 6 })} NRT)`} />
+              )}
 
+              {Number.isFinite(highest) && (
+                <Text style={[styles.limitText, !!amount && !amountFits && { color: '#f59e0b', fontWeight: 'bold' }]}>
+                  This offer takes {unit(lowest)} to {unit(highest)}{isSelling ? ' NRT' : ''}.{notEnough ? ' You do not have that much NRT.' : ''}
+                </Text>
+              )}
+
+              {!isSelling && offerMethods.length > 0 && (
+                <View style={styles.paymentSection}>
+                  <Text style={styles.sectionLabel}>You pay with</Text>
+                  {offerMethods.map(m => (
+                    <Pressable key={m} accessibilityRole="radio" accessibilityState={{ checked: payWith === m }} onPress={() => setPickedMethod(m)} style={[styles.paymentCard, payWith === m && styles.paymentCardActive]}>
+                      <Text style={styles.paymentProvider}>{m}</Text>
+                      {payWith === m && <Check size={16} color={colors.accentText} />}
+                    </Pressable>
+                  ))}
+                  <Text style={styles.paymentAccount}>You see the seller's account for this method after they accept. Pay only that account.</Text>
+                </View>
+              )}
+
+              {isSelling && !isVerified && <P2PIdentity pending={kyc.includes('pending')} />}
               {isSelling && (
                 <View style={styles.paymentSection}>
                   <Text style={styles.sectionLabel}>Receiving Payment Method</Text>
@@ -249,7 +301,7 @@ export default function P2PFlowScreen() {
               <ActivityIndicator size="large" color={colors.accentText} style={{ marginBottom: 24 }} />
               <Text style={styles.title}>Waiting for the {otherSide}</Text>
               <Text style={[styles.subtitle, { textAlign: 'center' }]}>
-                {remaining > 0 ? 'They have been asked to accept your order.' : 'They have not answered. You can cancel this order.'}
+                {remaining > 0 ? 'They have been asked to accept your order. It closes by itself if they do not answer. You can leave this page.' : 'They did not answer in time. The order is being closed.'}
               </Text>
               <View style={styles.timerBadge}>
                 <Clock size={16} color={colors.accentText} />
@@ -265,9 +317,7 @@ export default function P2PFlowScreen() {
                 <Text style={styles.subtitle}>Review it, then accept or decline.</Text>
               </View>
               {summary}
-              <Pressable style={styles.actionBtn} disabled={busy} onPress={() => run(() => acceptOrder(orderId!))}>
-                <Text style={styles.actionBtnText}>Accept Order</Text>
-              </Pressable>
+              <Button disabled={busy} onPress={() => run(() => acceptOrder(orderId!))} style={{ width: '100%' }}>Accept Order</Button>
               <Pressable style={[styles.cancelBtn, { marginTop: 12, paddingVertical: 14, alignItems: 'center' }]} disabled={busy} onPress={() => askFirst('cancel_p2p_order')}>
                 <Text style={styles.cancelBtnText}>Decline</Text>
               </Pressable>
@@ -278,7 +328,7 @@ export default function P2PFlowScreen() {
             <View style={styles.stepContainer}>
               <View style={styles.titleSection}>
                 <Text style={styles.title}>Pay the Seller</Text>
-                <Text style={styles.subtitle}>Complete payment before the timer expires</Text>
+                <Text style={styles.subtitle}>{remaining > 0 ? 'Complete payment before the timer expires' : 'Time is up. Do not pay now. If you have already paid, tell the seller at once.'}</Text>
               </View>
               {timer}
               {summary}
@@ -292,7 +342,7 @@ export default function P2PFlowScreen() {
                   </>
                 ) : (
                   <Text style={styles.bankAccountName}>
-                    {detailsChecked ? 'This seller has not added a payment account. Do not pay. Cancel this trade.' : 'Loading account details...'}
+                    {detailsChecked ? 'The seller\'s account for this method is missing. Do not pay. Cancel this trade.' : 'Loading account details...'}
                   </Text>
                 )}
               </View>
@@ -301,11 +351,11 @@ export default function P2PFlowScreen() {
                 <Text style={styles.warningText}>Only pay the account shown above. Never pay an account sent to you in a chat.</Text>
               </View>
               <Pressable
-                style={[styles.actionBtn, (!details || busy || remaining === 0) && styles.actionBtnDisabled]}
-                disabled={!details || busy || remaining === 0}
+                style={[styles.actionBtn, (!details || busy) && styles.actionBtnDisabled]}
+                disabled={!details || busy}
                 onPress={() => run(() => markOrderPaid(orderId!))}
               >
-                <Text style={styles.actionBtnText}>{remaining === 0 ? 'Time is up. Do not pay.' : 'I Have Paid, Notify Seller'}</Text>
+                <Text style={styles.actionBtnText}>{remaining === 0 ? 'I Had Already Paid, Notify Seller' : 'I Have Paid, Notify Seller'}</Text>
               </Pressable>
             </View>
           )}
@@ -315,7 +365,7 @@ export default function P2PFlowScreen() {
               <ActivityIndicator size="large" color="#f59e0b" style={{ marginBottom: 24 }} />
               <Text style={styles.title}>Waiting for Payment</Text>
               <Text style={[styles.subtitle, { textAlign: 'center', marginTop: 8 }]}>
-                {remaining > 0 ? 'The buyer has been asked to pay you.' : 'The buyer did not pay in time. Cancel to get your NRT back.'}
+                {remaining > 0 ? 'The buyer has been asked to pay you.' : 'The time to pay is over. If the buyer does not confirm in the next minutes, the order closes and your NRT comes back.'}
               </Text>
               {timer}
             </View>
@@ -351,6 +401,14 @@ export default function P2PFlowScreen() {
               <ShieldAlert size={48} color="#f59e0b" style={{ marginBottom: 24 }} />
               <Text style={styles.title}>Under Review</Text>
               <Text style={[styles.subtitle, { textAlign: 'center', marginTop: 8 }]}>An admin is looking at this trade. The NRT stays locked until they decide.</Text>
+              {isSelling && (
+                <>
+                  <Pressable style={[styles.actionBtn, { marginTop: 32 }, busy && styles.actionBtnDisabled]} disabled={busy} onPress={() => askFirst('release_p2p_escrow')}>
+                    <Text style={styles.actionBtnText}>The Money Arrived, Release NRT</Text>
+                  </Pressable>
+                  <Text style={[styles.subtitle, { textAlign: 'center' }]}>Releasing also closes the dispute.</Text>
+                </>
+              )}
             </View>
           )}
 
@@ -364,9 +422,24 @@ export default function P2PFlowScreen() {
                 <NrtAmount value={nrtValue} style={{ fontWeight: 'bold', color: colors.textPrimary, fontSize: 14 }} />
                 <Text style={styles.subtitle}>{isSelling ? ' was released to the buyer.' : ' has been added to your balance.'}</Text>
               </View>
-              <Pressable style={[styles.actionBtn, { marginTop: 40, width: '100%' }]} onPress={() => router.replace('/wallet')}>
-                <Text style={styles.actionBtnText}>Return to Wallet</Text>
-              </Pressable>
+              {canRate && (
+                <View style={[styles.detailsCard, { width: '100%', marginTop: 32, marginBottom: 0 }]}>
+                  <Text style={[styles.paymentProvider, { textAlign: 'center' }]}>How was this trade?</Text>
+                  <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 4, marginVertical: 8 }}>
+                    {[1, 2, 3, 4, 5].map(n => (
+                      <Pressable key={n} accessibilityRole="button" accessibilityLabel={n === 1 ? '1 star' : `${n} stars`} onPress={() => setRating(n)} style={{ padding: 6 }}>
+                        <Star size={32} color={n <= rating ? colors.accentPrimary : colors.textTertiary} fill={n <= rating ? colors.accentPrimary : 'none'} />
+                      </Pressable>
+                    ))}
+                  </View>
+                  <TextInput value={comment} onChangeText={setComment} maxLength={500} multiline placeholder="Share your experience (optional)" placeholderTextColor={colors.textTertiary}
+                    style={{ minHeight: 64, borderRadius: 12, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.bgSecondary, color: colors.textPrimary, padding: 12, textAlignVertical: 'top' }} />
+                  <Pressable style={[styles.actionBtn, { marginTop: 12 }, (!rating || busy) && styles.actionBtnDisabled]} disabled={!rating || busy} onPress={sendRating}>
+                    <Text style={styles.actionBtnText}>Send Rating</Text>
+                  </Pressable>
+                </View>
+              )}
+              <Button onPress={() => router.replace('/wallet')} style={{ width: '100%', marginTop: canRate ? 16 : 40 }}>Return to Wallet</Button>
             </View>
           )}
 
@@ -377,11 +450,9 @@ export default function P2PFlowScreen() {
               </View>
               <Text style={styles.title}>Trade Cancelled</Text>
               <Text style={[styles.subtitle, { textAlign: 'center', marginTop: 8 }]}>
-                This order was cancelled. Any locked NRT went back to the seller.
+                This order was cancelled. The NRT went back to the seller. Do not pay for it any more.
               </Text>
-              <Pressable style={[styles.actionBtn, { marginTop: 40, width: '100%' }]} onPress={() => router.replace('/wallet/deposit/p2p')}>
-                <Text style={styles.actionBtnText}>Return to Market</Text>
-              </Pressable>
+              <Button onPress={() => router.replace('/wallet/deposit/p2p')} style={{ width: '100%', marginTop: 40 }}>Return to Market</Button>
             </View>
           )}
 
@@ -420,21 +491,16 @@ const createStyles = (colors: any) => StyleSheet.create({
   
   calcRowBottom: {},
   receiveValue: { fontSize: 24, fontWeight: '900', color: colors.accentText },
-  rateText: { fontSize: 11, color: colors.textSecondary, marginTop: 4 },
+  rateText: { fontSize: 12, color: colors.textSecondary, marginTop: 4 },
 
-  presetsRow: { flexDirection: 'row', gap: 8, marginBottom: 24 },
-  presetBtn: { flex: 1, paddingVertical: 12, backgroundColor: colors.bgSecondary, borderRadius: 20, alignItems: 'center', borderWidth: 1, borderColor: colors.glassBorder },
-  presetBtnActive: { backgroundColor: 'rgba(16, 185, 129, 0.1)', borderColor: colors.accentPrimary },
-  presetText: { fontSize: 13, fontWeight: 'bold', color: colors.textSecondary },
-  presetTextActive: { color: colors.accentText },
-
+  limitText: { fontSize: 12, color: colors.textSecondary, marginTop: -12, marginBottom: 20 },
   paymentSection: { marginBottom: 24 },
   sectionLabel: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary, marginBottom: 12 },
   paymentCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, backgroundColor: colors.glass, ...shadows.glass, borderRadius: 16, marginBottom: 8, borderWidth: 1, borderColor: colors.glassBorder },
   paymentCardActive: { borderColor: colors.accentPrimary, backgroundColor: 'rgba(16, 185, 129, 0.05)' },
   paymentCardLeft: { flexDirection: 'row', alignItems: 'center' },
   paymentProvider: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary },
-  paymentAccount: { fontSize: 11, color: colors.textSecondary },
+  paymentAccount: { fontSize: 12, color: colors.textSecondary },
 
   actionBtn: { width: '100%', paddingVertical: 18, borderRadius: 16, backgroundColor: colors.accentFill, alignItems: 'center', shadowColor: colors.accentPrimary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 6 },
   actionBtnDisabled: { backgroundColor: colors.textTertiary, shadowOpacity: 0 },
@@ -453,7 +519,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   detailValue: { fontSize: 13, fontWeight: 'bold', color: colors.textPrimary },
 
   bankCard: { backgroundColor: colors.bgSecondary, borderRadius: 16, padding: 16, marginBottom: 16, borderWidth: 1, borderColor: colors.glassBorder, borderStyle: 'dashed' },
-  bankLabel: { fontSize: 11, fontWeight: 'bold', color: colors.textSecondary, marginBottom: 8, textTransform: 'uppercase' },
+  bankLabel: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary, marginBottom: 8, textTransform: 'uppercase' },
   bankName: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 2 },
   bankAccountName: { fontSize: 13, color: colors.textPrimary, marginBottom: 4 },
   bankAccountNumber: { fontSize: 18, fontFamily: 'monospace', fontWeight: 'bold', color: colors.accentText, letterSpacing: 2 },

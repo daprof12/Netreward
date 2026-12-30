@@ -1,6 +1,8 @@
+import { router } from 'expo-router';
 import { confirmIdentity } from '@/lib/identity';
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Pressable, TextInput, ScrollView, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, TextInput, ScrollView, ActivityIndicator } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { ArrowRight, Building, Plus, AlertCircle, Wallet, CheckCircle2 } from 'lucide-react-native';
 import BottomSheet from '@/components/ui/BottomSheet';
 import { useWallet } from '@/hooks/useWallet';
@@ -10,6 +12,8 @@ import { useWalletStore } from '@/stores/useWalletStore';
 import { useThemeColors, shadows } from '@/theme';
 import { formatNrtText } from '@/lib/formatNrt';
 import NrtAmount from '@/components/ui/NrtAmount';
+import PercentPick from '@/components/ui/PercentPick';
+import { Button, Input } from '@/components/ui/Kit';
 
 interface WithdrawModalProps {
   isOpen: boolean;
@@ -22,7 +26,7 @@ export default function WithdrawModal({ isOpen, onClose }: WithdrawModalProps) {
   
   const { wallet } = useWallet();
   const { balanceNRT } = useWalletStore();
-  const { banks, noBanks, paymentMethods, addPaymentMethod, requestWithdrawal, isRequestingWithdrawal, isAddingMethod } = useWithdrawals(isOpen);
+  const { mustVerify, verifiedName, banks, noBanks, paymentMethods, addPaymentMethod, requestWithdrawal, isRequestingWithdrawal, isAddingMethod } = useWithdrawals(isOpen);
   const { selectedCurrency, convertNrt } = useCurrencyStore();
 
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
@@ -95,7 +99,14 @@ export default function WithdrawModal({ isOpen, onClose }: WithdrawModalProps) {
     <>
       <BottomSheet visible={isOpen && !showBankPicker} onClose={onClose} title="Withdraw Fiat">
         <View style={styles.content}>
-          {step === 1 && (
+          {mustVerify && !isSuccess && (
+            <View style={styles.stepContainer}>
+              <Text style={styles.stepTitle}>Verify your identity first</Text>
+              <Text style={styles.noBanks}>Money only goes to a bank account in your own name. This protects your NRT if someone gets into your account. It stays in your wallet until then.</Text>
+              <Button onPress={() => { onClose(); router.push('/settings/kyc' as any); }} style={{ width: '100%', marginTop: 8 }}>Verify my identity</Button>
+            </View>
+          )}
+          {!mustVerify && step === 1 && (
             <View style={styles.stepContainer}>
               <View style={styles.balanceHeader}>
                 <Text style={styles.balanceLabel}>Available Balance</Text>
@@ -113,10 +124,8 @@ export default function WithdrawModal({ isOpen, onClose }: WithdrawModalProps) {
                     placeholderTextColor={colors.textTertiary}
                     keyboardType="numeric"
                   />
-                  <Pressable style={styles.maxBtn} onPress={() => setAmount(availableBalance.toString())}>
-                    <Text style={styles.maxBtnText}>MAX</Text>
-                  </Pressable>
                 </View>
+                <View style={{ marginTop: 12, marginBottom: -12 }}><PercentPick base={availableBalance} value={amount} onPick={setAmount} caption="Part of your balance" /></View>
                 {withdrawAmount > availableBalance && (
                   <View style={styles.errorRow}>
                     <AlertCircle size={12} color={colors.error} />
@@ -185,35 +194,29 @@ export default function WithdrawModal({ isOpen, onClose }: WithdrawModalProps) {
 
               <View style={styles.inputGroup}>
                 <Text style={styles.label}>SELECT BANK</Text>
-                <Pressable style={styles.selectBtn} disabled={!banks} onPress={() => { setBankSearch(''); setShowBankPicker(true); }}>
-                  <Text style={styles.selectBtnText}>
-                    {banks?.find(b => b.code === bankCode)?.name || (banks ? '-- Choose your bank --' : 'Loading the banks')}
-                  </Text>
-                </Pressable>
+                <Button kind="secondary" disabled={!banks} onPress={() => { setBankSearch(''); setShowBankPicker(true); }} style={{ width: '100%' }}>{banks?.find(b => b.code === bankCode)?.name || (banks ? '-- Choose your bank --' : 'Loading the banks')}</Button>
               </View>
 
               <View style={styles.inputGroup}>
                 <Text style={styles.label}>ACCOUNT NUMBER</Text>
-                <TextInput
-                  style={styles.inputField}
+                <Input
+                  style={{ width: '100%' }}
                   value={accountNumber}
                   onChangeText={setAccountNumber}
                   placeholder="e.g. 0123456789"
-                  placeholderTextColor={colors.textTertiary}
                   keyboardType="numeric"
                 />
               </View>
 
               <View style={styles.inputGroup}>
                 <Text style={styles.label}>ACCOUNT NAME</Text>
-                <TextInput
-                  style={styles.inputField}
+                <Input
+                  style={{ width: '100%' }}
                   value={accountName}
                   onChangeText={setAccountName}
                   placeholder="Exact name on account"
-                  placeholderTextColor={colors.textTertiary}
                 />
-                <Text style={styles.helpText}>Must match your verified KYC document.</Text>
+                <Text style={styles.helpText}>{verifiedName ? `The account must be in your verified name: ${verifiedName}.` : 'The account must be in your own name, as on your ID.'}</Text>
               </View>
 
               {!!problem && <Text style={styles.errorText} accessibilityRole="alert">{problem}</Text>}
@@ -290,13 +293,12 @@ export default function WithdrawModal({ isOpen, onClose }: WithdrawModalProps) {
       </BottomSheet>
 
       <BottomSheet visible={showBankPicker} onClose={() => setShowBankPicker(false)} title="Select Bank">
-        <TextInput
-          style={[styles.inputField, { marginTop: 12 }]}
+        <Input
+          style={[{ width: '100%' }, { marginTop: 12 }]}
           value={bankSearch}
           onChangeText={setBankSearch}
           placeholder="Search for your bank"
           accessibilityLabel="Search for your bank"
-          placeholderTextColor={colors.textTertiary}
           autoCorrect={false}
         />
         <ScrollView style={{ paddingVertical: 12 }} keyboardShouldPersistTaps="handled">
@@ -330,8 +332,6 @@ const createStyles = (colors: any) => StyleSheet.create({
   label: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary, marginBottom: 8, letterSpacing: 1 },
   inputWrapper: { position: 'relative' },
   input: { width: '100%', backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 16, fontSize: 24, fontWeight: 'bold', color: colors.textPrimary },
-  maxBtn: { position: 'absolute', right: 12, top: 16, backgroundColor: 'rgba(5, 150, 105, 0.1)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16 },
-  maxBtnText: { color: colors.accentText, fontSize: 12, fontWeight: 'bold' },
   errorRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 8 },
   errorText: { color: colors.error, fontSize: 12 },
 
@@ -340,13 +340,13 @@ const createStyles = (colors: any) => StyleSheet.create({
   selectBtnText: { fontSize: 16, color: colors.textPrimary },
   noBanks: { fontSize: 14, lineHeight: 20, color: colors.textSecondary },
   unchecked: { fontSize: 12, lineHeight: 17, color: colors.textSecondary },
-  helpText: { fontSize: 10, color: colors.textSecondary, marginTop: 4 },
+  helpText: { fontSize: 12, color: colors.textSecondary, marginTop: 4 },
 
   previewBox: { backgroundColor: colors.glass, ...shadows.glass, padding: 16, borderRadius: 20, borderWidth: 1, borderColor: colors.glassBorder },
   previewRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
   previewLabel: { fontSize: 14, color: colors.textSecondary },
   previewValue: { fontSize: 18, fontWeight: 'bold', color: colors.success },
-  previewSubtext: { fontSize: 10, color: colors.textSecondary, textAlign: 'right' },
+  previewSubtext: { fontSize: 12, color: colors.textSecondary, textAlign: 'right' },
 
   primaryBtn: { width: '100%', backgroundColor: colors.accentFill, borderRadius: 20, paddingVertical: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 8 },
   primaryBtnText: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
@@ -372,7 +372,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   reviewSubValue: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
 
   alertBox: { flexDirection: 'row', alignItems: 'flex-start', backgroundColor: 'rgba(245, 158, 11, 0.1)', borderWidth: 1, borderColor: 'rgba(245, 158, 11, 0.2)', padding: 12, borderRadius: 20, gap: 8 },
-  alertText: { flex: 1, fontSize: 10, color: colors.warning, lineHeight: 14 },
+  alertText: { flex: 1, fontSize: 12, color: colors.warning, lineHeight: 16 },
 
   successContainer: { alignItems: 'center', paddingVertical: 40 },
   successIconWrapper: { width: 80, height: 80, borderRadius: 40, backgroundColor: 'rgba(16, 185, 129, 0.2)', alignItems: 'center', justifyContent: 'center', marginBottom: 24 },

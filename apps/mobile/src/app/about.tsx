@@ -1,6 +1,7 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';;
+import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';;
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { ChevronLeft, ShieldCheck, Globe, Zap, Lock, Gift, Star, Cpu } from 'lucide-react-native';
@@ -120,5 +121,5 @@ const createStyles = (colors: any) => StyleSheet.create({
   footer: { alignItems: 'center', marginTop: 40, marginBottom: 20 },
   versionBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.bgSecondary, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 16 },
   versionText: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary },
-  copyrightText: { fontSize: 10, fontWeight: 'bold', color: colors.textSecondary, opacity: 0.6, textTransform: 'uppercase', letterSpacing: 1 },
+  copyrightText: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary, opacity: 0.6, textTransform: 'uppercase', letterSpacing: 1 },
 });

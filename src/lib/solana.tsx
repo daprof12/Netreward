@@ -35,7 +35,8 @@ try {
   // SolanaProviders stays null and we skip wallet features gracefully
   const { ConnectionProvider, WalletProvider } = await import('@solana/wallet-adapter-react');
   const { WalletModalProvider } = await import('@solana/wallet-adapter-react-ui');
-  const { PhantomWalletAdapter, SolflareWalletAdapter } = await import('@solana/wallet-adapter-wallets');
+  const { PhantomWalletAdapter } = await import('@solana/wallet-adapter-phantom');
+  const { SolflareWalletAdapter } = await import('@solana/wallet-adapter-solflare');
   const { clusterApiUrl } = await import('@solana/web3.js');
   await import('@solana/wallet-adapter-react-ui/styles.css');
 

@@ -40,7 +40,7 @@ export default function ApiKeyCard({ apiKey, onReplace }: { apiKey?: string; onR
       </div>
       <div className="glass rounded-2xl border border-glass-border p-5 bg-bg-secondary/30">
         <div className="flex items-center gap-2 bg-bg-primary/50 border border-glass-border rounded-lg pl-3 pr-1 py-1">
-          <code className="flex-1 py-1 text-[11px] font-mono text-text-primary break-all">{apiKey || 'No key yet'}</code>
+          <code className="flex-1 py-1 text-xs font-mono text-text-primary break-all">{apiKey || 'No key yet'}</code>
           {apiKey && (
             <button type="button" onClick={copy} aria-label={copied ? 'Copied' : 'Copy API key'} className="w-9 h-9 shrink-0 flex items-center justify-center rounded-lg text-accent-primary hover:bg-bg-secondary transition-colors">
               {copied ? <Check size={16} /> : <Copy size={16} />}

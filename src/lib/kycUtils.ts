@@ -2,7 +2,7 @@
 
 export type KycStatus = 'none' | 'pending' | 'verified' | 'rejected';
 
-export type KycTargetRole = 'user' | 'sp' | 'isp' | 'store';
+export type KycTargetRole = 'user' | 'sp' | 'isp' | 'store' | 'influencer';
 
 /** Returns the KYC status for a given role from the user profile. */
 export function getRoleKycStatus(profile: any, role: KycTargetRole): KycStatus {

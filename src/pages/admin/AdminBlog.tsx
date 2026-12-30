@@ -11,6 +11,8 @@ import { useToastStore } from '@/stores/useToastStore';
 import { useAuthStore } from '@/stores/useAuthStore';
 import ReactQuill from 'react-quill-new';
 import 'react-quill-new/dist/quill.snow.css';
+import { Button } from '@/components/ui/Button';
+import { Field, Input, Textarea } from '@/components/ui/Field';
 
 interface BlogPost {
   id: string;
@@ -210,23 +212,22 @@ export default function AdminBlog() {
           </h1>
           <p className="text-sm text-text-secondary mt-1">Manage articles and announcements</p>
         </div>
-        <button
+        <Button
           onClick={() => { resetForm(); setShowModal(true); }}
-          className="flex items-center gap-2 bg-accent-primary text-white px-5 py-2.5 rounded-xl font-bold text-sm hover:bg-accent-hover transition-all active:scale-95 shadow-lg shadow-accent-glow"
         >
           <Plus size={18} /> New Post
-        </button>
+        </Button>
       </div>
 
       {/* Filters */}
       <div className="relative max-w-md">
         <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" />
-        <input
+        <Input
           type="text"
           placeholder="Search posts..."
           value={searchQuery}
           onChange={e => setSearchQuery(e.target.value)}
-          className="w-full pl-10 pr-4 py-2.5 bg-bg-card border border-border rounded-xl text-sm text-text-primary placeholder:text-text-secondary focus:outline-none focus:ring-2 focus:ring-accent-primary/40"
+          className="pl-10 pr-4"
         />
       </div>
 
@@ -266,7 +267,7 @@ export default function AdminBlog() {
                           <div className="flex items-center gap-2">
                             <p className="font-bold text-text-primary line-clamp-1">{post.title}</p>
                             {post.is_featured && (
-                              <span className="px-1.5 py-0.5 bg-yellow-500/20 text-yellow-500 text-[10px] font-bold uppercase rounded-md">Featured</span>
+                              <span className="px-1.5 py-0.5 bg-yellow-500/20 text-yellow-500 text-xs font-bold uppercase rounded-md">Featured</span>
                             )}
                           </div>
                           <p className="text-xs text-text-secondary">/{post.slug}</p>
@@ -321,45 +322,42 @@ export default function AdminBlog() {
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
                   <div className="md:col-span-2 space-y-5">
                     {/* Title */}
-                    <div>
-                      <label className="block text-xs font-bold text-text-secondary uppercase tracking-wider mb-1.5">Title *</label>
-                      <input aria-label="Title"
+                    <Field label="Title *">
+                      <Input aria-label="Title"
                         type="text" value={title} onChange={handleTitleChange}
                         placeholder="Post title"
-                        className="w-full px-4 py-2.5 bg-bg-secondary border border-border rounded-xl text-sm text-text-primary placeholder:text-text-secondary/50 focus:outline-none focus:ring-2 focus:ring-accent-primary/40"
                       />
-                    </div>
+                    </Field>
 
                     {/* Slug */}
                     <div>
-                      <label className="block text-xs font-bold text-text-secondary uppercase tracking-wider mb-1.5">Slug *</label>
+                      <label htmlFor="admin-blog-slug" className="field-label">Slug *</label>
                       <div className="flex gap-2">
                         <span className="flex items-center px-3 bg-bg-secondary border border-border rounded-xl text-sm text-text-secondary shrink-0">
                           /blog/
                         </span>
-                        <input aria-label="Slug"
+                        <Input id="admin-blog-slug" aria-label="Slug"
                           type="text" value={slug} onChange={e => setSlug(e.target.value)}
                           placeholder="post-slug"
-                          className="flex-1 px-4 py-2.5 bg-bg-secondary border border-border rounded-xl text-sm text-text-primary placeholder:text-text-secondary/50 focus:outline-none focus:ring-2 focus:ring-accent-primary/40"
+                          className="flex-1"
                         />
                       </div>
                     </div>
 
                     {/* Excerpt */}
-                    <div>
-                      <label className="block text-xs font-bold text-text-secondary uppercase tracking-wider mb-1.5">Excerpt</label>
-                      <textarea aria-label="Excerpt"
+                    <Field label="Excerpt">
+                      <Textarea aria-label="Excerpt"
                         value={excerpt} onChange={e => setExcerpt(e.target.value)}
                         rows={2} placeholder="Short summary..."
-                        className="w-full px-4 py-2.5 bg-bg-secondary border border-border rounded-xl text-sm text-text-primary placeholder:text-text-secondary/50 focus:outline-none focus:ring-2 focus:ring-accent-primary/40 resize-none"
+                        className="resize-none"
                       />
-                    </div>
+                    </Field>
                   </div>
 
                   <div className="space-y-5">
                     {/* Cover Image */}
                     <div>
-                      <label className="block text-xs font-bold text-text-secondary uppercase tracking-wider mb-1.5">Cover Image</label>
+                      <label className="field-label">Cover Image</label>
                       {coverImage ? (
                         <div className="relative group">
                           <img src={coverImage} alt="Cover" className="w-full aspect-video object-cover rounded-xl border border-border" />
@@ -405,7 +403,7 @@ export default function AdminBlog() {
 
                 {/* Rich Text Editor */}
                 <div className="flex-1 min-h-[300px] flex flex-col">
-                  <label className="block text-xs font-bold text-text-secondary uppercase tracking-wider mb-1.5">Content *</label>
+                  <label className="field-label">Content *</label>
                   <div className="bg-bg-secondary border border-border rounded-xl overflow-hidden flex-1 text-text-primary [&_.ql-toolbar]:border-none [&_.ql-toolbar]:border-b [&_.ql-toolbar]:border-border [&_.ql-toolbar]:bg-bg-card [&_.ql-container]:border-none [&_.ql-editor]:min-h-[250px] [&_.ql-editor]:text-sm">
                     <ReactQuill 
                       theme="snow" 
@@ -423,20 +421,19 @@ export default function AdminBlog() {
                     Cancel
                   </button>
                   <div className="flex-1" />
-                  <button
+                  <Button
                     onClick={() => handleSave('draft')}
                     disabled={saving || !title || !slug || !content}
-                    className="px-6 py-2.5 bg-bg-secondary border border-border rounded-xl text-sm font-bold text-text-primary hover:bg-bg-card disabled:opacity-50 transition-all"
+                    variant="secondary"
                   >
                     Save Draft
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     onClick={() => handleSave('published')}
                     disabled={saving || !title || !slug || !content}
-                    className="px-6 py-2.5 bg-accent-primary text-white rounded-xl text-sm font-bold hover:bg-accent-hover disabled:opacity-50 transition-all shadow-lg shadow-accent-glow"
                   >
                     {saving ? 'Publishing...' : 'Publish Post'}
-                  </button>
+                  </Button>
                 </div>
               </div>
             </ModalFrame>

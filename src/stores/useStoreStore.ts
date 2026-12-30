@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import { customStorage } from '@/lib/storage';
 import { supabase } from '@/lib/supabase';
 import { fetchProviderKeys, replaceProviderKey } from '@/lib/providerKeys';
 import { useAuthStore } from './useAuthStore';
@@ -501,6 +502,7 @@ export const useStoreStore = create<StoreStore>()(
     }),
     {
       name: 'netreward-store-storage',
+      storage: createJSONStorage(() => customStorage),
       partialize: (state) => ({ 
         campaigns: state.campaigns,
         services: state.services,

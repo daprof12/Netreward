@@ -2,7 +2,8 @@ import { readableText } from '@/lib/readableId';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'expo-router';
-import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Dimensions } from 'react-native';;
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Dimensions } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';;
 import { ArrowDownToLine, ArrowUpFromLine, Users, QrCode, Wallet, Copy, Check, History, TrendingUp, TrendingDown } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Clipboard from 'expo-clipboard';
@@ -219,21 +220,21 @@ const createStyles = (colors: any) => StyleSheet.create({
   fiatPreview: { fontSize: 13, color: 'rgba(255,255,255,0.6)', marginTop: 4, fontWeight: '500' },
   statsRow: { flexDirection: 'row', gap: 24, marginTop: 20 },
   statBox: {},
-  statLabel: { fontSize: 11, color: 'rgba(255,255,255,0.5)', fontWeight: 'bold', marginBottom: 4 },
+  statLabel: { fontSize: 12, color: 'rgba(255,255,255,0.5)', fontWeight: 'bold', marginBottom: 4 },
   statValuePositive: { fontSize: 13, fontWeight: 'bold', color: '#fff' },
   statValueNegative: { fontSize: 13, fontWeight: 'bold', color: '#fff' },
 
   actionsGrid: { flexDirection: 'row', gap: 12, marginBottom: 24 },
   actionBtn: { flex: 1, backgroundColor: colors.glass, ...shadows.glass, borderRadius: 16, padding: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.glassBorder },
   actionIconWrapper: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
-  actionLabel: { fontSize: 11, fontWeight: 'bold', color: colors.textSecondary, textAlign: 'center' },
+  actionLabel: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary, textAlign: 'center' },
 
   networkCard: { backgroundColor: colors.glass, ...shadows.glass, borderRadius: 20, padding: 20, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 24 },
   networkHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
   networkInfo: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   networkIconWrapper: { width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(20, 241, 149, 0.1)', alignItems: 'center', justifyContent: 'center' },
   networkTitle: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary },
-  networkSubtitle: { fontSize: 10, color: colors.accentText, fontWeight: 'bold' },
+  networkSubtitle: { fontSize: 12, color: colors.accentText, fontWeight: 'bold' },
   viewQrText: { fontSize: 12, fontWeight: 'bold', color: colors.accentText },
   addressBox: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.bgSecondary, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 12, borderWidth: 1, borderColor: colors.glassBorder },
   addressText: { flex: 1, fontSize: 12, fontFamily: 'monospace', color: colors.textSecondary, marginRight: 12 },
@@ -251,6 +252,6 @@ const createStyles = (colors: any) => StyleSheet.create({
   txIconWrapper: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
   txDetails: { flex: 1 },
   txDesc: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 4 },
-  txDate: { fontSize: 11, color: colors.textSecondary },
+  txDate: { fontSize: 12, color: colors.textSecondary },
   txAmount: { fontSize: 14, fontWeight: 'bold' },
 });

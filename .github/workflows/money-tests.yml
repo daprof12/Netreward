@@ -1,0 +1,23 @@
+name: Money tests
+
+# Earning, claiming, paying and withdrawing, on a fresh database without any real data. See tests/money/README.md.
+# The deploy and release workflows call this first and stop when a test fails.
+on:
+  workflow_call:
+  workflow_dispatch:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  money:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run test:money

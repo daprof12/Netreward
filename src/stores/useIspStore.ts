@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import { customStorage } from '@/lib/storage';
 import { supabase } from '@/lib/supabase';
 import { fetchProviderKeys, replaceProviderKey } from '@/lib/providerKeys';
 import { type TargetLocation } from './useSpStore';
@@ -33,7 +34,7 @@ export interface IspCampaign {
   startDate: string;
   endDate: string;
   isRecurring: boolean;
-  status: 'active' | 'paused' | 'completed';
+  status: 'active' | 'paused' | 'completed' | 'canceled';
   createdAt: string;
   country?: string;
   spentNrt: number; // Mock tracking
@@ -374,6 +375,7 @@ export const useIspStore = create<IspStore>()(
     }),
     {
       name: 'isp-storage',
+      storage: createJSONStorage(() => customStorage),
     }
   )
 );

@@ -1,13 +1,14 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/stores/useAuthStore';
-import * as SecureStore from 'expo-secure-store';
+import { checkInDevice } from '@/hooks/useDeviceManager';
+import { savedDeviceId } from '@/lib/platform';
 
 export interface Device {
   id: string;
   user_id: string;
   device_name: string;
-  device_type: 'phone' | 'laptop' | 'tablet' | 'desktop' | 'other';
+  device_type: 'phone' | 'laptop' | 'tablet' | 'desktop' | 'console' | 'tv' | 'other';
   os?: string;
   mac_address?: string;
   ip_address?: string;
@@ -16,9 +17,17 @@ export interface Device {
   country?: string;
   isp_name?: string;
   signal_strength: number;
+  /** ok: real. check: an admin looks at it, it still earns. virtual and blocked: earn nothing. */
+  trust?: 'ok' | 'check' | 'virtual' | 'blocked' | null;
+  trust_note?: string | null;
+  /** The partner that told us about this device. */
+  partner_name?: string | null;
   created_at: string;
   updated_at?: string;
 }
+
+/** The entry of a partner connection. It is not a device itself: use that comes without a device is kept there. */
+export const isConnection = (d: { fingerprint?: string; partner_name?: string | null }) => !!d.fingerprint?.startsWith('member:') && !d.partner_name;
 
 export interface DeviceSession {
   id: string;
@@ -59,7 +68,7 @@ export function useDevices() {
       if (!user) throw new Error('Must be logged in to add device');
 
       const fingerprint = devicePayload.fingerprint
-        || (await SecureStore.getItemAsync('nrt_device_fingerprint'))
+        || (await savedDeviceId())
         || undefined;
 
       // Check if this fingerprint already exists for THIS user — re-activate if so
@@ -104,6 +113,7 @@ export function useDevices() {
         .single();
 
       if (error) throw error;
+      if (fingerprint && fingerprint === await savedDeviceId()) await checkInDevice(data.id);
       return data;
     },
     onSuccess: () => {

@@ -7,13 +7,17 @@ on:
       - 'apps/mobile/**'
 
 jobs:
+  money-tests:
+    uses: ./.github/workflows/money-tests.yml
+
   build:
+    needs: money-tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - name: Setup Expo
         uses: expo/expo-github-action@v8
         with:

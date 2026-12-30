@@ -2,6 +2,7 @@ import { ModalFrame } from '@/components/ui/Modal';
 import { AnimatePresence } from 'framer-motion';
 import { X, Wallet, ArrowRight } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { Button } from '@/components/ui/Button';
 
 interface TopUpModalProps {
   isOpen: boolean;
@@ -46,15 +47,15 @@ export function TopUpModal({
             </p>
 
             <div className="w-full space-y-3 pt-2">
-              <button
+              <Button
                 onClick={() => {
                   onClose();
                   navigate('/wallet/deposit/instant');
                 }}
-                className="w-full flex items-center justify-center gap-2 bg-accent-primary text-primary-foreground font-bold text-sm py-4 rounded-xl shadow-lg shadow-accent-primary/20 active:scale-95 transition-all"
+                className="w-full"
               >
                 Top Up Instantly <ArrowRight size={18} />
-              </button>
+              </Button>
               
               <button
                 onClick={onSkip}

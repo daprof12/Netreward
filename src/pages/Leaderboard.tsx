@@ -7,6 +7,7 @@ import { useAuthStore } from '@/stores/useAuthStore';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { Skeleton } from '@/components/ui/skeleton';
 import EmptyState from '@/components/ui/EmptyState';
+import { Button } from '@/components/ui/Button';
 
 const STATUS = { active: 'Running now', upcoming: 'Coming up', ended: 'Ended' } as const;
 const CLIMB = {
@@ -42,7 +43,7 @@ function Countdown({ to, onEnd }: { to: string; onEnd: () => void }) {
       {parts.map(([n, unit]) => (
         <span key={unit} className="min-w-14 rounded-xl bg-white/10 px-2 py-2 text-center">
           <b className="block text-xl font-black leading-none tabular-nums">{String(n).padStart(2, '0')}</b>
-          <span className="text-[11px] text-white/80">{unit}</span>
+          <span className="text-xs text-white/80">{unit}</span>
         </span>
       ))}
     </div>
@@ -198,7 +199,7 @@ export default function Leaderboard() {
             {me && ahead && event.status !== 'ended' && ahead.score > 0 && (
               <div className="mt-3 h-2 overflow-hidden rounded-full bg-bg-secondary" aria-hidden="true"><div className="h-full rounded-full bg-accent-primary" style={{ width: `${Math.min(100, (me.score / ahead.score) * 100)}%` }} /></div>
             )}
-            {event.status !== 'ended' && <button onClick={() => navigate(climb.to)} className="btn btn-primary mt-4 w-full sm:w-auto">{climb.label} <ArrowRight size={16} /></button>}
+            {event.status !== 'ended' && <Button onClick={() => navigate(climb.to)} className="mt-4 w-full sm:w-auto">{climb.label} <ArrowRight size={16} /></Button>}
           </section>
         )}
 

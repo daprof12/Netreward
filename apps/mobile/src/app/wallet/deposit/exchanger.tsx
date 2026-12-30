@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { useRouter } from 'expo-router';
 import { ChevronLeft, ShieldCheck } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -53,11 +54,11 @@ const createStyles = (colors: any) => StyleSheet.create({
   container: { flex: 1, paddingHorizontal: 16, paddingBottom: 40 },
   
   banner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(16, 185, 129, 0.05)', paddingHorizontal: 16, paddingVertical: 12, borderRadius: 30, borderWidth: 1, borderColor: 'rgba(16, 185, 129, 0.3)', marginBottom: 40 },
-  bannerText: { fontSize: 11, fontWeight: 'bold', color: colors.success },
+  bannerText: { fontSize: 12, fontWeight: 'bold', color: colors.success },
 
   emptyState: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   emptyText: { fontSize: 14, color: colors.textSecondary },
 
   footer: { marginTop: 'auto', paddingHorizontal: 20 },
-  footerText: { fontSize: 11, color: colors.textSecondary, textAlign: 'center', lineHeight: 18 },
+  footerText: { fontSize: 12, color: colors.textSecondary, textAlign: 'center', lineHeight: 18 },
 });

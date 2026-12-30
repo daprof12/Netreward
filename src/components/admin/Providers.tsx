@@ -30,6 +30,7 @@ export default function Providers({ kind }: { kind: 'service' | 'network' }) {
     ]);
     return rows.map((r: any) => ({ ...r, state: S ? r.status || 'pending_verification' : r.verified ? 'active' : 'pending_verification', kind: S ? (r.service_type === 'store' ? 'Store service' : 'Online service') : words(r.category), campaigns: camps.filter(c => c[S ? 'service_id' : 'network_id'] === r.id) }));
   }, [table, 'campaigns']);
+  const okRanges = useRows<{ network_id: string; range: string }>(async () => { if (S) return []; const { data, error } = await supabase.from('network_ranges').select('network_id, range'); if (error) throw error; return data ?? []; }, ['networks']);
   const rows = data.rows ?? [], [picked, setPicked] = useState<Record<string, string>>({}), [openId, setOpenId] = useState<string | null>(null), [use, setUse] = useState<{ gb: number; nrt: number; n: number; last: string | null } | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState('');
   const r = rows.find(x => x.id === openId) ?? null, n = (s: string) => rows.filter(x => x.state === s).length, running = (x: Row) => x.campaigns.filter(c => c.status === 'active').length;
 
@@ -63,7 +64,7 @@ export default function Providers({ kind }: { kind: 'service' | 'network' }) {
   });
   const newKey = (x: Row) => run({ title: 'Make a new API key?', message: `The old key stops at once. Reports from ${x.name} fail until its owner puts the new key in.`, details: [[S ? 'Service' : 'Network', x.name], ['Owner', x.provider_name]], confirmLabel: 'Make a new key', danger: true }, async () => { await replaceProviderKey(kind, x.id); return 'New key made. Its owner sees it in their account.'; });
   const remove = (x: Row) => run({ title: `Delete this ${one}?`, message: 'It is removed for good, with its API key and the links to its members.', details: [[S ? 'Service' : 'Network', x.name], ['Owner', x.provider_name]], confirmLabel: 'Delete', danger: true, typeToConfirm: 'DELETE' }, async () => { changed(await supabase.from(table).delete().eq('id', x.id).select('id')); return 'Deleted.'; }, true);
-  const links = r ? LINKS.map(([k, l]) => [l, webLink(r[k])] as const).filter(x => x[1]) : [], ranges = Array.isArray(r?.ip_ranges) ? r!.ip_ranges : [];
+  const links = r ? LINKS.map(([k, l]) => [l, webLink(r[k])] as const).filter(x => x[1]) : [], ranges: unknown[] = Array.isArray(r?.ip_ranges) ? r!.ip_ranges : [], approved = (okRanges.rows ?? []).filter(x => x.network_id === r?.id).map(x => x.range), waitingRanges = !S && r?.state === 'active' && !!okRanges.rows && (ranges.length !== approved.length || ranges.some(x => !approved.includes(String(x).trim())));
 
   return (
     <div className="space-y-5">
@@ -90,6 +91,7 @@ export default function Providers({ kind }: { kind: 'service' | 'network' }) {
             ...(S ? [['Number', readableId('SVC', r.id)]] : []) as [string, ReactNode][], ['Topic', r.category], ['Country', countryOf(r.country)], ['Address', r.business_address], ['Registration number', r.business_reg_number], ['Covers', r.coverage], ['Network number (ASN)', r.asn], ['IP ranges', ranges.length ? ranges.map(String).join(', ') : null], ['Added', when(r.created_at)],
             ['Reported use', !use ? 'Loading' : use.gb < 0 ? 'Could not load' : use.n ? `${gigabytes(use.gb)} in ${count(use.n, 'report')}` : 'Nothing yet'], ['People earned', use && use.n > 0 && nrt(use.nrt)], ['Last report', use?.last && when(use.last)],
           ]} />
+          {waitingRanges && <Note>These IP ranges are not the ones you approved ({approved.join(', ') || 'none'}). NetReward pays this provider its share for people on approved ranges only. Check in a public register that the ranges belong to {r.name}. Ranges that are not valid or far too big are left out.</Note>}
           {links.length > 0 && <div className="flex flex-wrap gap-2">{links.map(([l, u]) => <a key={l} className={`${btn.soft} !px-3`} href={u!} target="_blank" rel="noopener noreferrer">{l}</a>)}</div>}
           {S && !links.length && r.state === 'pending_verification' && <Note>The owner gave no website or app address, so there is nothing to check it against.</Note>}
           <section><h3 className="font-bold mb-2">Campaigns</h3>{r.campaigns.length ? <ul className="divide-y divide-glass-border text-sm max-h-48 overflow-y-auto pr-1">{r.campaigns.map(c => <li key={c.id} className="flex justify-between items-center gap-3 py-2.5"><Two top={c.title} under={`${nrt(c.budget_spent)} given out`} /><Tag tone={c.status === 'active' ? 'good' : 'plain'}>{c.status === 'active' ? 'Running' : c.status === 'completed' ? 'Ended' : words(c.status)}</Tag></li>)}</ul> : <p className="text-sm text-text-secondary">No campaigns yet.</p>}</section>
@@ -99,6 +101,7 @@ export default function Providers({ kind }: { kind: 'service' | 'network' }) {
           <div className="flex flex-wrap gap-2 border-t border-glass-border pt-4">
             {r.state !== 'active' && <button className={btn.good} disabled={busy} onClick={() => set(r, 'active')}><Check size={16} aria-hidden="true" />Approve</button>}
             {r.state !== 'suspended' && (S || r.state === 'active') && <button className={btn.bad} disabled={busy} onClick={() => set(r, S ? 'suspended' : 'pending_verification')}><Ban size={16} aria-hidden="true" />{S ? 'Block' : 'Take approval back'}</button>}
+            {waitingRanges && <button className={btn.good} disabled={busy} onClick={() => run({ title: 'Approve these IP ranges?', message: 'From now on, use from these addresses counts as use of this network, and its owner gets a share of it.', details: [['Network', r.name], ['IP ranges', ranges.map(String).join(', ') || 'None']], confirmLabel: 'Approve ranges' }, async () => { const { data: n, error } = await supabase.rpc('approve_network_ranges', { p_network_id: r.id }); if (error) throw error; void okRanges.reload(); return `${n} ${n === 1 ? 'range' : 'ranges'} approved.`; })}><Check size={16} aria-hidden="true" />Approve IP ranges</button>}
             {r.state === 'active' && <button className={btn.soft} disabled={busy} onClick={() => newKey(r)}><KeyRound size={16} aria-hidden="true" />New API key</button>}
             <button className={btn.soft} onClick={() => navigate('/admin/campaigns')}>Campaigns</button>
             {!r.campaigns.length && <button className={`${btn.bad} sm:ml-auto`} disabled={busy} onClick={() => remove(r)}><Trash2 size={16} aria-hidden="true" />Delete</button>}

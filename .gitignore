@@ -50,3 +50,6 @@ apps/landing/
 
 apps/extension-chrome/*.zip
 /upload/
+
+# Working copy of the money tests
+tests/money/.work/

@@ -6,6 +6,8 @@ import { supabase } from '@/lib/supabase';
 import { useToastStore } from '@/stores/useToastStore';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import NrtLogo from '@/components/ui/NrtLogo';
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Field';
 
 export default function ResetPassword() {
   usePageTitle('Reset Password');
@@ -111,15 +113,15 @@ export default function ResetPassword() {
 
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
-                  <label className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-1.5 block">New Password</label>
+                  <label htmlFor="reset-password-new-password" className="field-label">New Password</label>
                   <div className="relative">
                     <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" size={20} />
-                    <input aria-label="New Password"
+                    <Input id="reset-password-new-password" aria-label="New Password"
                       type={showPassword ? 'text' : 'password'}
                       value={password}
                       onChange={e => setPassword(e.target.value)}
                       placeholder="Min. 6 characters"
-                      className="w-full bg-bg-secondary border border-glass-border rounded-xl py-3 pl-10 pr-10 text-text-primary outline-none focus:border-accent-primary transition-colors"
+                      className="pl-10 pr-10"
                     />
                     <button aria-label="Show or hide"
                       type="button"
@@ -143,10 +145,10 @@ export default function ResetPassword() {
                 </div>
 
                 <div>
-                  <label className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-1.5 block">Confirm Password</label>
+                  <label htmlFor="reset-password-confirm-password" className="field-label">Confirm Password</label>
                   <div className="relative">
                     <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" size={20} />
-                    <input aria-label="Confirm Password"
+                    <input id="reset-password-confirm-password" aria-label="Confirm Password"
                       type={showConfirm ? 'text' : 'password'}
                       value={confirmPassword}
                       onChange={e => setConfirmPassword(e.target.value)}
@@ -168,17 +170,17 @@ export default function ResetPassword() {
                   )}
                 </div>
 
-                <button
+                <Button
                   type="submit"
                   disabled={isLoading || !sessionReady || password.length < 6}
-                  className="w-full flex items-center justify-center gap-2 bg-accent-primary text-primary-foreground font-semibold py-3.5 rounded-xl shadow-lg shadow-accent-primary/25 active:scale-[0.98] transition-all disabled:opacity-60 disabled:cursor-not-allowed mt-2"
+                  className="w-full mt-2"
                 >
                   {isLoading ? (
                     <Loader2 className="w-5 h-5 animate-spin" />
                   ) : (
                     <>Update Password <ArrowRight size={20} /></>
                   )}
-                </button>
+                </Button>
               </form>
             </>
           )}

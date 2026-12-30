@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TextInput, KeyboardAvoidingView, Platform } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { ChevronLeft, DollarSign, ArrowRight, CheckCircle2, Info } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -9,6 +10,12 @@ import { useToastStore } from '@/stores/useToastStore';
 import { useTokenPrice } from '@/hooks/useTokenPrice';
 import { useCurrencyStore } from '@/stores/useCurrencyStore';
 import { useThemeColors } from '@/theme';
+import P2PIdentity from '@/components/P2PIdentity';
+import { getRoleKycStatus } from '@/lib/kycUtils';
+import { confirmAction } from '@/lib/confirm';
+import PercentPick from '@/components/ui/PercentPick';
+import { useWalletStore } from '@/stores/useWalletStore';
+import { Button, Input } from '@/components/ui/Kit';
 
 export default function CreateP2POfferScreen() {
   const router = useRouter();
@@ -16,7 +23,11 @@ export default function CreateP2POfferScreen() {
   const colors = useThemeColors();
   const styles = createStyles(colors);
 
-  const { user } = useAuthStore();
+  const { user, profile } = useAuthStore();
+  const kyc = (['user', 'sp', 'isp', 'store'] as const).map(r => getRoleKycStatus(profile, r));
+  const isVerified = kyc.includes('verified');
+  const balance = Number(useWalletStore(w => w.balanceNRT)) || 0;
+  const [isSaving, setIsSaving] = useState(false);
   const { offers, addOffer, updateOffer, paymentAccounts } = useP2PStore();
   const { showToast } = useToastStore();
   const NRT_LIVE_PRICE = useTokenPrice();
@@ -46,8 +57,10 @@ export default function CreateP2POfferScreen() {
     ? NRT_LIVE_PRICE * (1 + parseFloat(offset || '0') / 100)
     : parseFloat(fixedPrice || '0');
 
-  const handleSubmit = () => {
-    if (!minAmount || !maxAmount || selectedPayments.length === 0) {
+  const handleSubmit = async () => {
+    // An account that was removed since may still be in the offer
+    const methods = selectedPayments.filter(p => paymentAccounts.some((a: any) => a.provider === p));
+    if (!minAmount || !maxAmount || methods.length === 0) {
       showToast('Please fill in all fields', 'error');
       return;
     }
@@ -62,21 +75,33 @@ export default function CreateP2POfferScreen() {
       offset: parseFloat(offset || '0'),
       minAmount: parseFloat(minAmount),
       maxAmount: parseFloat(maxAmount),
-      paymentMethods: selectedPayments,
+      paymentMethods: methods,
       status: 'active' as const,
-      isVerified: true,
-      completionRate: 100,
     };
 
-    if (editOffer) {
-      updateOffer(editOffer.id, offerData);
-      showToast('Offer updated successfully!', 'success');
-    } else {
-      addOffer(offerData as any);
-      showToast('Offer created successfully!', 'success');
+    setIsSaving(true);
+    try {
+      await (editOffer ? updateOffer(editOffer.id, offerData) : addOffer(offerData as any));
+    } catch (e: any) {
+      showToast(e.message || 'Your offer was not saved. Please try again.', 'error');
+      return;
+    } finally {
+      setIsSaving(false);
     }
+    showToast(editOffer ? 'Offer updated' : 'Offer posted', 'success');
 
     router.replace('/wallet/deposit/p2p');
+  };
+
+  const stopOffer = async () => {
+    if (!(await confirmAction({ title: 'Stop this offer?', message: 'Nobody can start a new trade with it. Open trades go on.', confirmLabel: 'Stop offer', danger: true }))) return;
+    try {
+      await updateOffer(editOffer.id, { status: 'closed' });
+      showToast('Offer stopped', 'success');
+      router.replace('/wallet/deposit/p2p');
+    } catch (e: any) {
+      showToast(e.message || 'The offer was not stopped. Please try again.', 'error');
+    }
   };
 
   const togglePayment = (method: string) => {
@@ -161,13 +186,12 @@ export default function CreateP2POfferScreen() {
                   </Text>
                 </View>
                 {/* Note: React Native does not have a native slider built-in without an external package, so we use a text input for offset in this mockup */}
-                <TextInput
-                  style={styles.input}
+                <Input
+                  
                   value={offset}
                   onChangeText={setOffset}
                   placeholder="e.g. -2.5"
                   keyboardType="numeric"
-                  placeholderTextColor={colors.textTertiary}
                 />
               </View>
             ) : (
@@ -203,27 +227,26 @@ export default function CreateP2POfferScreen() {
             <View style={styles.limitsGrid}>
               <View style={styles.limitCol}>
                 <Text style={styles.pricingLabel}>Min {asset}</Text>
-                <TextInput
-                  style={styles.input}
+                <Input
+                  
                   value={minAmount}
                   onChangeText={setMinAmount}
                   placeholder="100"
                   keyboardType="numeric"
-                  placeholderTextColor={colors.textTertiary}
                 />
               </View>
               <View style={styles.limitCol}>
                 <Text style={styles.pricingLabel}>Max {asset}</Text>
-                <TextInput
-                  style={styles.input}
+                <Input
+                  
                   value={maxAmount}
                   onChangeText={setMaxAmount}
                   placeholder="5000"
                   keyboardType="numeric"
-                  placeholderTextColor={colors.textTertiary}
                 />
               </View>
             </View>
+            {type === 'sell' && <PercentPick base={balance} value={maxAmount} onPick={setMaxAmount} caption={`Largest amount, as part of your balance (${balance.toLocaleString(undefined, { maximumFractionDigits: 6 })} NRT)`} />}
             <View style={styles.limitsValueBox}>
               <Text style={styles.limitsValueText}>
                 Value: <Text style={{ fontWeight: 'bold', color: colors.textPrimary }}>{symbol}{(parseFloat(minAmount || '0') * calculatedPrice * (rate / 0.005)).toLocaleString(undefined, { maximumFractionDigits: 6 })}</Text> to <Text style={{ fontWeight: 'bold', color: colors.textPrimary }}>{symbol}{(parseFloat(maxAmount || '0') * calculatedPrice * (rate / 0.005)).toLocaleString(undefined, { maximumFractionDigits: 6 })}</Text>
@@ -279,9 +302,14 @@ export default function CreateP2POfferScreen() {
             </Text>
           </View>
 
-          <Pressable style={styles.submitBtn} onPress={handleSubmit}>
-            <Text style={styles.submitBtnText}>{editOffer ? 'Save Changes' : 'Post Offer'}</Text>
-          </Pressable>
+          {!isVerified && <P2PIdentity pending={kyc.includes('pending')} />}
+
+          <Button disabled={!isVerified || isSaving} onPress={handleSubmit} style={{ width: '100%' }}>{isSaving ? 'Saving...' : editOffer ? 'Save Changes' : 'Post Offer'}</Button>
+          {editOffer && (
+            <Pressable accessibilityRole="button" onPress={stopOffer} style={{ marginTop: 12, paddingVertical: 14, borderRadius: 16, alignItems: 'center', borderWidth: 1, borderColor: 'rgba(239, 68, 68, 0.25)', backgroundColor: 'rgba(239, 68, 68, 0.1)' }}>
+              <Text style={{ fontSize: 14, fontWeight: 'bold', color: colors.error }}>Stop this offer</Text>
+            </Pressable>
+          )}
 
         </ScrollView>
       </KeyboardAvoidingView>
@@ -300,7 +328,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   container: { flex: 1, paddingHorizontal: 16 },
 
   section: { marginBottom: 20 },
-  sectionLabel: { fontSize: 11, fontWeight: 'bold', color: colors.textSecondary, marginBottom: 8, letterSpacing: 0.5 },
+  sectionLabel: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary, marginBottom: 8, letterSpacing: 0.5 },
   segmentedControl: { flexDirection: 'row', backgroundColor: colors.bgSecondary, padding: 4, borderRadius: 20 },
   segmentBtn: { flex: 1, paddingVertical: 12, alignItems: 'center', borderRadius: 16 },
   segmentBtnActiveBuy: { backgroundColor: colors.bgPrimary, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 4, elevation: 2 },
@@ -315,7 +343,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   segmentedControlSmall: { flexDirection: 'row', backgroundColor: colors.bgSecondary, padding: 4, borderRadius: 16 },
   segmentBtnSmall: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14 },
   segmentBtnSmallActive: { backgroundColor: colors.bgPrimary, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.1, shadowRadius: 2, elevation: 1 },
-  segmentTextSmall: { fontSize: 11, fontWeight: 'bold', color: colors.textSecondary },
+  segmentTextSmall: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary },
 
   pricingMarket: { gap: 16 },
   pricingRow: { flexDirection: 'row', justifyContent: 'space-between' },
@@ -327,7 +355,7 @@ const createStyles = (colors: any) => StyleSheet.create({
 
   pricingFixed: { gap: 12 },
   fixedHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  useMarketText: { fontSize: 11, fontWeight: 'bold', color: colors.accentText },
+  useMarketText: { fontSize: 12, fontWeight: 'bold', color: colors.accentText },
   inputWrapper: { position: 'relative', justifyContent: 'center' },
   currencySymbol: { position: 'absolute', left: 16, fontSize: 16, fontWeight: 'bold', color: colors.textSecondary, zIndex: 1 },
   amountInput: { backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder, borderRadius: 16, paddingVertical: 14, paddingLeft: 36, paddingRight: 16, fontSize: 18, fontWeight: 'bold', color: colors.textPrimary },
@@ -337,7 +365,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   limitsGrid: { flexDirection: 'row', gap: 12, marginBottom: 12 },
   limitCol: { flex: 1 },
   limitsValueBox: { backgroundColor: colors.bgSecondary, padding: 12, borderRadius: 20, alignItems: 'center', borderWidth: 1, borderColor: colors.glassBorder },
-  limitsValueText: { fontSize: 11, color: colors.textSecondary },
+  limitsValueText: { fontSize: 12, color: colors.textSecondary },
 
   addPaymentText: { fontSize: 12, fontWeight: 'bold', color: colors.accentText },
   paymentsList: { gap: 8 },
@@ -346,7 +374,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   paymentBtnLeft: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   paymentIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center' },
   paymentProvider: { fontSize: 13, fontWeight: 'bold', color: colors.textPrimary },
-  paymentAccount: { fontSize: 10, color: colors.textSecondary },
+  paymentAccount: { fontSize: 12, color: colors.textSecondary },
   
   emptyPayments: { alignItems: 'center', paddingVertical: 16 },
   emptyPaymentsText: { fontSize: 12, color: colors.textSecondary, marginBottom: 12 },
@@ -354,7 +382,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   setupBtnText: { fontSize: 12, fontWeight: 'bold', color: colors.textPrimary },
 
   warningBox: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(59, 130, 246, 0.05)', padding: 16, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(59, 130, 246, 0.2)', marginBottom: 24, gap: 12 },
-  warningText: { flex: 1, fontSize: 11, color: colors.textSecondary, lineHeight: 18 },
+  warningText: { flex: 1, fontSize: 12, color: colors.textSecondary, lineHeight: 18 },
 
   submitBtn: { width: '100%', paddingVertical: 18, borderRadius: 16, backgroundColor: colors.accentFill, alignItems: 'center', shadowColor: colors.accentPrimary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 6 },
   submitBtnText: { color: '#fff', fontSize: 16, fontWeight: 'bold' },

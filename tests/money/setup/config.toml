@@ -1,0 +1,47 @@
+# The test database. It has its own name and ports, so it never touches another local project.
+project_id = "netreward-money-tests"
+
+[api]
+port = 54721
+schemas = ["public"]
+max_rows = 1000
+
+[db]
+port = 54722
+shadow_port = 54720
+major_version = 17
+
+[auth]
+enabled = true
+site_url = "http://127.0.0.1:3000"
+
+[auth.email]
+enable_signup = true
+enable_confirmations = false
+
+[auth.rate_limit]
+sign_in_sign_ups = 1000
+
+[edge_runtime]
+enabled = true
+policy = "per_worker"
+
+[studio]
+enabled = false
+[local_smtp]
+enabled = false
+[realtime]
+enabled = false
+[storage]
+enabled = false
+[analytics]
+enabled = false
+
+[functions.tracking]
+verify_jwt = false
+[functions.checkout-sessions]
+verify_jwt = false
+[functions.paystack-webhook]
+verify_jwt = false
+[functions.dispense-nrt]
+verify_jwt = false

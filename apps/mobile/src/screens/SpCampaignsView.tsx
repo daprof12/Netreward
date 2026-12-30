@@ -1,6 +1,7 @@
 import ToastHost from '@/components/ui/ToastHost';
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Modal, TextInput, Image } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Modal, TextInput, Image } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Badge, Empty } from '@/components/ui/Kit';
 import { useThemeColors, shadows } from '@/theme';
@@ -198,7 +199,7 @@ export default function SpCampaignsView({ store = false }: { store?: boolean }) 
                   {store && (
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 12 }}>
                       {([['🌐 Web', service.webUrl], ['🤖 Android', service.androidUrl], ['🍎 iOS', service.iosUrl], ['🐧 Linux', (service as { linuxUrl?: string }).linuxUrl]] as const).filter(([, url]) => url).map(([label]) => (
-                        <Text key={label} style={{ fontSize: 10, fontWeight: '500', color: colors.textSecondary, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 12, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.bgSecondary, overflow: 'hidden' }}>{label}</Text>
+                        <Text key={label} style={{ fontSize: 12, fontWeight: '500', color: colors.textSecondary, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 12, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.bgSecondary, overflow: 'hidden' }}>{label}</Text>
                       ))}
                     </View>
                   )}
@@ -272,12 +273,12 @@ export default function SpCampaignsView({ store = false }: { store?: boolean }) 
                     </View>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                        <NrtAmount value={campaign.spentNrt} style={{ fontSize: 10, color: colors.textSecondary }} />
-                        <Text style={{ fontSize: 10, color: colors.textSecondary }}> Spent</Text>
+                        <NrtAmount value={campaign.spentNrt} style={{ fontSize: 12, color: colors.textSecondary }} />
+                        <Text style={{ fontSize: 12, color: colors.textSecondary }}> Spent</Text>
                       </View>
                       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                        <NrtAmount value={campaign.budgetNrt} style={{ fontSize: 10, color: colors.textSecondary }} />
-                        <Text style={{ fontSize: 10, color: colors.textSecondary }}> Budget</Text>
+                        <NrtAmount value={campaign.budgetNrt} style={{ fontSize: 12, color: colors.textSecondary }} />
+                        <Text style={{ fontSize: 12, color: colors.textSecondary }}> Budget</Text>
                       </View>
                     </View>
 
@@ -359,7 +360,7 @@ export default function SpCampaignsView({ store = false }: { store?: boolean }) 
                   </View>
                   <View>
                     <Text style={styles.actionText}>Stop Campaign</Text>
-                    <Text style={{ fontSize: 10, color: colors.textSecondary }}>Refunds unspent NRT. Users keep what they earned.</Text>
+                    <Text style={{ fontSize: 12, color: colors.textSecondary }}>Refunds unspent NRT. Users keep what they earned.</Text>
                   </View>
                 </Pressable>
               )}
@@ -435,7 +436,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   cardMeta: { fontSize: 12, color: colors.textSecondary, textTransform: 'capitalize' },
   
   verifiedBadge: { backgroundColor: 'rgba(16, 185, 129, 0.1)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
-  verifiedText: { fontSize: 10, fontWeight: 'bold', color: colors.success },
+  verifiedText: { fontSize: 12, fontWeight: 'bold', color: colors.success },
 
   manageBtn: { backgroundColor: 'rgba(167, 139, 250, 0.1)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, height: 28, justifyContent: 'center' },
   manageBtnText: { fontSize: 12, fontWeight: 'bold', color: colors.accentText },

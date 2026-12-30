@@ -1,16 +1,18 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, ChevronRight, X } from 'lucide-react';
-import { useGettingStarted } from '@/hooks/useGettingStarted';
+import { endStart, startIsOver, useGettingStarted } from '@/hooks/useGettingStarted';
 import { useAuthStore } from '@/stores/useAuthStore';
 
 /** Shows new people what to do next. Goes away when everything is done, or when they close it. */
 export default function GettingStarted({ seller }: { seller?: Parameters<typeof useGettingStarted>[0] }) {
-  const userId = useAuthStore((s) => s.user?.id);
-  const key = `nrt_start_closed_${userId}_${seller?.role ?? 'user'}`;
+  const user = useAuthStore((s) => s.user), role = seller?.role ?? 'user';
+  const key = `nrt_start_closed_${user?.id}_${role}`;
   const [closed, setClosed] = useState(() => localStorage.getItem(key) === '1');
   const steps = useGettingStarted(seller);
-  if (closed || !steps) return null;
+  const over = startIsOver(user, role), finished = !!steps?.length && steps.every((s) => s.done);
+  useEffect(() => { if ((finished || closed) && !over) void endStart(role).catch(() => {}); }, [finished, closed, over, role]);
+  if (over || closed || !steps) return null;
   const done = steps.filter((s) => s.done).length;
   if (done === steps.length) return null;
   const next = steps.findIndex((s) => !s.done);

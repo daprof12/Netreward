@@ -20,6 +20,7 @@ import { usePageTitle } from '@/hooks/usePageTitle';
 import NrtAmount from '@/components/ui/NrtAmount';
 import { loadCheckout, nextRenewal, payCheckout, type Checkout } from '@/lib/checkout';
 import { onLive } from '@/lib/liveSync';
+import { Button } from '@/components/ui/Button';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -292,7 +293,7 @@ export default function PaymentAuthorize() {
         <div className="flex items-center justify-center gap-2 mb-8">
           <NrtLogo size={32} animate="draw" />
           <span className="font-black text-lg text-text-primary">NetReward</span>
-          <span className="text-[10px] font-bold bg-accent-primary/10 text-accent-primary px-2 py-0.5 rounded-full ml-1">
+          <span className="text-xs font-bold bg-accent-primary/10 text-accent-primary px-2 py-0.5 rounded-full ml-1">
             Secure Pay
           </span>
         </div>
@@ -327,12 +328,12 @@ export default function PaymentAuthorize() {
                   Log in to your NetReward account to complete this payment.
                 </p>
               </div>
-              <button
+              <Button
                 onClick={() => navigate('/auth')}
-                className="w-full py-4 bg-accent-primary text-primary-foreground font-bold rounded-xl shadow-lg shadow-accent-primary/20 flex items-center justify-center gap-2"
+                className="w-full"
               >
                 Sign In <ArrowRight size={18} />
-              </button>
+              </Button>
             </motion.div>
           )}
 
@@ -432,7 +433,7 @@ export default function PaymentAuthorize() {
                 {/* Expiry */}
                 <div className="flex items-center justify-center gap-1.5 relative z-10">
                   <div className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
-                  <p className="text-[10px] text-text-secondary font-medium">
+                  <p className="text-xs text-text-secondary font-medium">
                     Expires in{' '}
                     <span className="font-bold text-amber-400 font-mono">{countdown || '--:--'}</span>
                   </p>
@@ -448,23 +449,23 @@ export default function PaymentAuthorize() {
                   </div>
                 )}
                 {insufficientBalance && (
-                  <button onClick={() => navigate('/wallet/deposit')} className="btn btn-secondary w-full relative z-10">Top up wallet</button>
+                  <Button onClick={() => navigate('/wallet/deposit')} variant="secondary" className="w-full relative z-10">Top up wallet</Button>
                 )}
               </div>
 
               {/* Security badge */}
               <div className="flex items-center justify-center gap-2 text-text-secondary">
                 <Shield size={12} className="text-accent-primary" />
-                <p className="text-[10px]">You pay from your NetReward balance. The merchant never sees your account.</p>
+                <p className="text-xs">You pay from your NetReward balance. The merchant never sees your account.</p>
               </div>
 
               {/* Actions */}
               <div className="space-y-3">
-                <button
+                <Button
                   id="pay-authorize-btn"
                   onClick={handlePay}
                   disabled={insufficientBalance}
-                  className="w-full py-4 bg-accent-primary text-primary-foreground font-bold rounded-2xl shadow-lg shadow-accent-primary/20 flex items-center justify-center gap-2 transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full"
                 >
                   {biometricsEnabled && isBiometricSetup ? (
                     <>Confirm with Biometrics <Fingerprint size={18} /></>
@@ -473,15 +474,15 @@ export default function PaymentAuthorize() {
                   ) : (
                     <>{session.checkout.billing_interval && autoRenew ? `Subscribe, pay every ${session.checkout.billing_interval}` : 'Pay now'} <ArrowRight size={18} /></>
                   )}
-                </button>
+                </Button>
 
                 {biometricsEnabled && isBiometricSetup && hasPin && (
-                  <button
+                  <Button
                     onClick={() => setShowPin(true)}
-                    className="w-full py-3 bg-bg-secondary text-text-primary font-bold rounded-2xl border border-glass-border"
+                    variant="secondary" className="w-full"
                   >
                     Use PIN Instead
-                  </button>
+                  </Button>
                 )}
 
                 <button
@@ -554,27 +555,27 @@ export default function PaymentAuthorize() {
                       transition={{ duration: 3, ease: 'linear' }}
                     />
                   </div>
-                  <button
+                  <Button
                     onClick={() => { window.location.href = session.successUrl!; }}
-                    className="w-full py-3 bg-bg-secondary text-text-primary font-bold rounded-xl border border-glass-border flex items-center justify-center gap-2"
+                    variant="secondary" className="w-full"
                   >
                     Return Now <ExternalLink size={14} />
-                  </button>
+                  </Button>
                 </div>
               ) : (
                 <div className="w-full space-y-3">
-                  <button
+                  <Button
                     onClick={() => navigate('/transactions')}
-                    className="w-full py-4 bg-bg-secondary text-text-primary font-bold rounded-xl border border-glass-border"
+                    variant="secondary" className="w-full"
                   >
                     View Receipt
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     onClick={() => navigate('/')}
-                    className="w-full py-4 bg-accent-primary text-primary-foreground font-bold rounded-xl shadow-lg shadow-accent-primary/20"
+                    className="w-full"
                   >
                     Back to Home
-                  </button>
+                  </Button>
                 </div>
               )}
             </motion.div>
@@ -597,19 +598,19 @@ export default function PaymentAuthorize() {
                 </p>
               </div>
               <div className="w-full space-y-3">
-                <button
+                <Button
                   onClick={loadSession}
-                  className="w-full py-4 bg-accent-primary text-primary-foreground font-bold rounded-xl shadow-lg shadow-accent-primary/20"
+                  className="w-full"
                 >
                   Try Again
-                </button>
+                </Button>
                 {session?.cancelUrl && (
-                  <button
+                  <Button
                     onClick={() => { window.location.href = session.cancelUrl!; }}
-                    className="w-full py-3 bg-bg-secondary text-text-primary font-bold rounded-xl border border-glass-border flex items-center justify-center gap-2"
+                    variant="secondary" className="w-full"
                   >
                     Return to Merchant <ExternalLink size={14} />
-                  </button>
+                  </Button>
                 )}
                 <button
                   onClick={handleCancel}
@@ -637,7 +638,7 @@ export default function PaymentAuthorize() {
                   This payment request has expired. Ask the merchant to generate a new one.
                 </p>
               </div>
-              <button
+              <Button
                 onClick={() => {
                   if (window.history.length > 1) {
                     navigate(-1);
@@ -645,10 +646,10 @@ export default function PaymentAuthorize() {
                     navigate('/');
                   }
                 }}
-                className="w-full py-3 bg-bg-secondary text-text-primary font-bold rounded-xl border border-glass-border flex items-center justify-center gap-2 hover:bg-glass-bg transition-colors"
+                variant="secondary" className="w-full"
               >
                 <ChevronLeft size={16} /> Go Back
-              </button>
+              </Button>
             </motion.div>
           )}
 
@@ -668,9 +669,9 @@ export default function PaymentAuthorize() {
                   This payment link is invalid, already completed, or no longer exists.
                 </p>
               </div>
-              <button onClick={() => navigate('/')} className="w-full py-3 bg-bg-secondary text-text-primary font-bold rounded-xl border border-glass-border">
+              <Button onClick={() => navigate('/')} variant="secondary" className="w-full">
                 Go to home
-              </button>
+              </Button>
             </motion.div>
           )}
 

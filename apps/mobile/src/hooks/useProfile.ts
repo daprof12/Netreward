@@ -8,6 +8,7 @@ export interface UserProfile {
   role: 'user' | 'sp' | 'isp' | 'store' | 'influencer' | 'admin';
   display_name: string | null;
   phone: string | null;
+  country: string | null;
   avatar_url: string | null;
   kyc_verified: boolean;
 }

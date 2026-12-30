@@ -34,9 +34,9 @@ export function formatNrt(
   const num = typeof value === 'string' ? parseFloat(value) : (value ?? 0);
 
   if (isNaN(num)) return { type: 'plain', text: '0' };
-  if (num === 0)  return { type: 'plain', text: '0' };
+  if (num === 0) return { type: 'plain', text: '0' };
 
-  let abs  = Math.abs(num);
+  let abs = Math.abs(num);
   const sign = num < 0 ? '-' : showSign && num > 0 ? '+' : '';
 
   // ── Compact subscript range (< 0.001) ─────────────────────────────────────
@@ -57,13 +57,13 @@ export function formatNrt(
 
     if (roundedAbs < 0.001) {
       // Show capped precision for micro amounts without trailing zeros
-      const raw         = roundedAbs.toFixed(18).replace(/0+$/, ''); 
+      const raw = roundedAbs.toFixed(18).replace(/0+$/, '');
       if (raw === '0' || raw === '0.') return { type: 'plain', text: sign + '0' };
 
-      const afterDot    = raw.split('.')[1] ?? '';
+      const afterDot = raw.split('.')[1] ?? '';
 
       // Count leading zeros again (rounding may have shifted it)
-      let leadingZeros  = 0;
+      let leadingZeros = 0;
       for (const ch of afterDot) {
         if (ch === '0') leadingZeros++;
         else break;
@@ -71,15 +71,15 @@ export function formatNrt(
 
       // Extract significant digits
       const sigStart = leadingZeros;
-      const sig      = afterDot.slice(sigStart) || '0';
+      const sig = afterDot.slice(sigStart) || '0';
 
       // "0.0" already shows one zero; subscript shows how many MORE zeros follow
       const subscriptZeros = leadingZeros - 1;
 
       return {
-        type:   'subscript',
+        type: 'subscript',
         prefix: sign + '0.0',
-        zeros:  subscriptZeros,
+        zeros: subscriptZeros,
         suffix: sig,
       };
     } else {
@@ -105,7 +105,7 @@ export function formatNrt(
  * Plain-text version — useful for toasts, console logs, input placeholders.
  * Renders compact form as  "0.0[8]89"  (bracket notation, no real subscript).
  */
-const subscriptMap = ['₀','₁','₂','₃','₄','₅','₆','₇','₈','₉'];
+const subscriptMap = ['₀', '₁', '₂', '₃', '₄', '₅', '₆', '₇', '₈', '₉'];
 function toSubscript(num: number): string {
   return num.toString().split('').map(d => subscriptMap[parseInt(d)]).join('');
 }

@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, ActivityIndicator, Dimensions } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TextInput, ActivityIndicator, Dimensions } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Filter, ChevronLeft, Plus, Search, ArrowRightLeft, ListOrdered, ShieldAlert, AlertCircle, CheckCircle2, TrendingUp, XCircle, CreditCard, ShieldCheck, Clock } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -223,8 +224,7 @@ export default function P2PMarketplaceScreen() {
                           {offer.isVerified && <ShieldCheck size={14} color="#3b82f6" />}
                         </View>
                         <Text style={styles.userStats}>
-                          <Text style={{ color: colors.accentText, fontWeight: 'bold' }}>⭐ {offer.rating || 'N/A'} </Text>
-                          ({offer.reviewCount || 0})
+                          {offer.reviewCount ? <Text style={{ color: colors.accentText, fontWeight: 'bold' }}>⭐ {offer.rating} ({offer.reviewCount})</Text> : 'No ratings yet'} · {offer.trades === 1 ? '1 trade' : `${offer.trades || 0} trades`}
                         </Text>
                       </View>
                     </View>
@@ -357,18 +357,18 @@ const createStyles = (colors: any) => StyleSheet.create({
   userInitial: { width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(16, 185, 129, 0.1)', alignItems: 'center', justifyContent: 'center' },
   userInitialText: { fontSize: 14, fontWeight: 'bold', color: colors.accentText },
   userName: { fontSize: 15, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 2 },
-  userStats: { fontSize: 11, color: colors.textSecondary },
-  priceLabel: { fontSize: 11, color: colors.textSecondary, fontWeight: 'bold', marginBottom: 2 },
+  userStats: { fontSize: 12, color: colors.textSecondary },
+  priceLabel: { fontSize: 12, color: colors.textSecondary, fontWeight: 'bold', marginBottom: 2 },
   priceValue: { fontSize: 18, fontWeight: '900', color: colors.textPrimary },
 
   offerLimits: { flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.glassBorder, paddingVertical: 12, marginBottom: 12 },
-  limitLabel: { fontSize: 10, fontWeight: 'bold', color: colors.textSecondary, marginBottom: 4 },
+  limitLabel: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary, marginBottom: 4 },
   limitValue: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary },
 
   offerFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   methodsRow: { flexDirection: 'row', gap: 6, flexWrap: 'wrap', flex: 1, marginRight: 16 },
   methodBadge: { backgroundColor: colors.bgSecondary, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 14 },
-  methodText: { fontSize: 10, fontWeight: 'bold', color: colors.textSecondary },
+  methodText: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary },
 
   actionBtn: { paddingHorizontal: 24, paddingVertical: 10, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   actionBtnBuy: { backgroundColor: colors.accentFill },
@@ -377,7 +377,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   actionBtnText: { color: '#fff', fontSize: 14, fontWeight: 'bold' },
 
   statusBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 16 },
-  statusText: { fontSize: 10, fontWeight: 'bold' },
+  statusText: { fontSize: 12, fontWeight: 'bold' },
 
   emptyState: { alignItems: 'center', justifyContent: 'center', paddingVertical: 40, backgroundColor: colors.glass, ...shadows.glass, borderRadius: 20, borderWidth: 1, borderColor: colors.glassBorder, borderStyle: 'dashed' },
   emptyTitle: { fontSize: 14, color: colors.textSecondary },
@@ -387,8 +387,8 @@ const createStyles = (colors: any) => StyleSheet.create({
   mgmtCard: { flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.glass, ...shadows.glass, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: colors.glassBorder, gap: 12 },
   mgmtIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   mgmtTitle: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 2 },
-  mgmtSub: { fontSize: 10, color: colors.textSecondary },
+  mgmtSub: { fontSize: 12, color: colors.textSecondary },
 
   kycWarning: { flexDirection: 'row', backgroundColor: colors.glass, ...shadows.glass, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder },
-  kycWarningText: { flex: 1, fontSize: 11, color: colors.textSecondary, lineHeight: 18 },
+  kycWarningText: { flex: 1, fontSize: 12, color: colors.textSecondary, lineHeight: 18 },
 });

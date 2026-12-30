@@ -19,6 +19,7 @@ declare global {
       onSocialSignIn: (callback: (link: string) => void) => () => void;
       onScan2Pay: (callback: (sessionId: string) => void) => () => void;
       installUpdate: () => void;
+      onAppError?: (callback: (e: { message: string; stack?: string }) => void) => () => void;
     };
   }
 }
@@ -35,7 +36,7 @@ export function useDesktopIntegration() {
   const { user } = useAuthStore();
 
   useEffect(() => {
-    let intervalId: NodeJS.Timeout;
+    let intervalId: ReturnType<typeof setTimeout>;
     
     const fetchActiveSession = async () => {
       if (!user?.id) return;

@@ -75,8 +75,8 @@ export function useReferrals() {
         .from('kv_settings')
         .select('value')
         .eq('key', 'referral_config')
-        .single();
-      if (error) return DEFAULT_REFERRAL_CONFIG;
+        .maybeSingle();
+      if (error || !data) return DEFAULT_REFERRAL_CONFIG;
       try {
         const parsed = typeof data.value === 'string'
           ? JSON.parse(data.value)

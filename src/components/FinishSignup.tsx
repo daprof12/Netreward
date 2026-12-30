@@ -6,6 +6,8 @@ import NrtLogo from '@/components/ui/NrtLogo';
 import { forgetSignupChoices, signupChoices } from '@/lib/socialSignIn';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/stores/useAuthStore';
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Field';
 
 const TYPES = [
   ['user', 'Personal', 'Earn NRT for the internet you use'],
@@ -65,8 +67,8 @@ export default function FinishSignup({ onDone }: { onDone: () => void }) {
         </div>
         <div className="relative">
           <UserIcon className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" size={20} />
-          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} aria-label="Display name" placeholder="Display name (others can see it)"
-            className="w-full bg-bg-secondary border border-glass-border rounded-xl py-3 pl-10 pr-4 text-text-primary outline-none focus:border-accent-primary" />
+          <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} aria-label="Display name" placeholder="Display name (others can see it)"
+            className="pl-10 pr-4" />
         </div>
         <CountrySelect value={country} onChange={setCountry} placeholder="Select your country" />
         <fieldset className="space-y-2">
@@ -79,9 +81,9 @@ export default function FinishSignup({ onDone }: { onDone: () => void }) {
           ))}
         </fieldset>
         {problem && <p role="alert" className="text-sm text-red-500">{problem}</p>}
-        <button type="submit" disabled={saving} className="btn btn-primary w-full justify-center">
+        <Button type="submit" disabled={saving} className="w-full">
           {saving ? <Loader2 size={18} className="animate-spin" /> : <>Continue <ArrowRight size={18} /></>}
-        </button>
+        </Button>
         <button type="button" onClick={() => void signOut()} className="w-full text-sm text-text-secondary hover:underline">Use another account</button>
       </form>
     </div>

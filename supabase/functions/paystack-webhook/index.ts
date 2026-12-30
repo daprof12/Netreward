@@ -1,4 +1,4 @@
-import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
+import { reportFault, serve } from '../_shared/monitor.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { adminKey } from '../_shared/keys.ts';
 import { safeEqual, toMinor } from '../_shared/security.ts';
@@ -87,6 +87,7 @@ serve(async (req) => {
       if (rowError) return new Response('Database Error', { status: 500 });
       if (!row || status !== 'success' || Number(amount) !== toMinor(Number(row.amount_fiat)) || currency !== row.currency) {
         console.error(`Paystack payment ${reference} does not match our record; not credited`);
+        reportFault('paystack-webhook', 'A payment does not match our record, so it was not credited', reference);
         return new Response('OK', { status: 200 });
       }
       

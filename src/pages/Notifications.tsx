@@ -5,6 +5,7 @@ import { usePageTitle } from '@/hooks/usePageTitle';
 import { useNotificationStore, type Notification } from '@/stores/useNotificationStore';
 import { Skeleton } from '@/components/ui/skeleton';
 import EmptyState from '@/components/ui/EmptyState';
+import { Button } from '@/components/ui/Button';
 
 const ICON = { payment: CreditCard, campaign: Package, p2p: MessageCircle, system: ShieldAlert };
 const KINDS = [['all', 'All'], ['payment', 'Payments'], ['campaign', 'Campaigns'], ['p2p', 'P2P'], ['system', 'Account']] as const;
@@ -13,7 +14,7 @@ const PAGE = 30;
 export default function Notifications() {
   usePageTitle('Notifications');
   const navigate = useNavigate();
-  const { notifications, unreadCount, isLoading, error, markAsRead, markAllAsRead } = useNotificationStore();
+  const { notifications, unreadCount, isLoading, markAsRead, markAllAsRead } = useNotificationStore();
   const [kind, setKind] = useState<(typeof KINDS)[number][0]>('all');
   const [shown, setShown] = useState(PAGE);
   const list = notifications.filter(n => kind === 'all' || n.type === kind);
@@ -31,13 +32,12 @@ export default function Notifications() {
       <div className="flex gap-2 overflow-x-auto scrollbar-hide" role="group" aria-label="Show">
         {KINDS.map(([id, label]) => (
           <button key={id} onClick={() => { setKind(id); setShown(PAGE); }} aria-pressed={kind === id}
-            className={`px-4 min-h-10 rounded-full text-sm font-semibold whitespace-nowrap border ${kind === id ? 'bg-accent-primary text-white border-accent-primary' : 'bg-bg-secondary border-glass-border text-text-secondary'}`}>{label}</button>
+            className={`px-4 min-h-11 rounded-full text-sm font-semibold whitespace-nowrap border ${kind === id ? 'bg-accent-primary text-white border-accent-primary' : 'bg-bg-secondary border-glass-border text-text-secondary'}`}>{label}</button>
         ))}
       </div>
 
       {isLoading && !notifications.length ? [1, 2, 3].map(i => <Skeleton key={i} className="h-20 rounded-xl" />)
-        : error && !notifications.length ? <p role="alert" className="py-12 text-center text-sm text-text-secondary">Your notifications could not be loaded.</p>
-        : !list.length ? <EmptyState icon={<Bell size={28} />} title="Nothing here yet" message="News about your campaigns, payments and account shows up here." />
+        : !list.length ? <EmptyState icon={<Bell size={28} />} title="Nothing here yet" of="users notifications" message="News about your campaigns, payments and account shows up here." />
         : (
           <ul className="glass rounded-2xl divide-y divide-glass-border overflow-hidden">
             {list.slice(0, shown).map(n => {
@@ -58,7 +58,7 @@ export default function Notifications() {
             })}
           </ul>
         )}
-      {list.length > shown && <button onClick={() => setShown(shown + PAGE)} className="w-full min-h-12 rounded-xl border border-glass-border bg-bg-secondary text-sm font-bold">Show more</button>}
+      {list.length > shown && <Button onClick={() => setShown(shown + PAGE)} variant="secondary" className="w-full">Show more</Button>}
     </div>
   );
 }

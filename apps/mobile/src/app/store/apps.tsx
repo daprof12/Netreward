@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Image, Linking, Pressable, Text, TextInput, View } from 'react-native';
+import { Image, Linking, Text, TextInput, View } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { Code, Filter, Package, Plus, Search, ShieldCheck, Upload } from 'lucide-react-native';
 import { Badge, Bone, Button, Card, Chip, Empty, Field, Label, Page, Pick, Sheet, type Tone } from '@/components/ui/Kit';
 import { webLink } from '@/lib/links';
@@ -50,7 +51,7 @@ export default function StoreApps() {
     <Page back title="Store Apps" subtitle="The apps your store offers" refresh={load}>
       <View style={{ flexDirection: 'row', gap: 12 }}>
         {([['Total Apps', String(all.length), c.blue], ['Integrated', String(all.filter((a) => a.integration_status === 'integrated').length), c.success], ['Unclaimed NRT', all.reduce((n, a) => n + (Number(a.unclaimed_nrt) || 0), 0).toFixed(2), c.amber]] as const).map(([k, v, ink]) => (
-          <Card key={k} style={{ flex: 1, padding: 12 }}><Text style={{ fontSize: 10, fontWeight: 'bold', color: c.textSecondary }}>{k}</Text><Text numberOfLines={1} style={{ fontSize: 18, fontWeight: '900', marginTop: 4, color: ink }}>{v}</Text></Card>
+          <Card key={k} style={{ flex: 1, padding: 12 }}><Text style={{ fontSize: 12, fontWeight: 'bold', color: c.textSecondary }}>{k}</Text><Text numberOfLines={1} style={{ fontSize: 18, fontWeight: '900', marginTop: 4, color: ink }}>{v}</Text></Card>
         ))}
       </View>
       <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -66,12 +67,12 @@ export default function StoreApps() {
             <Card key={a.id} style={{ flexDirection: 'row', gap: 16 }}>
               <View style={{ width: 48, height: 48, borderRadius: 20, overflow: 'hidden', backgroundColor: c.bgSecondary, borderWidth: 1, borderColor: c.glassBorder, alignItems: 'center', justifyContent: 'center' }}>{logo ? <Image source={{ uri: logo }} style={{ width: '100%', height: '100%' }} /> : <Text style={{ fontSize: 18, fontWeight: '900', color: c.accentText }}>{name[0]?.toUpperCase()}</Text>}</View>
               <View style={{ flex: 1, gap: 8 }}>
-                <View><View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 14, fontWeight: 'bold', color: c.textPrimary }}>{name}</Text>{a.sp_verified && <ShieldCheck size={13} color={c.success} />}</View><Text style={{ fontSize: 11, color: c.textSecondary }}>{a.app_category}</Text></View>
+                <View><View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 14, fontWeight: 'bold', color: c.textPrimary }}>{name}</Text>{a.sp_verified && <ShieldCheck size={13} color={c.success} />}</View><Text style={{ fontSize: 12, color: c.textSecondary }}>{a.app_category}</Text></View>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
                   <Badge tone={tone}>{label}</Badge>{a.source === 'auto_linked' ? <Badge tone="blue">Auto</Badge> : a.source === 'csv_import' ? <Badge tone="purple">List</Badge> : null}
-                  {!!a.api_key_hint && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Code size={10} color={c.textSecondary} /><Text style={{ fontSize: 10, fontFamily: 'monospace', color: c.textSecondary }}>{a.api_key_hint}</Text></View>}
+                  {!!a.api_key_hint && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Code size={10} color={c.textSecondary} /><Text style={{ fontSize: 12, fontFamily: 'monospace', color: c.textSecondary }}>{a.api_key_hint}</Text></View>}
                 </View>
-                <View style={{ flexDirection: 'row', gap: 20 }}>{([['Unclaimed', a.unclaimed_nrt, c.amber], ['Claimed', a.claimed_nrt, c.success]] as const).map(([k, v, ink]) => <View key={k}><Text style={{ fontSize: 10, fontWeight: 'bold', color: c.textSecondary }}>{k}</Text><Text style={{ fontSize: 12, fontWeight: '900', color: ink }}>{Number(v || 0).toFixed(4)} NRT</Text></View>)}</View>
+                <View style={{ flexDirection: 'row', gap: 20 }}>{([['Unclaimed', a.unclaimed_nrt, c.amber], ['Claimed', a.claimed_nrt, c.success]] as const).map(([k, v, ink]) => <View key={k}><Text style={{ fontSize: 12, fontWeight: 'bold', color: c.textSecondary }}>{k}</Text><Text style={{ fontSize: 12, fontWeight: '900', color: ink }}>{Number(v || 0).toFixed(4)} NRT</Text></View>)}</View>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>{LINKS.map(([k, text]) => { const u = webLink(a[k]); return u && <Pressable key={k} accessibilityRole="link" hitSlop={8} onPress={() => void Linking.openURL(u)}><Text style={{ fontSize: 12, fontWeight: 'bold', color: c.accentText }}>{text}</Text></Pressable>; })}</View>
               </View>
             </Card>

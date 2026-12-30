@@ -1,4 +1,4 @@
-import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
+import { reportFault, serve } from '../_shared/monitor.ts';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { adminKey } from '../_shared/keys.ts';
 import { corsHeaders, json, requireAdmin, safeEqual } from '../_shared/security.ts';
@@ -16,7 +16,7 @@ async function work(db: any) {
   out.moved = (await db.rpc('crm_tick')).data;
   const channels = [...(emailReady() ? ['email'] : []), ...(smsReady() ? ['sms'] : [])]; let sent = 0, failed = 0;
   if (channels.length) {
-    const { data: list, error } = await db.rpc('crm_claim_messages', { p_channels: channels, p_limit: 40 }); if (error) console.error('claim', error.message);
+    const { data: list, error } = await db.rpc('crm_claim_messages', { p_channels: channels, p_limit: 40 }); if (error) { console.error('claim', error.message); reportFault('crm-worker', `Waiting messages could not be read: ${error.message}`); }
     const { data: tokens } = list?.length ? await db.from('crm_leads').select('id, unsub_token').in('id', list.map((m: any) => m.lead_id)) : { data: [] }, stop = new Map((tokens ?? []).map((t: any) => [t.id, t.unsub_token]));
     for (const m of list ?? []) { let ok = false, id = '', err = ''; try { id = await sendMessage(m, stop.get(m.lead_id) as string, String(set.postal ?? '')); ok = true; sent++; } catch (e) { err = (e as Error).message; failed++; } await db.rpc('crm_message_result', { p_id: m.id, p_ok: ok, p_provider: id, p_error: err || null }); await new Promise((r) => setTimeout(r, env('CRM_MOCK_URL') ? 0 : 550)); }
   }

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, ScrollView, TextInput, Pressable, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TextInput, ActivityIndicator, Alert } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useThemeColors, shadows } from '@/theme';
@@ -9,6 +10,7 @@ import { useToastStore } from '@/stores/useToastStore';
 import ApiKeyCard from '@/components/ApiKeyCard';
 import MerchantWebhookCard from '@/components/MerchantWebhookCard';
 import UsageReportingCard from '@/components/UsageReportingCard';
+import { Button, Input } from '@/components/ui/Kit';
 
 const CATEGORIES = ['Streaming', 'AI Service', 'Gaming', 'Social', 'Browsing', 'Cloud', 'Other'];
 
@@ -96,14 +98,7 @@ export default function EditServiceScreen() {
           <ChevronLeft size={24} color={colors.textPrimary} />
         </Pressable>
         <Text style={styles.headerTitle}>Edit Service</Text>
-        <Pressable 
-          onPress={handleSave} 
-          disabled={!canContinue || isSaving} 
-          style={[styles.saveBtn, (!canContinue || isSaving) && { opacity: 0.5 }]}
-        >
-          {isSaving ? <ActivityIndicator size="small" color="#fff" /> : <Save size={16} color="#fff" />}
-          <Text style={styles.saveBtnText}>Save</Text>
-        </Pressable>
+        <Button icon={Save} busy={isSaving} disabled={!canContinue} onPress={handleSave}>Save</Button>
       </View>
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20, paddingBottom: 100 }} showsVerticalScrollIndicator={false}>
@@ -115,10 +110,9 @@ export default function EditServiceScreen() {
 
         <View style={styles.inputGroup}>
           <Text style={styles.label}>Service Name</Text>
-          <TextInput
-            style={styles.input}
+          <Input
+            
             placeholder="e.g. Netflix, Spotify"
-            placeholderTextColor={colors.textSecondary}
             value={name}
             onChangeText={setName}
           />
@@ -126,10 +120,9 @@ export default function EditServiceScreen() {
 
         <View style={styles.inputGroup}>
           <Text style={styles.label}>Description</Text>
-          <TextInput
-            style={[styles.input, { height: 80, textAlignVertical: 'top' }]}
+          <Input
+            style={{ height: 80, textAlignVertical: 'top' }}
             placeholder="Briefly describe your service..."
-            placeholderTextColor={colors.textSecondary}
             value={description}
             onChangeText={setDescription}
             multiline
@@ -161,17 +154,17 @@ export default function EditServiceScreen() {
         
         <View style={styles.urlGroup}>
           <View style={styles.urlHeader}><Globe size={14} color={colors.accentText} /><Text style={styles.urlLabel}>Web Platform</Text></View>
-          <TextInput style={styles.input} placeholder="https://..." placeholderTextColor={colors.textSecondary} value={webUrl} onChangeText={setWebUrl} keyboardType="url" autoCapitalize="none" />
+          <Input placeholder="https://..." value={webUrl} onChangeText={setWebUrl} keyboardType="url" autoCapitalize="none" />
         </View>
 
         <View style={styles.urlGroup}>
           <View style={styles.urlHeader}><Smartphone size={14} color="#3DDC84" /><Text style={styles.urlLabel}>Android Platform</Text></View>
-          <TextInput style={styles.input} placeholder="Play Store URL" placeholderTextColor={colors.textSecondary} value={androidUrl} onChangeText={setAndroidUrl} keyboardType="url" autoCapitalize="none" />
+          <Input placeholder="Play Store URL" value={androidUrl} onChangeText={setAndroidUrl} keyboardType="url" autoCapitalize="none" />
         </View>
 
         <View style={styles.urlGroup}>
           <View style={styles.urlHeader}><Play size={14} color="#007AFF" /><Text style={styles.urlLabel}>iOS Platform</Text></View>
-          <TextInput style={styles.input} placeholder="App Store URL" placeholderTextColor={colors.textSecondary} value={iosUrl} onChangeText={setIosUrl} keyboardType="url" autoCapitalize="none" />
+          <Input placeholder="App Store URL" value={iosUrl} onChangeText={setIosUrl} keyboardType="url" autoCapitalize="none" />
         </View>
 
         {isGaming && (
@@ -183,17 +176,17 @@ export default function EditServiceScreen() {
 
             <View style={styles.urlGroup}>
               <Text style={styles.urlLabel}>PlayStation Store</Text>
-              <TextInput style={[styles.input, { borderColor: '#003791' }]} placeholder="https://store.playstation.com/..." placeholderTextColor={colors.textSecondary} value={playstationUrl} onChangeText={setPlaystationUrl} keyboardType="url" autoCapitalize="none" />
+              <Input style={{ borderColor: '#003791' }} placeholder="https://store.playstation.com/..." value={playstationUrl} onChangeText={setPlaystationUrl} keyboardType="url" autoCapitalize="none" />
             </View>
 
             <View style={styles.urlGroup}>
               <Text style={styles.urlLabel}>Xbox Store</Text>
-              <TextInput style={[styles.input, { borderColor: '#107C10' }]} placeholder="https://www.xbox.com/games/..." placeholderTextColor={colors.textSecondary} value={xboxUrl} onChangeText={setXboxUrl} keyboardType="url" autoCapitalize="none" />
+              <Input style={{ borderColor: '#107C10' }} placeholder="https://www.xbox.com/games/..." value={xboxUrl} onChangeText={setXboxUrl} keyboardType="url" autoCapitalize="none" />
             </View>
 
             <View style={styles.urlGroup}>
               <Text style={styles.urlLabel}>Steam Store</Text>
-              <TextInput style={[styles.input, { borderColor: '#1B2838' }]} placeholder="https://store.steampowered.com/app/..." placeholderTextColor={colors.textSecondary} value={steamUrl} onChangeText={setSteamUrl} keyboardType="url" autoCapitalize="none" />
+              <Input style={{ borderColor: '#1B2838' }} placeholder="https://store.steampowered.com/app/..." value={steamUrl} onChangeText={setSteamUrl} keyboardType="url" autoCapitalize="none" />
             </View>
           </View>
         )}
@@ -212,10 +205,10 @@ const createStyles = (colors: any) => StyleSheet.create({
   saveBtnText: { color: '#fff', fontSize: 12, fontWeight: 'bold', marginLeft: 4 },
   
   imageUpload: { alignSelf: 'center', width: 96, height: 96, borderRadius: 24, borderWidth: 2, borderStyle: 'dashed', borderColor: colors.glassBorder, alignItems: 'center', justifyContent: 'center', marginBottom: 24, backgroundColor: colors.bgSecondary },
-  imageUploadText: { fontSize: 10, fontWeight: 'bold', color: colors.textSecondary, marginTop: 4 },
+  imageUploadText: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary, marginTop: 4 },
 
   inputGroup: { marginBottom: 20 },
-  label: { fontSize: 11, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase', marginBottom: 8 },
+  label: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase', marginBottom: 8 },
   input: { backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 14, color: colors.textPrimary, fontSize: 14 },
   
   categoryChip: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 20, backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.glassBorder },
@@ -226,7 +219,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   sectionTitle: { fontSize: 16, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 16 },
   urlGroup: { marginBottom: 16 },
   urlHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 8 },
-  urlLabel: { fontSize: 11, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase', marginLeft: 6 },
+  urlLabel: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary, textTransform: 'uppercase', marginLeft: 6 },
   
   apiKeyCard: { backgroundColor: colors.glass, ...shadows.glass, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 20 },
   apiKeyValueBox: { backgroundColor: colors.bgSecondary, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder },

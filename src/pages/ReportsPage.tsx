@@ -7,6 +7,7 @@ import { supabase } from '@/lib/supabase';
 import { useToastStore } from '@/stores/useToastStore';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { buildReportCsv, EARNING_TYPES } from '@/lib/reportCsv';
+import { Button } from '@/components/ui/Button';
 
 interface Report {
   id: string;
@@ -167,13 +168,13 @@ export default function ReportsPage() {
               <h3 className="font-bold text-text-primary">{rpt.title}</h3>
               <p className="text-xs text-text-secondary mt-0.5 line-clamp-1">{rpt.desc}</p>
             </div>
-            <button 
+            <Button 
               disabled={isGenerating}
               onClick={() => handleGenerateReport(rpt.id)}
-              className="shrink-0 px-4 py-2.5 bg-accent-primary text-white font-bold rounded-xl text-xs shadow-lg shadow-accent-primary/20 hover:opacity-90 transition-all flex items-center justify-center gap-2"
+              className="shrink-0"
             >
               {isGenerating ? <Loader2 size={16} className="animate-spin" /> : <><Download size={14} /> CSV</>}
-            </button>
+            </Button>
           </div>
         ))}
       </div>
@@ -191,14 +192,14 @@ export default function ReportsPage() {
                   </div>
                   <div>
                     <h4 className="font-bold text-sm capitalize">{report.report_type.replace('_', ' ')}</h4>
-                    <p className="text-[10px] text-text-secondary">
+                    <p className="text-xs text-text-secondary">
                       {new Date(report.created_at).toLocaleDateString()} &bull; {report.metadata?.date_range}
                     </p>
                   </div>
                 </div>
                 <div className="flex items-center gap-6">
                   <div className="text-right hidden sm:block">
-                     <p className="text-[10px] font-bold text-text-secondary uppercase">Tax Rate</p>
+                     <p className="text-xs font-bold text-text-secondary uppercase">Tax Rate</p>
                      <p className="text-xs font-black">{report.metadata?.tax_applied}% {report.metadata?.tax_label}</p>
                   </div>
                   <button aria-label="Download"

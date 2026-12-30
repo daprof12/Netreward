@@ -8,6 +8,13 @@ import { useSecurityStore } from '@/stores/useSecurityStore';
 export interface StartStep { title: string; text: string; to: string; done: boolean }
 type Seller = { role: 'sp' | 'isp' | 'store'; items: { id: string }[]; campaigns: unknown[] };
 
+/** Finished or closed is kept with the account, so the list does not come back on another device (the PIN is per device) or when something changes later. */
+export const startIsOver = (user: { user_metadata?: Record<string, any> } | null | undefined, role: string) => !!user?.user_metadata?.start_over?.[role];
+export async function endStart(role: string) {
+  const { data } = await supabase.auth.getUser(); // fresh, so the mark of another role stays
+  if (data.user && !startIsOver(data.user, role)) await supabase.auth.updateUser({ data: { start_over: { ...data.user.user_metadata?.start_over, [role]: true } } });
+}
+
 /** The first things to do, and which of them are done. Read from the real data, so nobody has to tick boxes. */
 export function useGettingStarted(seller?: Seller): StartStep[] | null {
   const { user, profile } = useAuthStore();
@@ -33,7 +40,7 @@ export function useGettingStarted(seller?: Seller): StartStep[] | null {
 
   if (!seller) return [
     { title: 'Join a campaign', text: 'Pick one from a service, game or internet provider you already use.', to: '/campaigns', done: data.joined },
-    { title: 'Connect your account', text: 'Get a code on the campaign and enter it at your provider, so your use counts.', to: '/campaigns', done: data.linked || data.earned },
+    { title: 'Connect your account', text: 'Tap Authenticate on the campaign and sign in at your provider once, so your use counts.', to: '/campaigns', done: data.linked || data.earned },
     { title: 'Use it as you always do', text: 'Your provider reports your use and NRT arrives by itself.', to: '/devices', done: data.earned },
     { title: 'Protect your wallet', text: 'Set a PIN. We ask for it when you open the app and when you pay.', to: '/settings/security', done: hasPin },
   ];

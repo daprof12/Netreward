@@ -1,6 +1,7 @@
 import ToastHost from '@/components/ui/ToastHost';
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Modal, Dimensions } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Modal, Dimensions } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChevronLeft, Wifi, Signal, Filter, X, Tv, Music, Globe, Gamepad2, MessageCircle, Video, ArrowDownToLine, ArrowUpFromLine, Activity } from 'lucide-react-native';
@@ -8,6 +9,7 @@ import WebViewChart from '@/components/WebViewChart';
 import { useThemeColors, shadows } from '@/theme';
 import { useUserDeviceStats, useDeviceAppUsage, useDeviceById, TimeFilter } from '@/hooks/useDeviceAnalytics';
 import NrtAmount from '@/components/ui/NrtAmount';
+import { Button } from '@/components/ui/Kit';
 
 const { width: screenWidth } = Dimensions.get('window');
 
@@ -335,15 +337,8 @@ export default function DeviceDetailScreen() {
               </View>
 
               <View style={styles.modalActions}>
-                <Pressable 
-                  onPress={() => { setFilterCategory('All'); setFilterISP('All'); setFilterStatus('All'); }}
-                  style={styles.clearBtn}
-                >
-                  <Text style={styles.clearBtnText}>Clear All</Text>
-                </Pressable>
-                <Pressable onPress={() => setShowFilters(false)} style={styles.applyBtn}>
-                  <Text style={styles.applyBtnText}>Apply</Text>
-                </Pressable>
+                <Button kind="secondary" onPress={() => { setFilterCategory('All'); setFilterISP('All'); setFilterStatus('All'); }} style={{ flex: 1 }}>Clear All</Button>
+                <Button onPress={() => setShowFilters(false)} style={{ flex: 1 }}>Apply</Button>
               </View>
             </ScrollView>
           </View>
@@ -375,7 +370,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   timeFilterContainer: { flexDirection: 'row', backgroundColor: colors.bgSecondary, borderRadius: 16, padding: 4, marginBottom: 16 },
   timeFilterBtn: { flex: 1, paddingVertical: 6, alignItems: 'center', borderRadius: 14 },
   timeFilterBtnActive: { backgroundColor: colors.accentFill },
-  timeFilterText: { fontSize: 11, fontWeight: 'bold', color: colors.textSecondary },
+  timeFilterText: { fontSize: 12, fontWeight: 'bold', color: colors.textSecondary },
   timeFilterTextActive: { color: '#fff' },
   chartWrapper: { height: 160, justifyContent: 'center', alignItems: 'center', overflow: 'hidden' },
   emptyChart: { alignItems: 'center', justifyContent: 'center', flex: 1 },
@@ -384,7 +379,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   legendRow: { flexDirection: 'row', justifyContent: 'center', gap: 24, marginTop: 12 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendDot: { width: 10, height: 10, borderRadius: 5 },
-  legendText: { fontSize: 11, color: colors.textSecondary },
+  legendText: { fontSize: 12, color: colors.textSecondary },
 
   appUsageHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
   sectionTitle: { fontSize: 18, fontWeight: 'bold', color: colors.textPrimary },
@@ -399,7 +394,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   appIconWrapper: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   appName: { fontSize: 15, fontWeight: 'bold', color: colors.textPrimary, flexShrink: 1 },
   categoryBadge: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, borderWidth: 1, borderColor: 'rgba(0,0,0,0.05)' },
-  categoryBadgeText: { fontSize: 8, fontWeight: '900', textTransform: 'uppercase' },
+  categoryBadgeText: { fontSize: 12, fontWeight: '900', textTransform: 'uppercase' },
   appDuration: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
   
   statusBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 14 },
@@ -408,17 +403,17 @@ const createStyles = (colors: any) => StyleSheet.create({
   statusBadgeInactive: { backgroundColor: colors.bgSecondary },
   statusDotActive: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#10B981' },
   statusDotIdle: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#f59e0b' },
-  statusBadgeText: { fontSize: 9, fontWeight: '900', letterSpacing: 0.5 },
+  statusBadgeText: { fontSize: 12, fontWeight: '900', letterSpacing: 0.5 },
 
   appCardMiddle: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
   ispDataRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, marginRight: 8 },
-  ispDataText: { fontSize: 11, color: colors.textSecondary, flexShrink: 1 },
+  ispDataText: { fontSize: 12, color: colors.textSecondary, flexShrink: 1 },
   dataBreakdownRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  dataBreakdownText: { fontSize: 11, color: colors.textSecondary },
+  dataBreakdownText: { fontSize: 12, color: colors.textSecondary },
 
   appCardFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.glassBorder },
   footerTotals: { flexDirection: 'row' },
-  footerLabel: { fontSize: 9, fontWeight: '900', color: colors.textSecondary, letterSpacing: 0.5, marginBottom: 4 },
+  footerLabel: { fontSize: 12, fontWeight: '900', color: colors.textSecondary, letterSpacing: 0.5, marginBottom: 4 },
   footerTotalValue: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary },
   footerEarnedValue: { fontSize: 14, fontWeight: 'bold', color: colors.accentText },
 

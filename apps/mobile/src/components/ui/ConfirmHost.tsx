@@ -1,11 +1,13 @@
 import ToastHost from '@/components/ui/ToastHost';
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import PinCheck from '@/components/PinCheck';
 import { useIdentityStore } from '@/lib/identity';
 import { useSecurityStore } from '@/stores/useSecurityStore';
 import { useConfirmStore } from '@/lib/confirm';
 import { useThemeColors, shadows } from '@/theme';
+import { Input } from '@/components/ui/Kit';
 
 type Request = NonNullable<ReturnType<typeof useConfirmStore.getState>['request']>;
 
@@ -55,12 +57,12 @@ function Question({ q }: { q: Request }) {
           </View>
         ) : null}
         {q.input ? (
-          <TextInput style={styles.input} value={text} onChangeText={setText} placeholder={q.input.placeholder ?? q.input.label} accessibilityLabel={q.input.label} placeholderTextColor={colors.textSecondary} />
+          <Input style={{ marginBottom: 16 }} value={text} onChangeText={setText} placeholder={q.input.placeholder ?? q.input.label} accessibilityLabel={q.input.label} />
         ) : null}
         {q.typeToConfirm ? (
           <>
             <Text style={styles.message}>Type {q.typeToConfirm} to go on</Text>
-            <TextInput style={styles.input} value={typed} onChangeText={setTyped} autoCapitalize="none" autoCorrect={false} accessibilityLabel={`Type ${q.typeToConfirm} to go on`} />
+            <Input style={{ marginBottom: 16 }} value={typed} onChangeText={setTyped} autoCapitalize="none" autoCorrect={false} accessibilityLabel={`Type ${q.typeToConfirm} to go on`} />
           </>
         ) : null}
         <View style={styles.buttons}>

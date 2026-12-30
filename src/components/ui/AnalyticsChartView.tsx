@@ -31,7 +31,7 @@ export default function AnalyticsChart({
     if (active && payload && payload.length) {
       return (
         <div className="glass p-3 rounded-xl border border-glass-border shadow-2xl bg-bg-card/90 backdrop-blur-md">
-          <p className="text-[10px] font-black text-text-secondary uppercase mb-1">{label}</p>
+          <p className="text-xs font-black text-text-secondary uppercase mb-1">{label}</p>
           <p className="text-sm font-bold text-text-primary">
             {tooltipFormatter ? tooltipFormatter(payload[0].value) : payload[0].value}
           </p>
@@ -57,13 +57,13 @@ export default function AnalyticsChart({
               dataKey="name" 
               axisLine={false} 
               tickLine={false} 
-              tick={{ fontSize: 10, fill: 'var(--text-secondary)' }}
+              tick={{ fontSize: 12, fill: 'var(--text-secondary)' }}
               dy={10}
             />
             <YAxis 
               axisLine={false} 
               tickLine={false} 
-              tick={{ fontSize: 10, fill: 'var(--text-secondary)' }}
+              tick={{ fontSize: 12, fill: 'var(--text-secondary)' }}
               tickFormatter={yAxisFormatter}
             />
             <Tooltip content={<CustomTooltip />} cursor={{ stroke: color, strokeWidth: 1, strokeDasharray: '4 4' }} />
@@ -84,13 +84,13 @@ export default function AnalyticsChart({
               dataKey="name" 
               axisLine={false} 
               tickLine={false} 
-              tick={{ fontSize: 10, fill: 'var(--text-secondary)' }}
+              tick={{ fontSize: 12, fill: 'var(--text-secondary)' }}
               dy={10}
             />
             <YAxis 
               axisLine={false} 
               tickLine={false} 
-              tick={{ fontSize: 10, fill: 'var(--text-secondary)' }}
+              tick={{ fontSize: 12, fill: 'var(--text-secondary)' }}
               tickFormatter={yAxisFormatter}
             />
             <Tooltip content={<CustomTooltip />} cursor={{ fill: 'var(--glass-bg)', opacity: 0.1 }} />

@@ -1,3 +1,4 @@
+import MyShares from '@/components/MyShares';
 import { pressOnKey } from '@/lib/pressOnKey';
 import GettingStarted from '@/components/GettingStarted';
 import { useState, useEffect, useRef } from 'react';
@@ -21,6 +22,7 @@ import NrtAmount from '@/components/ui/NrtAmount';
 import CampaignAnalyticsModal from '@/components/campaigns/CampaignAnalyticsModal';
 import { AnimatePresence } from 'framer-motion';
 import { getRoleKycStatus } from '@/lib/kycUtils';
+import { Loaded } from '@/components/ServerNotice';
 
 type TimeFilter = '24H' | '7D' | '3M' | 'All';
 
@@ -147,22 +149,22 @@ export default function StoreDashboard() {
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-bold tracking-tight text-text-primary capitalize">{profile?.display_name || user?.email?.split('@')[0] || 'Partner'}</h1>
             {getRoleKycStatus(profile, active_role === 'store' ? 'store' : 'sp') === 'verified' ? (
-              <span className="flex items-center gap-1 px-2 py-0.5 bg-green-500/10 text-green-500 text-[10px] font-black rounded-md border border-green-500/20 tracking-tighter">
+              <span className="flex items-center gap-1 px-2 py-0.5 bg-green-500/10 text-green-500 text-xs font-black rounded-md border border-green-500/20 tracking-tighter">
                 <ShieldCheck size={12} />
                 {active_role === 'store' ? 'STORE' : 'STORE'}
               </span>
             ) : getRoleKycStatus(profile, active_role === 'store' ? 'store' : 'sp') === 'pending' ? (
-              <span className="flex items-center gap-1 px-2 py-0.5 bg-amber-500/10 text-amber-500 text-[10px] font-black rounded-md border border-amber-500/20 tracking-tighter">
+              <span className="flex items-center gap-1 px-2 py-0.5 bg-amber-500/10 text-amber-500 text-xs font-black rounded-md border border-amber-500/20 tracking-tighter">
                 <Clock size={12} />
                 PENDING REVIEW
               </span>
             ) : getRoleKycStatus(profile, active_role === 'store' ? 'store' : 'sp') === 'rejected' ? (
-              <span className="flex items-center gap-1 px-2 py-0.5 bg-red-500/10 text-red-500 text-[10px] font-black rounded-md border border-red-500/20 tracking-tighter">
+              <span className="flex items-center gap-1 px-2 py-0.5 bg-red-500/10 text-red-500 text-xs font-black rounded-md border border-red-500/20 tracking-tighter">
                 <ShieldAlert size={12} />
                 REJECTED
               </span>
             ) : (
-              <span className="flex items-center gap-1 px-2 py-0.5 bg-text-secondary/10 text-text-secondary text-[10px] font-black rounded-md border border-glass-border tracking-tighter">
+              <span className="flex items-center gap-1 px-2 py-0.5 bg-text-secondary/10 text-text-secondary text-xs font-black rounded-md border border-glass-border tracking-tighter">
                 <ShieldAlert size={12} />
                 UNVERIFIED {active_role === 'store' ? 'STORE' : 'STORE'}
               </span>
@@ -171,7 +173,7 @@ export default function StoreDashboard() {
         </div>
         <div className="flex items-center gap-3">
           <NotificationBell />
-          <Link to="/settings" className="w-10 h-10 rounded-full bg-accent-primary flex items-center justify-center text-primary-foreground font-bold text-sm shadow-md uppercase overflow-hidden border-2 border-glass-border">
+          <Link to="/settings" className="w-11 h-11 rounded-full bg-accent-primary flex items-center justify-center text-primary-foreground font-bold text-sm shadow-md uppercase overflow-hidden border-2 border-glass-border">
             {profileLogo ? (
               <img src={profileLogo} alt="" className="w-full h-full object-cover" />
             ) : (
@@ -215,6 +217,8 @@ export default function StoreDashboard() {
       </div>
 
       <GettingStarted seller={{ role: 'store', items: services, campaigns }} />
+
+      <MyShares />
 
       {/* SDK Integration Status Card */}
       <div className="bg-bg-card border border-glass-border rounded-[20px] p-5 mt-6 relative overflow-hidden group">
@@ -262,7 +266,7 @@ export default function StoreDashboard() {
               </div>
 
               <div className="flex items-center gap-2">
-                <span className={`text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-md ${derivedSdkStatus === 'receiving_data' ? 'bg-green-500/10 text-green-500' :
+                <span className={`text-xs uppercase tracking-wider font-bold px-2 py-0.5 rounded-md ${derivedSdkStatus === 'receiving_data' ? 'bg-green-500/10 text-green-500' :
                   derivedSdkStatus === 'no_data_yet' ? 'bg-amber-500/10 text-amber-500' :
                     'bg-text-secondary/10 text-text-secondary'
                   }`}>
@@ -286,11 +290,11 @@ export default function StoreDashboard() {
                         <Key size={14} className="text-accent-primary" />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-0.5 truncate">
+                        <p className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-0.5 truncate">
                           Store Service API Key
                         </p>
                         <div role="button" tabIndex={0} onKeyDown={pressOnKey} 
-                          className="group/key flex flex-col items-start gap-1 mt-1 cursor-pointer active:scale-95 transition-transform"
+                          className="touch group/key flex flex-col items-start gap-1 mt-1 cursor-pointer active:scale-95 transition-transform"
                           onClick={(e) => {
                             if (storeApiKey) {
                               e.preventDefault();
@@ -314,14 +318,14 @@ export default function StoreDashboard() {
                               <span className="text-xs text-amber-500 font-semibold bg-amber-500/10 px-2 py-1 rounded border border-amber-500/20">
                                 Awaiting Admin Approval
                               </span>
-                              <Link to="/campaigns/create-store-service" className="text-[10px] text-accent-primary font-bold hover:underline" onClick={(e) => e.stopPropagation()}>
+                              <Link to="/campaigns/create-store-service" className="text-xs text-accent-primary font-bold hover:underline" onClick={(e) => e.stopPropagation()}>
                                 Create a Store Service →
                               </Link>
                             </div>
                           )}
                         </div>
                          {services && services.length > 1 && (
-                            <Link to="/settings" className="text-[10px] text-text-secondary hover:text-accent-primary block mt-2">
+                            <Link to="/settings" className="text-xs text-text-secondary hover:text-accent-primary block mt-2">
                               + {services.length - 1} more services (View in Settings)
                             </Link>
                           )}
@@ -329,17 +333,17 @@ export default function StoreDashboard() {
                       </div>
                     </div>
               ) : (
-                <div className="flex items-center justify-between bg-bg-secondary/50 rounded-xl p-3 border border-glass-border">
+                <Loaded of="store_profiles store_api_keys"><div className="flex items-center justify-between bg-bg-secondary/50 rounded-xl p-3 border border-glass-border">
                   <div className="flex items-center gap-3">
                     <div className="w-8 h-8 rounded-full bg-accent-primary/10 flex items-center justify-center">
                       <Key size={14} className="text-accent-primary" />
                     </div>
                     <div>
-                      <p className="text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-0.5">No API Key</p>
+                      <p className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-0.5">No API Key</p>
                       <p className="text-xs text-text-secondary">Complete Store verification to get your API key</p>
                     </div>
                   </div>
-                </div>
+                </div></Loaded>
               )}
 
               <div className="flex justify-between items-center text-xs">
@@ -371,7 +375,7 @@ export default function StoreDashboard() {
           ) : (!storeTelemetry || storeTelemetry.length === 0) ? (
             <EmptyState
               icon={<TrendingUpIcon size={24} />}
-              title="Insufficient Data"
+              title="Insufficient Data" of="get_sp_telemetry_insights store_profiles"
               message="This fills in once people use your service through a campaign."
               className="border-none bg-transparent"
             />
@@ -379,18 +383,18 @@ export default function StoreDashboard() {
             <>
               <div className="grid grid-cols-2 gap-4">
                 <div className="bg-bg-secondary/30 p-4 rounded-2xl border border-glass-border">
-                  <p className="text-[10px] text-text-secondary font-black uppercase mb-1">Sessions Rewarded</p>
+                  <p className="text-xs text-text-secondary font-black uppercase mb-1">Sessions Rewarded</p>
                   <h4 className="text-xl font-black text-text-primary">
                     {(100 * storeTelemetry.reduce((n, t) => n + t.conversions, 0) / Math.max(1, storeTelemetry.reduce((n, t) => n + t.views, 0))).toFixed(1)}%
                   </h4>
-                  <p className="text-[10px] text-green-500 font-bold mt-1">Last 30 days</p>
+                  <p className="text-xs text-green-500 font-bold mt-1">Last 30 days</p>
                 </div>
                 <div className="bg-bg-secondary/30 p-4 rounded-2xl border border-glass-border">
-                  <p className="text-[10px] text-text-secondary font-black uppercase mb-1">NRT per Rewarded Session</p>
+                  <p className="text-xs text-text-secondary font-black uppercase mb-1">NRT per Rewarded Session</p>
                   <h4 className="text-xl font-black text-text-primary">
                     {(storeTelemetry.reduce((n, t) => n + Number(t.total_cost_nrt), 0) / Math.max(1, storeTelemetry.reduce((n, t) => n + t.conversions, 0))).toFixed(3)} NRT
                   </h4>
-                  <p className="text-[10px] text-blue-500 font-bold mt-1">Last 30 days</p>
+                  <p className="text-xs text-blue-500 font-bold mt-1">Last 30 days</p>
                 </div>
               </div>
 
@@ -431,13 +435,13 @@ export default function StoreDashboard() {
           ) : (!storeTelemetry || storeTelemetry.length === 0) ? (
             <EmptyState
               icon={<Users size={24} />}
-              title="Insufficient Data"
+              title="Insufficient Data" of="get_sp_telemetry_insights store_profiles"
               message="This fills in once people use your service through a campaign."
               className="border-none bg-transparent"
             />
           ) : (() => {
             const totalViews = storeTelemetry.reduce((s, t) => s + t.views, 0);
-            if (totalViews === 0) return <EmptyState icon={<Users size={24} />} title="No sessions yet" message="Nobody has used your service through a campaign yet." className="border-none bg-transparent" />;
+            if (totalViews === 0) return <EmptyState icon={<Users size={24} />} title="No sessions yet" of="get_sp_telemetry_insights store_profiles" message="Nobody has used your service through a campaign yet." className="border-none bg-transparent" />;
 
             const share = (type: string) => ((100 * storeTelemetry.filter(t => t.device_type === type).reduce((s, t) => s + t.views, 0)) / totalViews).toFixed(1);
 
@@ -478,7 +482,7 @@ export default function StoreDashboard() {
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {categories.map(tag => (
-                      <span key={tag} className="px-3 py-1 bg-bg-secondary border border-glass-border rounded-full text-[10px] font-bold text-text-primary">
+                      <span key={tag} className="px-3 py-1 bg-bg-secondary border border-glass-border rounded-full text-xs font-bold text-text-primary">
                         {tag}
                       </span>
                     ))}
@@ -495,9 +499,9 @@ export default function StoreDashboard() {
         <div className="flex justify-between items-center mb-4">
           <div>
             <h3 className="font-bold text-sm">Platform Activity</h3>
-            <p className="text-[10px] text-text-secondary">NRT distribution over the last 16 weeks</p>
+            <p className="text-xs text-text-secondary">NRT distribution over the last 16 weeks</p>
           </div>
-          <div className="flex items-center gap-1 text-[9px] text-text-secondary">
+          <div className="flex items-center gap-1 text-xs text-text-secondary">
             <span>Less</span>
             <div className="w-[10px] h-[10px] rounded-[2px] bg-bg-secondary" />
             <div className="w-[10px] h-[10px] rounded-[2px]" style={{ backgroundColor: 'rgba(var(--accent-primary-rgb), 0.25)' }} />
@@ -513,7 +517,7 @@ export default function StoreDashboard() {
         ) : (!storeHeatmap || storeHeatmap.length === 0) ? (
           <EmptyState
             icon={<Activity size={24} />}
-            title="No Platform Activity"
+            title="No Platform Activity" of="get_sp_platform_activity_heatmap store_profiles"
             message="Your platform activity will appear here once users start engaging with your campaigns."
             className="border-none bg-transparent"
           />
@@ -523,7 +527,7 @@ export default function StoreDashboard() {
             <div className="flex flex-col gap-[3px] pr-1 shrink-0 w-6">
               {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => (
                 <div key={day} className="flex-1 flex items-center justify-end">
-                  <span className="text-[9px] text-text-secondary leading-none">{day}</span>
+                  <span className="text-xs text-text-secondary leading-none">{day}</span>
                 </div>
               ))}
             </div>
@@ -566,13 +570,13 @@ export default function StoreDashboard() {
             <div className="flex gap-1 bg-bg-secondary p-1 rounded-lg">
               <button aria-label="Area chart"
                 onClick={() => setChartType('area')}
-                className={`p-1.5 rounded-md transition-colors ${chartType === 'area' ? 'bg-accent-primary text-white' : 'text-text-secondary'}`}
+                className={`p-1.5 rounded-md transition-colors touch ${chartType === 'area' ? 'bg-accent-primary text-white' : 'text-text-secondary'}`}
               >
                 <TrendingUpIcon size={14} />
               </button>
               <button aria-label="Bar chart"
                 onClick={() => setChartType('bar')}
-                className={`p-1.5 rounded-md transition-colors ${chartType === 'bar' ? 'bg-accent-primary text-white' : 'text-text-secondary'}`}
+                className={`p-1.5 rounded-md transition-colors touch ${chartType === 'bar' ? 'bg-accent-primary text-white' : 'text-text-secondary'}`}
               >
                 <BarChart3 size={14} />
               </button>
@@ -582,19 +586,19 @@ export default function StoreDashboard() {
           <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
             <button
               onClick={() => setChartView('campaigns')}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-full whitespace-nowrap transition-colors ${chartView === 'campaigns' ? 'bg-[#2563EB] text-white' : 'bg-bg-secondary text-text-secondary'}`}
+              className={`touch px-3 py-1.5 text-xs font-semibold rounded-full whitespace-nowrap transition-colors ${chartView === 'campaigns' ? 'bg-[#2563EB] text-white' : 'bg-bg-secondary text-text-secondary'}`}
             >
               Campaign
             </button>
             <button
               onClick={() => setChartView('checkout')}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-full whitespace-nowrap transition-colors ${chartView === 'checkout' ? 'bg-[#10B981] text-white' : 'bg-bg-secondary text-text-secondary'}`}
+              className={`touch px-3 py-1.5 text-xs font-semibold rounded-full whitespace-nowrap transition-colors ${chartView === 'checkout' ? 'bg-[#10B981] text-white' : 'bg-bg-secondary text-text-secondary'}`}
             >
               Checkout
             </button>
             <button
               onClick={() => setChartView('cashback')}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-full whitespace-nowrap transition-colors ${chartView === 'cashback' ? 'bg-[#8B5CF6] text-white' : 'bg-bg-secondary text-text-secondary'}`}
+              className={`touch px-3 py-1.5 text-xs font-semibold rounded-full whitespace-nowrap transition-colors ${chartView === 'cashback' ? 'bg-[#8B5CF6] text-white' : 'bg-bg-secondary text-text-secondary'}`}
             >
               Cashback
             </button>
@@ -611,7 +615,7 @@ export default function StoreDashboard() {
             <div className="absolute inset-0 flex items-center justify-center border border-glass-border rounded-xl">
               <EmptyState
                 icon={<BarChart3 size={24} />}
-                title="No Analytics Data"
+                title="No Analytics Data" of="get_sp_campaign_stats campaigns store_profiles"
                 message="Your timeline data will populate once your campaigns are active."
                 className="border-none bg-transparent"
               />
@@ -651,11 +655,11 @@ export default function StoreDashboard() {
         </div>
 
         {runningCampaigns.length === 0 ? (
-          <div className="glass p-8 rounded-xl border border-glass-border flex flex-col items-center justify-center text-center">
+          <Loaded of="campaigns services store_profiles"><div className="glass p-8 rounded-xl border border-glass-border flex flex-col items-center justify-center text-center">
             <Zap size={32} className="text-text-secondary mb-3 opacity-20" />
             <p className="text-sm text-text-secondary">No active campaigns running.</p>
             <Link to="/campaigns?tab=campaigns" className="text-accent-primary text-xs font-bold mt-2">Create one now</Link>
-          </div>
+          </div></Loaded>
         ) : (
           runningCampaigns.slice(0, 3).map((camp) => (
             <button

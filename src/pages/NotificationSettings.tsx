@@ -178,8 +178,8 @@ export default function NotificationSettings() {
         ))}
 
         <div className="p-4 bg-accent-primary/5 border border-accent-primary/10 rounded-2xl">
-          <p className="text-[10px] text-text-secondary leading-relaxed">
-            Note: Critical security alerts and essential transaction confirmations cannot be disabled for your protection.
+          <p className="text-xs text-text-secondary leading-relaxed">
+            Emails about new sign-ins, your password, your bank accounts and your withdrawals always come. They protect your account, so they cannot be switched off.
           </p>
         </div>
       </div>

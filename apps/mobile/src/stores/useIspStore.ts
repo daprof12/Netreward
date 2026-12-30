@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { persist, createJSONStorage } from 'zustand/middleware';
+import { createJSONStorage, persist } from 'zustand/middleware';
 import { customStorage } from '@/lib/storage';
 import { supabase } from '@/lib/supabase';
 import { fetchProviderKeys, replaceProviderKey } from '@/lib/providerKeys';
@@ -18,7 +18,6 @@ export interface IspNetwork {
   asn?: string; // e.g. "AS6453"
   ipRanges?: string[]; // CIDR blocks e.g. ["197.210.0.0/16"]
   handshakeUrl?: string; // ISP endpoint for BGP challenge-response
-  webhookUrl?: string;
   apiKey?: string;
   apiSecret?: string;
   createdAt: string;
@@ -39,6 +38,9 @@ export interface IspCampaign {
   createdAt: string;
   country?: string;
   spentNrt: number; // Mock tracking
+  isFeatured?: boolean;
+  featuredFeeNrt?: number;
+  customTargetIncentiveUsd?: number | null;
 }
 
 interface IspStore {
@@ -49,6 +51,7 @@ interface IspStore {
   ispName: string | null;
   isLoading: boolean;
   error: string | null;
+  clear: () => void;
   
   initialize: (ispId: string) => Promise<void>;
   
@@ -75,6 +78,7 @@ export const useIspStore = create<IspStore>()(
       ispName: null,
       isLoading: false,
       error: null,
+      clear: () => set({ networks: [], campaigns: [], profileId: null, profileLogo: null, ispName: null, error: null }),
       
       initialize: async (ispId: string) => {
         const { networks } = get();
@@ -97,7 +101,7 @@ export const useIspStore = create<IspStore>()(
           }
 
           const [networksRes, campaignsRes, keys] = await Promise.all([
-            supabase.from('networks').select('*').eq('isp_id', profileId),
+            supabase.from('networks').select('*').eq('isp_id', profileId).order('verified', { ascending: false, nullsFirst: false }).order('created_at'),
             supabase.from('campaigns').select('*').eq('isp_id', profileId),
             fetchProviderKeys()
           ]);
@@ -110,7 +114,6 @@ export const useIspStore = create<IspStore>()(
             verified: d.verified, country: d.country, signalStrength: d.signal_strength,
             coverage: d.coverage, asn: d.asn, ipRanges: d.ip_ranges || [],
             handshakeUrl: d.handshake_url,
-            webhookUrl: d.webhook_url,
             apiKey: keys.get(d.id), createdAt: d.created_at
           }));
 
@@ -147,7 +150,6 @@ export const useIspStore = create<IspStore>()(
             name: network.name, category: network.category, logo_url: network.logoUrl,
             country: network.country, signal_strength: network.signalStrength, coverage: network.coverage,
             asn: network.asn, ip_ranges: network.ipRanges as any, handshake_url: network.handshakeUrl,
-            webhook_url: network.webhookUrl,
             api_key: network.apiKey
           };
           
@@ -186,7 +188,6 @@ export const useIspStore = create<IspStore>()(
           if (updates.asn !== undefined) dbUpdates.asn = updates.asn;
           if (updates.ipRanges !== undefined) dbUpdates.ip_ranges = updates.ipRanges;
           if (updates.handshakeUrl !== undefined) dbUpdates.handshake_url = updates.handshakeUrl;
-          if (updates.webhookUrl !== undefined) dbUpdates.webhook_url = updates.webhookUrl;
           if (updates.verified !== undefined) dbUpdates.verified = updates.verified;
           
           const { error } = await supabase.from('networks').update(dbUpdates).eq('id', id);
@@ -236,7 +237,10 @@ export const useIspStore = create<IspStore>()(
             p_end_date: campaign.endDate,
             p_is_recurring: campaign.isRecurring,
             p_country: campaign.country,
-            p_target_locations: campaign.targetLocation
+            p_target_locations: campaign.targetLocation,
+            p_is_featured: campaign.isFeatured || false,
+            p_featured_fee_nrt: campaign.featuredFeeNrt || 0,
+            p_custom_target_incentive_usd: campaign.customTargetIncentiveUsd || null
           });
 
           if (error) throw error;

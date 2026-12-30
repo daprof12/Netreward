@@ -14,6 +14,8 @@ import { useFormStore } from '@/stores/useFormStore';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { useWalletStore } from '@/stores/useWalletStore';
 import { TopUpModal } from '@/components/ui/TopUpModal';
+import { Button } from '@/components/ui/Button';
+import { Field, Input, Textarea } from '@/components/ui/Field';
 
 export default function CreateService() {
   usePageTitle('Create Service');
@@ -127,7 +129,7 @@ export default function CreateService() {
             initial={{ opacity: 0, scale: 0.5 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.5 }}
-            className="flex items-center gap-1 text-[8px] font-bold text-emerald-500 bg-emerald-500/10 px-1.5 py-0.5 rounded-full"
+            className="flex items-center gap-1 text-xs font-bold text-emerald-500 bg-emerald-500/10 px-1.5 py-0.5 rounded-full"
           >
             <Check size={8} strokeWidth={3} /> Copied
           </motion.div>
@@ -204,7 +206,7 @@ export default function CreateService() {
                 ) : (
                   <>
                     <ImageIcon size={28} className="mb-1" />
-                    <span className="text-[10px] font-bold uppercase tracking-wider">Logo</span>
+                    <span className="text-xs font-bold uppercase tracking-wider">Logo</span>
                   </>
                 )}
               </div>
@@ -212,30 +214,27 @@ export default function CreateService() {
 
             {/* Basic Info */}
             <div className="space-y-4">
-              <div>
-                <label className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-2 block">Service Name</label>
-                <input aria-label="Service Name"
+              <Field label="Service Name">
+                <Input aria-label="Service Name"
                   type="text"
                   value={name}
                   onChange={e => setName(e.target.value)}
                   placeholder="e.g. Netflix, Spotify"
-                  className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-3 text-text-primary focus:outline-none focus:border-accent-primary"
                 />
-              </div>
+              </Field>
 
-              <div>
-                <label className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-2 block">Description</label>
-                <textarea aria-label="Description"
+              <Field label="Description">
+                <Textarea aria-label="Description"
                   value={description}
                   onChange={e => setDescription(e.target.value)}
                   placeholder="Briefly describe your service..."
                   rows={2}
-                  className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-3 text-sm text-text-primary focus:outline-none focus:border-accent-primary resize-none"
+                  className="resize-none"
                 />
-              </div>
+              </Field>
 
               <div className="relative">
-                <label className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-2 block">Category</label>
+                <label className="field-label">Category</label>
                 <button
                   type="button"
                   onClick={() => setShowCategoryDropdown(!showCategoryDropdown)}
@@ -282,12 +281,11 @@ export default function CreateService() {
                   <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">Web Platform</span>
                 </div>
                 <div className="pl-4 border-l border-glass-border">
-                  <input
+                  <Input
                     type="url"
                     value={webUrl}
                     onChange={e => setWebUrl(e.target.value)}
                     placeholder="Web App URL (https://...)"
-                    className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-3 text-sm text-text-primary focus:outline-none focus:border-accent-primary"
                   />
                 </div>
               </div>
@@ -299,12 +297,11 @@ export default function CreateService() {
                   <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">Android Platform</span>
                 </div>
                 <div className="pl-4 border-l border-glass-border">
-                  <input
+                  <Input
                     type="url"
                     value={androidUrl}
                     onChange={e => setAndroidUrl(e.target.value)}
                     placeholder="Play Store or App URL"
-                    className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-3 text-sm text-text-primary focus:outline-none focus:border-[#3DDC84]"
                   />
                 </div>
               </div>
@@ -316,12 +313,11 @@ export default function CreateService() {
                   <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">iOS Platform</span>
                 </div>
                 <div className="pl-4 border-l border-glass-border">
-                  <input
+                  <Input
                     type="url"
                     value={iosUrl}
                     onChange={e => setIosUrl(e.target.value)}
                     placeholder="App Store or App URL"
-                    className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-3 text-sm text-text-primary focus:outline-none focus:border-[#007AFF]"
                   />
                 </div>
               </div>
@@ -350,12 +346,11 @@ export default function CreateService() {
                     <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">PlayStation Store</span>
                   </div>
                   <div className="pl-4 border-l-2" style={{ borderColor: '#003791' }}>
-                    <input
+                    <Input
                       type="url"
                       value={playstationUrl}
                       onChange={e => setPlaystationUrl(e.target.value)}
                       placeholder="https://store.playstation.com/..."
-                      className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-3 text-sm text-text-primary focus:outline-none focus:border-[#003791]"
                     />
                   </div>
                 </div>
@@ -367,12 +362,11 @@ export default function CreateService() {
                     <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">Xbox / Microsoft Store</span>
                   </div>
                   <div className="pl-4 border-l-2" style={{ borderColor: '#107C10' }}>
-                    <input
+                    <Input
                       type="url"
                       value={xboxUrl}
                       onChange={e => setXboxUrl(e.target.value)}
                       placeholder="https://www.xbox.com/games/..."
-                      className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-3 text-sm text-text-primary focus:outline-none focus:border-[#107C10]"
                     />
                   </div>
                 </div>
@@ -384,12 +378,11 @@ export default function CreateService() {
                     <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">Steam Store</span>
                   </div>
                   <div className="pl-4 border-l-2" style={{ borderColor: '#1B2838' }}>
-                    <input
+                    <Input
                       type="url"
                       value={steamUrl}
                       onChange={e => setSteamUrl(e.target.value)}
                       placeholder="https://store.steampowered.com/app/..."
-                      className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-3 text-sm text-text-primary focus:outline-none focus:border-[#1B2838]"
                     />
                   </div>
                 </div>
@@ -401,12 +394,11 @@ export default function CreateService() {
                     <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">Meta Quest / Oculus</span>
                   </div>
                   <div className="pl-4 border-l-2" style={{ borderColor: '#8B5CF6' }}>
-                    <input
+                    <Input
                       type="url"
                       value={oculusUrl}
                       onChange={e => setOculusUrl(e.target.value)}
                       placeholder="https://www.meta.com/experiences/..."
-                      className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-3 text-sm text-text-primary focus:outline-none focus:border-[#8B5CF6]"
                     />
                   </div>
                 </div>
@@ -418,28 +410,24 @@ export default function CreateService() {
                     <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">Nintendo eShop</span>
                   </div>
                   <div className="pl-4 border-l-2" style={{ borderColor: '#E60012' }}>
-                    <input
+                    <Input
                       type="url"
                       value={nintendoUrl}
                       onChange={e => setNintendoUrl(e.target.value)}
                       placeholder="https://www.nintendo.com/store/..."
-                      className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-3 text-sm text-text-primary focus:outline-none focus:border-[#E60012]"
                     />
                   </div>
                 </div>
               </motion.div>
             )}
 
-            <button
+            <Button
               onClick={handleContinue}
               disabled={!canContinue}
-              className={`w-full py-4 mt-8 font-bold rounded-xl shadow-lg flex items-center justify-center gap-2 transition-all ${canContinue
-                  ? 'bg-accent-primary text-primary-foreground shadow-accent-primary/20 active:scale-[0.98]'
-                  : 'bg-bg-secondary text-text-secondary cursor-not-allowed opacity-50'
-                }`}
+              className="w-full mt-8"
             >
               Continue & Verify <ArrowRight size={18} />
-            </button>
+            </Button>
           </motion.div>
         )}
 
@@ -504,10 +492,10 @@ export default function CreateService() {
                   <div className="space-y-4 relative z-10">
                     <div>
                       <div className="flex justify-between items-center mb-1.5">
-                        <label className="text-[10px] font-bold text-text-secondary uppercase tracking-widest">API Key</label>
+                        <label className="field-label !mb-0">API Key</label>
                         <CopyButton text={credentials.apiKey} id="api-key" />
                       </div>
-                      <div className="bg-bg-primary/50 border border-glass-border rounded-lg px-3 py-2 text-[11px] font-mono text-text-primary break-all">
+                      <div className="bg-bg-primary/50 border border-glass-border rounded-lg px-3 py-2 text-xs font-mono text-text-primary break-all">
                         {credentials.apiKey}
                       </div>
                     </div>
@@ -516,19 +504,19 @@ export default function CreateService() {
 
                 <div className="p-4 bg-accent-primary/5 border border-accent-primary/20 rounded-xl flex items-start gap-3 text-left">
                   <ShieldCheck size={20} className="text-accent-primary shrink-0" />
-                  <p className="text-[10px] text-text-secondary leading-relaxed">
+                  <p className="text-xs text-text-secondary leading-relaxed">
                     This key names your service in usage reports and payment checkout. You can view it later from your Service Settings.
                   </p>
                 </div>
               </div>
             )}
 
-            <button
+            <Button
               onClick={handleFinish}
-              className="w-full py-4 mt-4 bg-accent-primary text-primary-foreground font-bold rounded-xl shadow-lg shadow-accent-primary/20 active:scale-[0.98] transition-all"
+              className="w-full mt-4"
             >
               Finish & Exit
-            </button>
+            </Button>
           </motion.div>
         )}
       </AnimatePresence>

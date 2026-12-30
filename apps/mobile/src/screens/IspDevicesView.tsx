@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TextInput, Pressable, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TextInput, ActivityIndicator } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { Search, Smartphone, Laptop, Tablet, MapPin, Wifi, CheckCircle2, AlertCircle, X } from 'lucide-react-native';
 import { useIspDevices } from '@/hooks/useAdminDevices';
 import { useIspStore } from '@/stores/useIspStore';
@@ -7,6 +8,7 @@ import { useAuthStore } from '@/stores/useAuthStore';
 import { useThemeColors, shadows } from '@/theme';
 import NrtAmount from '@/components/ui/NrtAmount';
 import MarqueeText from '@/components/ui/MarqueeText';
+import { useSystemStore } from '@/stores/useSystemStore';
 
 function SignalBars({ strength, colors }: { strength: number, colors: any }) {
   return (
@@ -105,6 +107,7 @@ export default function IspDevicesView() {
     });
   }, [devices, searchQuery, filterType, filterValue]);
 
+  const share = useSystemStore(s => s.settings.ispCashbackPercentage);
   const analyticsSummary = useMemo(() => {
     let totalData = 0;
     let totalNrt = 0;
@@ -120,9 +123,9 @@ export default function IspDevicesView() {
       devices: filteredDevices.length,
       dataGB: totalDataGB.toFixed(6),
       nrt: totalNrt,
-      cashback: totalNrt * 0.05 // 5% of user earnings roughly
+      cashback: totalNrt * share / 100
     };
-  }, [filteredDevices]);
+  }, [filteredDevices, share]);
 
   return (
     <View style={styles.container}>
@@ -198,7 +201,7 @@ export default function IspDevicesView() {
               <NrtAmount value={analyticsSummary.nrt} hideUnit style={[styles.analyticsValue, { color: colors.accentText }]} />
             </View>
             <View style={[styles.analyticsCard, styles.analyticsCardSpecial]}>
-              <Text style={styles.analyticsLabel}>ISP CASHBACK (5%)</Text>
+              <Text style={styles.analyticsLabel}>ISP CASHBACK ({share}%)</Text>
               <NrtAmount value={analyticsSummary.cashback} hideUnit style={[styles.analyticsValue, { color: '#3B82F6' }]} />
             </View>
           </ScrollView>
@@ -324,7 +327,7 @@ export default function IspDevicesView() {
                   <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 12, backgroundColor: colors.bgSecondary, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, width: '100%' }}>
                     <Wifi size={12} color={colors.textSecondary} style={{ marginRight: 6, flexShrink: 0 }} />
                     <View style={{ flex: 1, overflow: 'hidden' }}>
-                      <MarqueeText style={[styles.footerMetaText, { fontSize: 11 }]}>{device.isp_name || 'Unknown ISP'}</MarqueeText>
+                      <MarqueeText style={[styles.footerMetaText, { fontSize: 12 }]}>{device.isp_name || 'Unknown ISP'}</MarqueeText>
                     </View>
                     <View style={{ marginLeft: 8, flexShrink: 0 }}>
                        <SignalBars strength={
@@ -358,7 +361,7 @@ const createStyles = (colors: any) => StyleSheet.create({
 
   filterSection: { marginBottom: 20 },
   filterHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 },
-  filterLabel: { fontSize: 11, fontWeight: '900', color: colors.textSecondary, letterSpacing: 1 },
+  filterLabel: { fontSize: 12, fontWeight: '900', color: colors.textSecondary, letterSpacing: 1 },
   filterTypeGroup: { flexDirection: 'row', backgroundColor: colors.bgSecondary, borderRadius: 16, padding: 4 },
   filterTypeBtn: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14 },
   filterTypeBtnActive: { backgroundColor: colors.accentFill },
@@ -374,7 +377,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   analyticsScroll: { marginBottom: 20 },
   analyticsCard: { backgroundColor: colors.glass, ...shadows.glass, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.glassBorder, minWidth: 140 },
   analyticsCardSpecial: { overflow: 'hidden' },
-  analyticsLabel: { fontSize: 10, fontWeight: '900', color: colors.textSecondary, marginBottom: 4, letterSpacing: 0.5 },
+  analyticsLabel: { fontSize: 12, fontWeight: '900', color: colors.textSecondary, marginBottom: 4, letterSpacing: 0.5 },
   analyticsValue: { fontSize: 20, fontWeight: 'bold', color: colors.textPrimary },
 
   deviceList: { flex: 1 },
@@ -391,28 +394,28 @@ const createStyles = (colors: any) => StyleSheet.create({
   iconInactive: { backgroundColor: colors.bgSecondary },
   userName: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 2 },
   deviceMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  deviceMetaText: { fontSize: 11, color: colors.textSecondary },
-  deviceMetaDot: { fontSize: 11, color: colors.glassBorder },
+  deviceMetaText: { fontSize: 12, color: colors.textSecondary },
+  deviceMetaDot: { fontSize: 12, color: colors.glassBorder },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   statusDot: { width: 6, height: 6, borderRadius: 3 },
-  statusText: { fontSize: 11, color: colors.textSecondary },
+  statusText: { fontSize: 12, color: colors.textSecondary },
   
   claimBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 6, paddingVertical: 4, borderRadius: 14 },
   claimBadgeClaimed: { backgroundColor: 'rgba(16, 185, 129, 0.1)' },
   claimBadgeUnclaimed: { backgroundColor: 'rgba(245, 158, 11, 0.1)' },
-  claimBadgeText: { fontSize: 9, fontWeight: '900', letterSpacing: 0.5 },
+  claimBadgeText: { fontSize: 12, fontWeight: '900', letterSpacing: 0.5 },
 
   middleSection: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: colors.bgSecondary, borderRadius: 16, padding: 12, marginBottom: 16 },
-  middleLabel: { fontSize: 11, color: colors.textSecondary, fontWeight: 'bold', marginBottom: 2 },
+  middleLabel: { fontSize: 12, color: colors.textSecondary, fontWeight: 'bold', marginBottom: 2 },
   middleValue: { fontSize: 13, fontWeight: 'bold', color: colors.textPrimary },
 
   footerSection: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', paddingTop: 4 },
   footerStats: { flexDirection: 'row' },
-  statLabel: { fontSize: 9, fontWeight: '900', color: colors.textSecondary, letterSpacing: 0.5, marginBottom: 4 },
+  statLabel: { fontSize: 12, fontWeight: '900', color: colors.textSecondary, letterSpacing: 0.5, marginBottom: 4 },
   statValue: { fontSize: 14, fontWeight: 'bold', color: colors.textPrimary },
   
   footerMeta: { alignItems: 'flex-end', gap: 6, flexShrink: 1 },
   footerMetaItem: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
-  footerMetaText: { fontSize: 11, color: colors.textSecondary },
+  footerMetaText: { fontSize: 12, color: colors.textSecondary },
   ispBadge: { backgroundColor: colors.bgSecondary, paddingHorizontal: 6, paddingVertical: 4, borderRadius: 4 },
 });

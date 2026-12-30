@@ -13,6 +13,8 @@ import { webLink } from '@/lib/links';
 import ApiKeyCard from '@/components/ApiKeyCard';
 import MerchantWebhookCard from '@/components/MerchantWebhookCard';
 import UsageReportingCard from '@/components/UsageReportingCard';
+import { Button } from '@/components/ui/Button';
+import { Field, Input, Textarea } from '@/components/ui/Field';
 
 // Categories match SP categories + "All" option for multi-category stores
 const STORE_CATEGORIES = [
@@ -199,7 +201,7 @@ export default function CreateStoreService() {
                 ) : (
                   <>
                     <ImageIcon size={28} className="mb-1" />
-                    <span className="text-[10px] font-bold uppercase tracking-wider">Logo</span>
+                    <span className="text-xs font-bold uppercase tracking-wider">Logo</span>
                   </>
                 )}
               </div>
@@ -208,31 +210,28 @@ export default function CreateStoreService() {
 
             {/* Basic Info */}
             <div className="space-y-4">
-              <div>
-                <label className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-2 block">Store / Business Name *</label>
-                <input aria-label="Store / Business Name"
+              <Field label="Store / Business Name *">
+                <Input aria-label="Store / Business Name"
                   type="text"
                   value={name}
                   onChange={e => setName(e.target.value)}
                   placeholder="e.g. Steam, Play Store, Nike Digital"
-                  className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-3 text-text-primary focus:outline-none focus:border-accent-primary"
                 />
-              </div>
+              </Field>
 
-              <div>
-                <label className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-2 block">Description</label>
-                <textarea aria-label="Description"
+              <Field label="Description">
+                <Textarea aria-label="Description"
                   value={description}
                   onChange={e => setDescription(e.target.value)}
                   placeholder="Briefly describe your store or digital service..."
                   rows={2}
-                  className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-3 text-sm text-text-primary focus:outline-none focus:border-accent-primary resize-none"
+                  className="resize-none"
                 />
-              </div>
+              </Field>
 
               {/* Category Dropdown */}
               <div className="relative">
-                <label className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-2 block">Service Category *</label>
+                <label className="field-label">Service Category *</label>
                 <button
                   type="button"
                   onClick={() => setShowCategoryDropdown(!showCategoryDropdown)}
@@ -270,12 +269,12 @@ export default function CreateStoreService() {
                           <p className={`font-semibold text-sm ${category === cat.value ? 'text-accent-primary' : 'text-text-primary'}`}>
                             {cat.label}
                             {cat.value === 'All' && (
-                              <span className="ml-2 text-[9px] bg-accent-primary/10 text-accent-primary px-1.5 py-0.5 rounded-full font-bold uppercase tracking-wider">
+                              <span className="ml-2 text-xs bg-accent-primary/10 text-accent-primary px-1.5 py-0.5 rounded-full font-bold uppercase tracking-wider">
                                 Multi-Category
                               </span>
                             )}
                           </p>
-                          <p className="text-[11px] text-text-secondary mt-0.5">{cat.description}</p>
+                          <p className="text-xs text-text-secondary mt-0.5">{cat.description}</p>
                         </button>
                       ))}
                     </motion.div>
@@ -305,26 +304,22 @@ export default function CreateStoreService() {
                 <h3 className="text-sm font-bold text-text-primary mb-1">Business Information <span className="text-text-secondary font-normal">(Optional)</span></h3>
                 <p className="text-xs text-text-secondary">Providing these speeds up admin verification.</p>
               </div>
-              <div>
-                <label className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-2 block">Business / Physical Address</label>
-                <input aria-label="Business / Physical Address"
+              <Field label="Business / Physical Address">
+                <Input aria-label="Business / Physical Address"
                   type="text"
                   value={businessAddress}
                   onChange={e => setBusinessAddress(e.target.value)}
                   placeholder="e.g. 123 Main St, Lagos, Nigeria"
-                  className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-3 text-sm text-text-primary focus:outline-none focus:border-accent-primary"
                 />
-              </div>
-              <div>
-                <label className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-2 block">Business Registration Number</label>
-                <input aria-label="Business Registration Number"
+              </Field>
+              <Field label="Business Registration Number">
+                <Input aria-label="Business Registration Number"
                   type="text"
                   value={businessRegNumber}
                   onChange={e => setBusinessRegNumber(e.target.value)}
                   placeholder="e.g. RC1234567"
-                  className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-3 text-sm text-text-primary focus:outline-none focus:border-accent-primary"
                 />
-              </div>
+              </Field>
             </div>
 
             {service && (service.verified ? (
@@ -341,19 +336,15 @@ export default function CreateStoreService() {
               </p>
             ))}
 
-            <button
+            <Button
               onClick={handleSubmit}
               disabled={!canSubmit || isSaving}
-              className={`w-full py-4 mt-4 font-bold rounded-xl shadow-lg flex items-center justify-center gap-2 transition-all ${
-                canSubmit
-                  ? 'bg-accent-primary text-primary-foreground shadow-accent-primary/20 active:scale-[0.98]'
-                  : 'bg-bg-secondary text-text-secondary cursor-not-allowed opacity-50'
-              }`}
+              className="w-full mt-4"
             >
               {editing
                 ? <>{isSaving ? <Loader2 size={18} className="animate-spin" /> : <Save size={18} />} Save Changes</>
                 : <>Submit for Approval <ArrowRight size={18} /></>}
-            </button>
+            </Button>
           </motion.div>
         )}
 
@@ -425,7 +416,7 @@ export default function CreateStoreService() {
                   'Create campaigns linked to your service',
                 ].map((step, i) => (
                   <div key={i} className="flex items-center gap-2 text-xs text-text-secondary">
-                    <div className="w-5 h-5 rounded-full bg-accent-primary/10 text-accent-primary flex items-center justify-center text-[10px] font-bold shrink-0">
+                    <div className="w-5 h-5 rounded-full bg-accent-primary/10 text-accent-primary flex items-center justify-center text-xs font-bold shrink-0">
                       {i + 1}
                     </div>
                     {step}
@@ -434,12 +425,12 @@ export default function CreateStoreService() {
               </div>
             </div>
 
-            <button
+            <Button
               onClick={handleFinish}
-              className="w-full py-4 bg-accent-primary text-primary-foreground font-bold rounded-xl shadow-lg shadow-accent-primary/20 active:scale-[0.98] transition-all"
+              className="w-full"
             >
               Back to Campaigns
-            </button>
+            </Button>
           </motion.div>
         )}
       </AnimatePresence>

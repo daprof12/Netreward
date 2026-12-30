@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, TextInput, Text, Pressable, ActivityIndicator, StyleSheet, ScrollView, Platform } from 'react-native';
+import { View, TextInput, Text, ActivityIndicator, StyleSheet, ScrollView, Platform } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { Search, MapPin, Globe, X } from 'lucide-react-native';
 import { useThemeColors } from '@/theme';
 

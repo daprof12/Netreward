@@ -3,6 +3,8 @@ import { motion } from 'framer-motion';
 import { Save, Loader2, RefreshCw } from 'lucide-react';
 import { useToastStore } from '@/stores/useToastStore';
 import { supabase } from '@/lib/supabase';
+import { Button } from '@/components/ui/Button';
+import { Field, Input, Select } from '@/components/ui/Field';
 
 interface Fee {
   id: string;
@@ -67,9 +69,9 @@ export default function AdminFees() {
           <button onClick={fetchData} className="p-2 bg-bg-secondary border border-glass-border rounded-xl hover:bg-glass-bg transition-colors" title="Refresh">
             <RefreshCw size={16} />
           </button>
-          <button onClick={handleSave} disabled={saving} className="flex items-center gap-2 px-4 py-2 bg-accent-primary text-white rounded-xl text-sm font-bold shadow-lg shadow-accent-primary/20 hover:opacity-90 disabled:opacity-50">
+          <Button onClick={handleSave} disabled={saving}>
             {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Save Changes
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -79,26 +81,25 @@ export default function AdminFees() {
             <h3 className="font-bold border-b border-glass-border pb-3">{fee.fee_name} Fee</h3>
             
             <div className="flex gap-4">
-              <div className="flex-1">
-                <label className="text-xs font-bold text-text-secondary mb-1 block uppercase tracking-wider">Fee Type</label>
-                <select aria-label="Fee Type" value={fee.calc_type} onChange={e => {
+              <Field label="Fee Type" className="flex-1">
+                <Select aria-label="Fee Type" value={fee.calc_type} onChange={e => {
                   const newFees = [...fees];
                   newFees[i] = { ...newFees[i], calc_type: e.target.value as 'flat' | 'percent' };
                   setFees(newFees);
-                }} className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-2.5 text-sm outline-none">
+                }}>
                   <option value="percent">Percentage (%)</option>
                   <option value="flat">Flat Rate (NRT)</option>
-                </select>
-              </div>
+                </Select>
+              </Field>
 
               <div className="flex-1">
-                <label className="text-xs font-bold text-text-secondary mb-1 block uppercase tracking-wider">Amount / Rate</label>
+                <label className="field-label">Amount / Rate</label>
                 <div className="flex items-center gap-3">
-                  <input aria-label="Amount / Rate" type="number" step={fee.calc_type === 'percent' ? '0.1' : '1'} value={fee.value} onChange={e => {
+                  <Input aria-label="Amount / Rate" type="number" step={fee.calc_type === 'percent' ? '0.1' : '1'} value={fee.value} onChange={e => {
                     const newFees = [...fees];
                     newFees[i] = { ...newFees[i], value: Number(e.target.value) };
                     setFees(newFees);
-                  }} className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-accent-primary" />
+                  }} />
                   <span className="font-bold text-text-secondary text-sm">{fee.calc_type === 'percent' ? '%' : 'NRT'}</span>
                 </div>
               </div>

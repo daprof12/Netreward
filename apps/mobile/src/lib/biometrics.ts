@@ -20,3 +20,6 @@ export async function checkBiometrics(promptMessage: string): Promise<boolean> {
     return false;
   }
 }
+
+/** The same question under the name that the shared code uses. */
+export const askBiometrics = (title: string): Promise<boolean | null> => checkBiometrics(title);

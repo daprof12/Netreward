@@ -18,6 +18,8 @@ import { usePageTitle } from '@/hooks/usePageTitle';
 import NrtAmount from '@/components/ui/NrtAmount';
 import { supabase } from '@/lib/supabase';
 import { useToastStore } from '@/stores/useToastStore';
+import { Button } from '@/components/ui/Button';
+import { Field, Input } from '@/components/ui/Field';
 
 const TYPE_OPTIONS = [
   { value: 'reward',         label: 'Rewards',     icon: TrendingUp,     color: 'text-emerald-400',     bg: 'bg-emerald-500/10'     },
@@ -60,7 +62,7 @@ function StatusBadge({ status }: { status: string }) {
     cancelled: 'bg-gray-500/10 text-gray-400',
   };
   return (
-    <span className={`text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${map[status] ?? 'bg-bg-secondary text-text-secondary'}`}>
+    <span className={`text-xs font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${map[status] ?? 'bg-bg-secondary text-text-secondary'}`}>
       {status}
     </span>
   );
@@ -179,15 +181,15 @@ export default function TransactionHistory() {
       <div className="flex gap-2">
         <div className="relative flex-1">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" />
-          <input value={search} onChange={e => setSearch(e.target.value)}
+          <Input value={search} onChange={e => setSearch(e.target.value)}
             placeholder={`Search ${activeTab}...`}
-            className="w-full bg-bg-secondary border border-glass-border rounded-xl pl-9 pr-4 py-2.5 text-sm focus:outline-none focus:border-accent-primary text-text-primary" />
+            className="pl-9 pr-4" />
         </div>
         <button aria-label="Filter" onClick={() => setShowFilter(true)}
           className={`relative p-2.5 rounded-xl border transition-colors ${activeFilterCount > 0 ? 'bg-accent-primary border-accent-primary text-primary-foreground' : 'bg-bg-secondary border-glass-border text-text-secondary'}`}>
           <SlidersHorizontal size={18} />
           {activeFilterCount > 0 && (
-            <span className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 text-white text-[9px] font-black rounded-full flex items-center justify-center">
+            <span className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 text-white text-xs font-black rounded-full flex items-center justify-center">
               {activeFilterCount}
             </span>
           )}
@@ -200,14 +202,14 @@ export default function TransactionHistory() {
           {selectedTypes.map(t => {
             const m = getTxMeta(t);
             return (
-              <span key={t} className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold ${m.bg} ${m.color}`}>
+              <span key={t} className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold ${m.bg} ${m.color}`}>
                 {m.label}
                 <button aria-label="Close" onClick={() => toggleType(t)}><X size={10} /></button>
               </span>
             );
           })}
           {selectedStatus !== 'all' && (
-            <span className="flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-bg-secondary text-text-secondary border border-glass-border capitalize">
+            <span className="flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-bg-secondary text-text-secondary border border-glass-border capitalize">
               {selectedStatus}
               <button aria-label="Close" onClick={() => setSelectedStatus('all')}><X size={10} /></button>
             </span>
@@ -240,14 +242,14 @@ export default function TransactionHistory() {
                         value={tx.amount}
                         showSign
                         className={`font-black text-sm ${tx.amount > 0 ? 'text-emerald-400' : 'text-red-400'}`}
-                        unitClassName="text-[10px] font-medium text-text-secondary ml-0.5"
+                        unitClassName="text-xs font-medium text-text-secondary ml-0.5"
                       />
                     </p>
                   </div>
                   <div className="flex justify-between items-center">
                     <p className="text-xs text-text-secondary">{formatDate(tx.created_at)}</p>
                     <div className="flex items-center gap-1.5">
-                      <span className={`text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${m.bg} ${m.color}`}>
+                      <span className={`text-xs font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${m.bg} ${m.color}`}>
                         {m.label}
                       </span>
                       <StatusBadge status={tx.status || 'completed'} />
@@ -259,7 +261,7 @@ export default function TransactionHistory() {
           }) : (
             <EmptyState
               icon={<TrendingUp size={24} />}
-              title="No Transactions"
+              title="No Transactions" of="wallets transactions"
               message="Your transaction history will appear here once you start earning or spending NRT."
             />
           )
@@ -279,7 +281,7 @@ export default function TransactionHistory() {
                       <NrtAmount
                         value={Math.abs(chk.amount)}
                         className="font-black text-sm text-text-primary"
-                        unitClassName="text-[10px] text-text-secondary font-medium ml-0.5"
+                        unitClassName="text-xs text-text-secondary font-medium ml-0.5"
                       />
                     </p>
                   </div>
@@ -293,7 +295,7 @@ export default function TransactionHistory() {
           }) : (
             <EmptyState
               icon={<ShoppingCart size={24} />}
-              title="No Checkouts"
+              title="No Checkouts" of="wallets transactions"
               message="Scan2Pay checkout records will appear here."
             />
           )
@@ -362,17 +364,13 @@ export default function TransactionHistory() {
                   <div>
                     <p className="text-xs font-semibold text-text-secondary uppercase tracking-wider mb-3">Date Range</p>
                     <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="text-[11px] text-text-secondary mb-1 block">From</label>
-                        <input aria-label="From" type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)}
-                          className="w-full bg-bg-secondary border border-glass-border rounded-xl px-3 py-2.5 text-sm text-text-primary focus:outline-none focus:border-accent-primary" />
-                      </div>
-                      <div>
-                        <label className="text-[11px] text-text-secondary mb-1 block">To</label>
-                        <input aria-label="To" type="date" value={dateTo} onChange={e => setDateTo(e.target.value)}
-                          min={dateFrom || undefined}
-                          className="w-full bg-bg-secondary border border-glass-border rounded-xl px-3 py-2.5 text-sm text-text-primary focus:outline-none focus:border-accent-primary" />
-                      </div>
+                      <Field label="From">
+                        <Input aria-label="From" type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} />
+                      </Field>
+                      <Field label="To">
+                        <Input aria-label="To" type="date" value={dateTo} onChange={e => setDateTo(e.target.value)}
+                          min={dateFrom || undefined} />
+                      </Field>
                     </div>
                     {(dateFrom || dateTo) && (
                       <button onClick={() => { setDateFrom(''); setDateTo(''); }}
@@ -401,17 +399,13 @@ export default function TransactionHistory() {
                   <div>
                     <p className="text-xs font-semibold text-text-secondary uppercase tracking-wider mb-3">Date Range</p>
                     <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="text-[11px] text-text-secondary mb-1 block">From</label>
-                        <input aria-label="From" type="date" value={chkDateFrom} onChange={e => setChkDateFrom(e.target.value)}
-                          className="w-full bg-bg-secondary border border-glass-border rounded-xl px-3 py-2.5 text-sm text-text-primary focus:outline-none focus:border-accent-primary" />
-                      </div>
-                      <div>
-                        <label className="text-[11px] text-text-secondary mb-1 block">To</label>
-                        <input aria-label="To" type="date" value={chkDateTo} onChange={e => setChkDateTo(e.target.value)}
-                          min={chkDateFrom || undefined}
-                          className="w-full bg-bg-secondary border border-glass-border rounded-xl px-3 py-2.5 text-sm text-text-primary focus:outline-none focus:border-accent-primary" />
-                      </div>
+                      <Field label="From">
+                        <Input aria-label="From" type="date" value={chkDateFrom} onChange={e => setChkDateFrom(e.target.value)} />
+                      </Field>
+                      <Field label="To">
+                        <Input aria-label="To" type="date" value={chkDateTo} onChange={e => setChkDateTo(e.target.value)}
+                          min={chkDateFrom || undefined} />
+                      </Field>
                     </div>
                     {(chkDateFrom || chkDateTo) && (
                       <button onClick={() => { setChkDateFrom(''); setChkDateTo(''); }}
@@ -423,10 +417,10 @@ export default function TransactionHistory() {
                 </>
               )}
 
-              <button onClick={() => setShowFilter(false)}
-                className="w-full py-3.5 bg-accent-primary text-primary-foreground font-bold rounded-2xl shadow-lg shadow-accent-primary/20">
+              <Button onClick={() => setShowFilter(false)}
+                className="w-full">
                 Apply Filters {activeFilterCount > 0 ? `(${activeFilterCount})` : ''}
-              </button>
+              </Button>
             </ModalFrame>
         )}
       </AnimatePresence>
@@ -452,7 +446,7 @@ export default function TransactionHistory() {
                   </h3>
                   <p className="text-sm text-text-secondary font-medium mt-1">{readableText(receipt.description)}</p>
                   <div className="mt-3 flex items-center gap-2">
-                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${m.bg} ${m.color}`}>{m.label}</span>
+                    <span className={`px-2 py-0.5 rounded-full text-xs font-bold uppercase ${m.bg} ${m.color}`}>{m.label}</span>
                     <StatusBadge status={receipt.status || 'completed'} />
                   </div>
                 </div>
@@ -478,7 +472,7 @@ export default function TransactionHistory() {
                         Reported by User
                       </div>
                     ) : receipt.amount < 0 ? (
-                      <button 
+                      <Button 
                         onClick={async () => {
                           const reason = await askText({ title: 'Report this payment', message: 'Our support team and the merchant look at it.', input: { label: 'What went wrong?', placeholder: 'For example: I paid, but my plan did not start', required: true }, confirmLabel: 'Send report' });
                           if (!reason) return;
@@ -500,17 +494,17 @@ export default function TransactionHistory() {
                           }
                         }}
                         disabled={reportLoading}
-                        className="w-full flex items-center justify-center gap-2 py-3 bg-red-500 text-white font-bold text-xs rounded-2xl active:scale-[0.98] transition-all disabled:opacity-50"
+                        variant="danger" className="w-full"
                       >
                         <AlertCircle size={16} />
                         {reportLoading ? 'Reporting...' : 'Report Transaction'}
-                      </button>
+                      </Button>
                     ) : null}
                   </div>
                 )}
 
                 <div className="p-6 border-t border-glass-border">
-                  <button onClick={() => setReceipt(null)} className="w-full py-3.5 rounded-2xl bg-bg-secondary font-bold text-sm border border-glass-border">Close</button>
+                  <Button onClick={() => setReceipt(null)} variant="secondary" className="w-full">Close</Button>
                 </div>
               </ModalFrame>
           );

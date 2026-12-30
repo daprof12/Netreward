@@ -204,6 +204,13 @@
   .btn {
     @apply inline-flex items-center justify-center gap-2 min-h-11 px-5 py-2.5 rounded-xl text-sm font-bold transition active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none;
   }
+  /* Every text field, list and large text field. 16 px on phones: with less, iPhones zoom in when you tap a field. */
+  .field {
+    @apply w-full min-w-0 min-h-11 bg-bg-secondary border border-glass-border rounded-xl px-4 py-2.5 text-base sm:text-sm text-text-primary outline-none transition-colors placeholder:text-text-secondary focus:border-accent-primary disabled:opacity-60 disabled:cursor-not-allowed aria-invalid:border-red-500;
+  }
+  /* A small button beside others: really 44 px on a touch screen, so their areas do not lie over each other. */
+  @media (pointer: coarse) { .touch { min-width: 2.75rem; min-height: 2.75rem; place-items: center; } button.touch:not(.flex), a.touch:not(.flex) { display: inline-grid; } .touch.flex:not(.flex-col) { justify-content: center; } }
+  .field-label { @apply block text-xs font-bold text-text-secondary mb-1.5; }
   /* Stat cards: two beside each other on a phone. An odd last card takes the whole row. */
   .stat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
   .stat-grid > * { min-width: 0; overflow-wrap: anywhere; }
@@ -212,6 +219,20 @@
   .btn-secondary { @apply bg-bg-secondary text-text-primary border border-glass-border hover:bg-glass-border; }
   .btn-danger { background: #DC2626; @apply text-white hover:brightness-110; }
 }
+
+/* On a touch screen every button can be hit in an area of at least 44 by 44 px, also when it looks smaller.
+   The area is invisible and lies around the middle of the button. Buttons close to each other also need room between them. */
+@layer base {
+  @media (pointer: coarse) {
+    :where(button, summary, [role='button'], [role='tab'], [role='switch'], a[class], label:has(> input.sr-only)) { position: relative; }
+    :where(button, summary, [role='button'], [role='tab'], [role='switch'], a[class]:not(p a, li a), label:has(> input.sr-only))::after {
+      content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%);
+    }
+  }
+}
+
+/* Sliders: the line stays thin, the area you can grab is 44 px high. */
+@media (pointer: coarse) { input[type='range'] { height: 44px; padding-block: 19px; margin-block: -12px; background-clip: content-box; } }
 
 /* A clear ring for people who use the keyboard. */
 :where(a, button, input, select, textarea, [tabindex]):focus-visible {

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Image, Linking, Pressable, Text, View } from 'react-native';
+import { Image, Linking, Text, View } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ArrowRight, CalendarDays, CheckCircle, ChevronDown, ChevronUp, Copy, Download, FileText, MapPin, Megaphone, Plus, Send, Trophy } from 'lucide-react-native';

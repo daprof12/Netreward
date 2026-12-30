@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { checkBiometrics } from '@/lib/biometrics';
+import { askBiometrics } from '@/lib/biometrics';
 import { useSecurityStore } from '@/stores/useSecurityStore';
 
 interface IdentityStore { request: { title: string; answer: (ok: boolean) => void } | null }
@@ -9,8 +9,9 @@ export const useIdentityStore = create<IdentityStore>(() => ({ request: null }))
 export async function confirmIdentity(title: string): Promise<boolean> {
   const { biometricsEnabled, hasPin } = useSecurityStore.getState();
   if (biometricsEnabled) {
-    if (await checkBiometrics(title)) return true;
-    if (!hasPin) return false;
+    const ok = await askBiometrics(title); // null: this device has no fingerprint saved for NetReward
+    if (ok) return true;
+    if (ok === false && !hasPin) return false;
   }
   if (!hasPin) return true;
   useIdentityStore.getState().request?.answer(false);

@@ -1,6 +1,7 @@
 // The parts most screens are built from, with the looks of the web app: page frame, card, button, field, chips, tabs, sheet.
 import React from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { useRouter } from 'expo-router';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronDown, ChevronLeft, X } from 'lucide-react-native';
@@ -42,28 +43,37 @@ export function Card({ children, style, onPress }: { children: React.ReactNode; 
   return onPress ? <Pressable accessibilityRole="button" onPress={onPress} style={s}>{children}</Pressable> : <View style={s}>{children}</View>;
 }
 
-export function Button({ children, icon: I, kind = 'primary', busy, disabled, onPress, style }: { children: string; icon?: Icon; kind?: 'primary' | 'secondary' | 'danger'; busy?: boolean; disabled?: boolean; onPress: () => void; style?: StyleProp<ViewStyle> }) {
+export function Button({ children, icon: I, iconAfter: After, accessibilityLabel, testID, kind = 'primary', busy, disabled, onPress, style }: { children: string; icon?: Icon; iconAfter?: Icon; accessibilityLabel?: string; testID?: string; kind?: 'primary' | 'secondary' | 'danger'; busy?: boolean; disabled?: boolean; onPress: () => unknown; style?: StyleProp<ViewStyle> }) {
   const c = useThemeColors(), ink = kind === 'secondary' ? c.textPrimary : '#fff';
   return (
-    <Pressable accessibilityRole="button" accessibilityState={{ disabled: !!(disabled || busy), busy }} disabled={disabled || busy} onPress={onPress}
+    <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} testID={testID} accessibilityState={{ disabled: !!(disabled || busy), busy }} disabled={disabled || busy} onPress={onPress}
       style={({ pressed }) => [{ minHeight: 44, paddingHorizontal: 20, paddingVertical: 10, borderRadius: radius.xl, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', opacity: disabled || busy ? 0.5 : 1, transform: [{ scale: pressed ? 0.98 : 1 }],
         backgroundColor: kind === 'primary' ? c.accentFill : kind === 'danger' ? '#DC2626' : c.bgSecondary }, kind === 'secondary' && { borderWidth: 1, borderColor: c.glassBorder }, style]}>
       {busy ? <ActivityIndicator size="small" color={ink} /> : I && <I size={16} color={ink} />}
-      <Text style={{ fontSize: 14, fontWeight: 'bold', color: ink, textAlign: 'center' }}>{children}</Text>
+      <Text style={{ fontSize: 14, fontWeight: 'bold', color: ink, textAlign: 'center', flexShrink: 1 }}>{children}</Text>
+      {!busy && After && <After size={16} color={ink} />}
     </Pressable>
   );
 }
 
 export function Label({ children }: { children: string }) { const c = useThemeColors(); return <Text style={{ fontSize: 12, fontWeight: 'bold', color: c.textSecondary, marginBottom: 6 }}>{children}</Text>; }
 
+/** The text field of the whole app. Give it a style only for its place, width or special text. */
+export function Input({ style, error, ...p }: TextInputProps & { error?: boolean; ref?: React.Ref<TextInput> }) {
+  const c = useThemeColors();
+  return (
+    <TextInput placeholderTextColor={c.textSecondary} {...p}
+      style={[{ backgroundColor: c.bgSecondary, borderWidth: 1, borderColor: error ? '#EF4444' : c.glassBorder, borderRadius: radius.xl, paddingHorizontal: 16, paddingVertical: 12, minHeight: 44, fontSize: 14, color: c.textPrimary, opacity: p.editable === false ? 0.7 : 1 }, p.multiline && { minHeight: 84, textAlignVertical: 'top' }, style]} />
+  );
+}
+
 export function Field({ label, error, help, style, ...p }: TextInputProps & { label: string; error?: string; help?: string }) {
   const c = useThemeColors();
   return (
     <View>
       <Label>{label}</Label>
-      <TextInput accessibilityLabel={label} placeholderTextColor={c.textSecondary} {...p}
-        style={[{ backgroundColor: c.bgSecondary, borderWidth: 1, borderColor: error ? '#EF4444' : c.glassBorder, borderRadius: radius.xl, paddingHorizontal: 16, paddingVertical: 12, minHeight: 44, fontSize: 14, color: c.textPrimary, opacity: p.editable === false ? 0.7 : 1 }, p.multiline && { minHeight: 84, textAlignVertical: 'top' }, style]} />
-      {error ? <Text accessibilityRole="alert" style={{ fontSize: 12, color: c.error, marginTop: 6 }}>{error}</Text> : help ? <Text style={{ fontSize: 11, color: c.textSecondary, marginTop: 4 }}>{help}</Text> : null}
+      <Input accessibilityLabel={label} {...p} error={!!error} style={style} />
+      {error ? <Text accessibilityRole="alert" style={{ fontSize: 12, color: c.error, marginTop: 6 }}>{error}</Text> : help ? <Text style={{ fontSize: 12, color: c.textSecondary, marginTop: 4 }}>{help}</Text> : null}
     </View>
   );
 }

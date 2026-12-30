@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TextInput, Pressable, ScrollView, Image, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, TextInput, ScrollView, Image, ActivityIndicator } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ChevronLeft, User, Mail, Phone, Lock, Save, Camera, AlertCircle } from 'lucide-react-native';
@@ -11,6 +12,7 @@ import { useProfile } from '@/hooks/useProfile';
 import { useSpStore } from '@/stores/useSpStore';
 import { useIspStore } from '@/stores/useIspStore';
 import { supabase } from '@/lib/supabase';
+import { Button } from '@/components/ui/Kit';
 
 export default function ProfileSettingsScreen() {
   const colors = useThemeColors();
@@ -231,14 +233,7 @@ export default function ProfileSettingsScreen() {
               </View>
             </View>
 
-            <Pressable 
-              style={[styles.saveBtn, (isUpdating || !!nameError || isCheckingName) && { opacity: 0.5 }]} 
-              disabled={isUpdating || !!nameError || isCheckingName}
-              onPress={handleSaveProfile}
-            >
-              {isUpdating ? <ActivityIndicator size="small" color="#fff" /> : <Save size={20} color="#fff" />}
-              <Text style={styles.saveBtnText}>{isUpdating ? 'Saving...' : 'Save Changes'}</Text>
-            </Pressable>
+            <Button icon={Save} busy={isUpdating} disabled={!!nameError || isCheckingName} onPress={handleSaveProfile} style={{ marginTop: 24 }}>{isUpdating ? 'Saving...' : 'Save Changes'}</Button>
           </View>
         ) : (
           <View style={styles.formContainer}>
@@ -287,14 +282,7 @@ export default function ProfileSettingsScreen() {
               </View>
             </View>
 
-            <Pressable 
-              style={[styles.saveBtn, isUpdatingPassword && { opacity: 0.5 }]} 
-              disabled={isUpdatingPassword}
-              onPress={handleSavePassword}
-            >
-              {isUpdatingPassword ? <ActivityIndicator size="small" color="#fff" /> : <Lock size={20} color="#fff" />}
-              <Text style={styles.saveBtnText}>{isUpdatingPassword ? 'Updating...' : 'Update Password'}</Text>
-            </Pressable>
+            <Button icon={Lock} busy={isUpdatingPassword} onPress={handleSavePassword} style={{ marginTop: 24 }}>{isUpdatingPassword ? 'Updating...' : 'Update Password'}</Button>
           </View>
         )}
       </ScrollView>

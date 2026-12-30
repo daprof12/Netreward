@@ -1,6 +1,7 @@
 import ToastHost from '@/components/ui/ToastHost';
 import React from 'react';
-import { Modal, View, Text, StyleSheet, Pressable, Animated, PanResponder, Dimensions, TouchableWithoutFeedback } from 'react-native';
+import { Modal, View, Text, StyleSheet, Animated, PanResponder, Dimensions, TouchableWithoutFeedback } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import { useThemeColors } from '@/theme';
 import { X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

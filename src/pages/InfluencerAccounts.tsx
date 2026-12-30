@@ -13,6 +13,8 @@ import { useAuthStore } from '@/stores/useAuthStore';
 import { useToastStore } from '@/stores/useToastStore';
 import { PlatformLogo, PlatformLogoCircle } from '@/components/ui/PlatformLogos';
 import type { LegacyPlatformKey } from '@/hooks/useLinkedAccounts';
+import { Button } from '@/components/ui/Button';
+import { Field, Input } from '@/components/ui/Field';
 
 interface SocialAccount {
   platform: LegacyPlatformKey | string;
@@ -109,7 +111,7 @@ export default function InfluencerAccounts() {
             <h1 className="text-2xl font-black text-text-primary">My channels</h1>
             <p className="mt-1 text-sm text-text-secondary">You join a campaign with one of these. Reviewers check that your post is on the same channel.</p>
           </div>
-          {!failed && socialLinks.length > 0 && <button onClick={() => add()} className="btn btn-primary shrink-0"><Plus size={16} /> Add</button>}
+          {!failed && socialLinks.length > 0 && <Button onClick={() => add()} className="shrink-0"><Plus size={16} /> Add</Button>}
         </header>
 
         {loading ? (
@@ -168,7 +170,7 @@ export default function InfluencerAccounts() {
               <div className="space-y-4">
                 {/* Platform Select */}
                 <div>
-                  <label className="block text-xs font-bold text-text-secondary mb-2">Channel</label>
+                  <label className="field-label">Channel</label>
                   <div className="grid grid-cols-3 gap-2">
                     {PLATFORMS.map(p => {
                       const isSelected = newAccount.platform === p.key;
@@ -191,37 +193,34 @@ export default function InfluencerAccounts() {
                 </div>
 
                 {/* Handle */}
-                <div>
-                  <label className="block text-xs font-bold text-text-secondary mb-1.5">Name on the channel</label>
-                  <input aria-label="Handle / Username"
+                <Field label="Name on the channel">
+                  <Input aria-label="Handle / Username"
                     type="text"
                     value={newAccount.handle}
                     onChange={e => setNewAccount(p => ({ ...p, handle: e.target.value }))}
                     placeholder="@yourhandle"
-                    className="w-full px-4 py-2.5 bg-bg-secondary border border-glass-border rounded-xl text-sm text-text-primary placeholder:text-text-secondary/50 focus:outline-none focus:ring-2 focus:ring-accent-primary/40"
                   />
-                </div>
+                </Field>
 
                 {/* URL */}
                 <div>
-                  <label className="block text-xs font-bold text-text-secondary mb-1.5">Address of your profile</label>
-                  <input aria-label="Profile URL"
+                  <label htmlFor="influencer-accounts-address-of-your-profile" className="field-label">Address of your profile</label>
+                  <Input id="influencer-accounts-address-of-your-profile" aria-label="Profile URL"
                     type="url"
                     value={newAccount.url}
                     onChange={e => setNewAccount(p => ({ ...p, url: e.target.value }))}
                     placeholder={`${PLATFORMS.find(p => p.key === newAccount.platform)?.urlPattern || 'https://'}yourprofile`}
-                    className="w-full px-4 py-2.5 bg-bg-secondary border border-glass-border rounded-xl text-sm text-text-primary placeholder:text-text-secondary/50 focus:outline-none focus:ring-2 focus:ring-accent-primary/40"
                   />
                 </div>
 
-                <button
+                <Button
                   onClick={addAccount}
                   disabled={saving || !newAccount.platform || !newAccount.url}
-                  className="w-full py-3 bg-accent-primary text-white rounded-xl font-bold text-sm active:scale-[0.98] transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                  className="w-full"
                 >
                   {saving ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle size={16} />}
                   {saving ? 'Saving…' : 'Add channel'}
-                </button>
+                </Button>
               </div>
             </ModalFrame>
         )}

@@ -5,6 +5,7 @@ import { useState, useEffect } from 'react';
 import { useSecurityStore } from '@/stores/useSecurityStore';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { biometricsAvailable, registerBiometrics } from '@/lib/biometrics';
+import { Button } from '@/components/ui/Button';
 
 interface BiometricSetupModalProps {
   isOpen: boolean;
@@ -79,18 +80,18 @@ export default function BiometricSetupModal({ isOpen, onClose, onSuccess }: Biom
                     </div>
                     {error && <p role="alert" className="text-sm text-red-500">{error}</p>}
                     <div className="space-y-3 pt-4">
-                      <button
+                      <Button
                         onClick={handleStartSetup}
-                        className="w-full py-4 bg-accent-primary text-primary-foreground font-bold rounded-2xl shadow-lg shadow-accent-primary/20 active:scale-[0.98] transition-all"
+                        className="w-full"
                       >
                         Setup Now
-                      </button>
-                      <button
+                      </Button>
+                      <Button
                         onClick={onClose}
-                        className="w-full py-4 bg-bg-secondary text-text-primary font-bold rounded-2xl hover:bg-glass-bg transition-all"
+                        variant="secondary" className="w-full"
                       >
                         Maybe Later
-                      </button>
+                      </Button>
                     </div>
                   </motion.div>
                 )}
@@ -169,12 +170,12 @@ export default function BiometricSetupModal({ isOpen, onClose, onSuccess }: Biom
                         Your biometric data is stored locally on your device and never leaves it.
                       </span>
                     </div>
-                    <button
+                    <Button
                       onClick={handleComplete}
-                      className="w-full py-4 bg-accent-primary text-primary-foreground font-bold rounded-2xl shadow-lg shadow-accent-primary/20 active:scale-[0.98] transition-all mt-4"
+                      className="w-full mt-4"
                     >
                       Done
-                    </button>
+                    </Button>
                   </motion.div>
                 )}
               </AnimatePresence>

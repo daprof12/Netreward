@@ -41,7 +41,7 @@ function KpiCard({ label, value, sub, icon: Icon, color, loading }: { label: str
         <div className="w-9 h-9 rounded-full flex items-center justify-center shrink-0" style={{ backgroundColor: `${color}20` }}>
           <Icon size={18} style={{ color }} />
         </div>
-        <span className="text-[10px] font-medium text-text-secondary whitespace-nowrap ml-2">{sub}</span>
+        <span className="text-xs font-medium text-text-secondary whitespace-nowrap ml-2">{sub}</span>
       </div>
       <p className="text-xs text-text-secondary font-medium">{label}</p>
       {loading ? (
@@ -151,17 +151,17 @@ export default function AdminDashboard() {
             <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
           </button>
           <div className="flex-1 min-w-0 sm:flex-none sm:w-48">
-            <div className="flex items-center gap-1.5 bg-bg-secondary border border-glass-border rounded-lg px-3 py-2">
+            <div className="flex items-center gap-1.5 bg-bg-secondary border border-glass-border rounded-lg px-3">
               <Globe size={14} className="text-text-secondary shrink-0" />
-              <select aria-label="Country" value={country} onChange={e => setCountry(e.target.value)} className="flex-1 min-w-0 bg-transparent text-sm text-text-primary outline-none cursor-pointer">
+              <select aria-label="Country" value={country} onChange={e => setCountry(e.target.value)} className="flex-1 min-w-0 min-h-11 bg-transparent text-sm text-text-primary outline-none cursor-pointer">
                 <option value="Global">All countries</option>
                 {(money?.countries || []).flatMap(c => c.code ? [<option key={c.code} value={c.code}>{countryName(c.code)}</option>] : [])}
               </select>
             </div>
           </div>
-          <div className="flex items-center gap-1.5 bg-bg-secondary border border-glass-border rounded-lg px-3 py-2">
+          <div className="flex items-center gap-1.5 bg-bg-secondary border border-glass-border rounded-lg px-3">
             <Calendar size={14} className="text-text-secondary" />
-            <select aria-label="Period" value={dateRange} onChange={e => setDateRange(e.target.value)} className="bg-transparent text-sm text-text-primary outline-none cursor-pointer">
+            <select aria-label="Period" value={dateRange} onChange={e => setDateRange(e.target.value)} className="min-h-11 bg-transparent text-sm text-text-primary outline-none cursor-pointer">
               {['Last 24H', 'Last 7D', 'Last 30D', 'Last 3M', 'All Time'].map(d => <option key={d} value={d}>{d}</option>)}
             </select>
           </div>
@@ -229,7 +229,7 @@ export default function AdminDashboard() {
         {canSeeLog && <div className="bg-bg-card border border-glass-border rounded-xl p-5 lg:col-span-3">
           <div className="flex justify-between items-center mb-4">
             <h3 className="font-bold">Recent Activity</h3>
-            <Link to="/admin/system?tab=log" className="text-xs font-bold text-accent-primary hover:underline py-1.5">See all</Link>
+            <Link to="/admin/system?tab=log" className="text-xs font-bold text-accent-primary hover:underline py-3.5">See all</Link>
           </div>
           <div className="divide-y divide-glass-border">
             {recentActivity.length > 0 ? recentActivity.map((log: any) => {

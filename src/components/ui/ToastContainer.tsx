@@ -23,7 +23,7 @@ export default function ToastContainer() {
               className="bg-bg-card text-text-primary border border-glass-border px-4 py-3 rounded-2xl shadow-xl flex items-start gap-3 w-max max-w-[min(100%,26rem)] pointer-events-auto">
               <Icon size={20} className={`${color} shrink-0`} aria-hidden />
               <p className="text-sm font-medium leading-snug break-words min-w-0">{toast.message}</p>
-              <button type="button" onClick={() => removeToast(toast.id)} aria-label="Dismiss" className="shrink-0 -m-2 p-2.5 text-text-secondary hover:text-text-primary rounded-full">
+              <button type="button" onClick={() => removeToast(toast.id)} aria-label="Dismiss" className="shrink-0 -m-2 min-w-11 min-h-11 grid place-items-center text-text-secondary hover:text-text-primary rounded-full">
                 <X size={16} />
               </button>
             </motion.div>

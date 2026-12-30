@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
+import { Pressable } from '@/components/ui/Tap';
 import * as Clipboard from 'expo-clipboard';
 import { useRouter } from 'expo-router';
 import { Button, Card, Field } from '@/components/ui/Kit';
@@ -80,8 +81,8 @@ export default function MerchantWebhookCard({ kind, id }: { kind: ProviderKeyKin
                   <Text style={[small, { fontWeight: 'bold' }]}>Signing secret</Text>
                   {secret ? (
                     <>
-                      <Text selectable style={{ fontSize: 11, fontFamily: 'monospace', color: c.textPrimary, padding: 12, borderRadius: 16, backgroundColor: c.bgSecondary }}>{secret}</Text>
-                      <Text style={{ fontSize: 11, lineHeight: 16, color: c.amber }}>Copy it now. It won&apos;t be shown again. Keep it on your server, never in a web page or app.</Text>
+                      <Text selectable style={{ fontSize: 12, fontFamily: 'monospace', color: c.textPrimary, padding: 12, borderRadius: 16, backgroundColor: c.bgSecondary }}>{secret}</Text>
+                      <Text style={{ fontSize: 12, lineHeight: 16, color: c.amber }}>Copy it now. It won&apos;t be shown again. Keep it on your server, never in a web page or app.</Text>
                       {link('Copy secret', () => { void Clipboard.setStringAsync(secret); showToast('Copied', 'success'); })}
                     </>
                   ) : !!webhook.secret_created_at && <Text style={{ fontSize: 12, color: c.textPrimary }}>Created {new Date(webhook.secret_created_at).toLocaleDateString()}</Text>}

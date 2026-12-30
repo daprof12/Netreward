@@ -46,6 +46,8 @@ interface StoreApp {
 
 import { SERVICE_CATEGORIES } from '@/lib/platformConstants';
 import { useLive } from '@/lib/liveSync';
+import { Button } from '@/components/ui/Button';
+import { Field, Input, Select, Textarea } from '@/components/ui/Field';
 const STATUS_FILTERS = ['All', 'integrated', 'pending', 'suspended'];
 
 const statusConfig: Record<IntegrationStatus, { label: string; color: string; bg: string; icon: typeof CheckCircle2 }> = {
@@ -240,7 +242,7 @@ export default function StoreAppsPage() {
               <div className="w-7 h-7 rounded-full flex items-center justify-center" style={{ backgroundColor: `${color}20` }}>
                 <Icon size={14} style={{ color }} />
               </div>
-              <p className="text-[10px] text-text-secondary font-bold uppercase tracking-wide leading-tight">{label}</p>
+              <p className="text-xs text-text-secondary font-bold uppercase tracking-wide leading-tight">{label}</p>
               <p className="font-black text-base text-text-primary leading-none">
                 {isNrt ? <><span className="text-xs font-bold text-accent-primary">NRT </span>{value}</> : value}
               </p>
@@ -252,11 +254,11 @@ export default function StoreAppsPage() {
         <div className="flex gap-2">
           <div className="flex-1 relative">
             <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" />
-            <input
+            <Input
               value={search}
               onChange={e => setSearch(e.target.value)}
               placeholder="Search apps..."
-              className="w-full bg-bg-secondary border border-glass-border rounded-xl pl-9 pr-4 py-2.5 text-sm focus:outline-none focus:border-accent-primary"
+              className="pl-9 pr-4"
             />
           </div>
           <button aria-label="Filter"
@@ -276,12 +278,12 @@ export default function StoreAppsPage() {
           >
             {isImporting ? <Loader2 size={15} className="animate-spin" /> : <Upload size={15} />}
           </button>
-          <button aria-label="Add"
+          <Button aria-label="Add"
             onClick={() => setShowAddSheet(true)}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-accent-primary text-primary-foreground text-sm font-bold shadow-lg shadow-accent-primary/20"
+            className="px-3.5"
           >
             <Plus size={15} />
-          </button>
+          </Button>
         </div>
 
         {/* CSV template hint */}
@@ -307,7 +309,7 @@ export default function StoreAppsPage() {
         ) : filtered.length === 0 ? (
           <EmptyState
             icon={<Package size={32} />}
-            title="No Apps Found"
+            title="No Apps Found" of="store_profiles store_platform_apps_view store_platform_apps"
             message={apps.length === 0
               ? "Add your first app manually or import a CSV. When SPs register services on your platform, they'll be auto-linked."
               : "No apps match your current filters."
@@ -347,18 +349,18 @@ export default function StoreAppsPage() {
                         <ShieldCheck size={12} className="text-green-500 shrink-0" />
                       )}
                     </div>
-                    <p className="text-[10px] text-text-secondary">{app.app_category}</p>
+                    <p className="text-xs text-text-secondary">{app.app_category}</p>
 
                     <div className="flex items-center gap-2 mt-1.5 flex-wrap">
                       {/* Status badge */}
-                      <span className={`flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase border ${status.bg} ${status.color}`}>
+                      <span className={`flex items-center gap-1 px-1.5 py-0.5 rounded-md text-xs font-black uppercase border ${status.bg} ${status.color}`}>
                         <StatusIcon size={9} />
                         {status.label}
                       </span>
 
                       {/* API Key hint */}
                       {app.api_key_hint && (
-                        <span className="flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-mono bg-bg-secondary border border-glass-border text-text-secondary">
+                        <span className="flex items-center gap-1 px-1.5 py-0.5 rounded-md text-xs font-mono bg-bg-secondary border border-glass-border text-text-secondary">
                           <Code size={8} />
                           {app.api_key_hint}
                         </span>
@@ -366,22 +368,22 @@ export default function StoreAppsPage() {
 
                       {/* Source badge */}
                       {app.source === 'auto_linked' && (
-                        <span className="text-[9px] font-bold text-blue-400 bg-blue-500/10 px-1.5 py-0.5 rounded-md border border-blue-500/20">AUTO</span>
+                        <span className="text-xs font-bold text-blue-400 bg-blue-500/10 px-1.5 py-0.5 rounded-md border border-blue-500/20">AUTO</span>
                       )}
                       {app.source === 'csv_import' && (
-                        <span className="text-[9px] font-bold text-purple-400 bg-purple-500/10 px-1.5 py-0.5 rounded-md border border-purple-500/20">CSV</span>
+                        <span className="text-xs font-bold text-purple-400 bg-purple-500/10 px-1.5 py-0.5 rounded-md border border-purple-500/20">CSV</span>
                       )}
                     </div>
 
                     {/* NRT earnings */}
                     <div className="flex items-center gap-3 mt-2">
                       <div>
-                        <p className="text-[9px] text-text-secondary uppercase font-bold">Unclaimed</p>
-                        <p className="text-[11px] font-black text-amber-500">{Number(app.unclaimed_nrt).toFixed(4)} <span className="text-[8px]">NRT</span></p>
+                        <p className="text-xs text-text-secondary uppercase font-bold">Unclaimed</p>
+                        <p className="text-xs font-black text-amber-500">{Number(app.unclaimed_nrt).toFixed(4)} <span className="text-xs">NRT</span></p>
                       </div>
                       <div>
-                        <p className="text-[9px] text-text-secondary uppercase font-bold">Claimed</p>
-                        <p className="text-[11px] font-black text-green-500">{Number(app.claimed_nrt).toFixed(4)} <span className="text-[8px]">NRT</span></p>
+                        <p className="text-xs text-text-secondary uppercase font-bold">Claimed</p>
+                        <p className="text-xs font-black text-green-500">{Number(app.claimed_nrt).toFixed(4)} <span className="text-xs">NRT</span></p>
                       </div>
                     </div>
 
@@ -397,7 +399,7 @@ export default function StoreAppsPage() {
                           { url: app.xbox_url, label: 'Xbox' },
                         ].filter(p => p.url).map(p => (
                           <a key={p.label} href={p.url!} target="_blank" rel="noreferrer"
-                            className="flex items-center gap-0.5 text-[9px] font-bold text-accent-primary bg-accent-primary/10 px-1.5 py-0.5 rounded border border-accent-primary/20 hover:bg-accent-primary/20 transition-colors"
+                            className="flex items-center gap-0.5 text-xs font-bold text-accent-primary bg-accent-primary/10 px-1.5 py-0.5 rounded border border-accent-primary/20 hover:bg-accent-primary/20 transition-colors"
                           >
                             <Globe size={8} /> {p.label}
                           </a>
@@ -456,10 +458,10 @@ export default function StoreAppsPage() {
               </div>
 
               <div className="flex gap-3">
-                <button onClick={() => { setCategoryFilter('All'); setStatusFilter('All'); setShowFilters(false); }}
-                  className="flex-1 py-3 rounded-xl bg-bg-secondary text-text-primary font-semibold border border-glass-border">Clear</button>
-                <button onClick={() => setShowFilters(false)}
-                  className="flex-1 py-3 rounded-xl bg-accent-primary text-primary-foreground font-semibold">Apply</button>
+                <Button onClick={() => { setCategoryFilter('All'); setStatusFilter('All'); setShowFilters(false); }}
+                  variant="secondary" className="flex-1">Clear</Button>
+                <Button onClick={() => setShowFilters(false)}
+                  className="flex-1">Apply</Button>
               </div>
             </ModalFrame>
         )}
@@ -475,40 +477,36 @@ export default function StoreAppsPage() {
               </div>
 
               <div className="space-y-3">
-                <div>
-                  <label className="text-xs font-bold text-text-secondary uppercase mb-1 block">App / Service Name *</label>
-                  <input aria-label="App / Service Name"
+                <Field label="App / Service Name *">
+                  <Input aria-label="App / Service Name"
                     value={newApp.name}
                     onChange={e => setNewApp(p => ({ ...p, name: e.target.value }))}
                     placeholder="e.g. Netflix, Spotify, PlayStation Store"
-                    className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-accent-primary"
                   />
-                </div>
+                </Field>
 
                 <div>
-                  <label className="text-xs font-bold text-text-secondary uppercase mb-1 block">Category</label>
+                  <label htmlFor="store-apps-page-category" className="field-label">Category</label>
                   <div className="relative">
-                    <select aria-label="Category"
+                    <Select id="store-apps-page-category" aria-label="Category"
                       value={newApp.category}
                       onChange={e => setNewApp(p => ({ ...p, category: e.target.value }))}
-                      className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-accent-primary appearance-none"
                     >
                       {SERVICE_CATEGORIES.filter(c => c !== 'All').map(c => <option key={c} value={c}>{c}</option>)}
-                    </select>
+                    </Select>
                     <ChevronDown size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-text-secondary pointer-events-none" />
                   </div>
                 </div>
 
-                <div>
-                  <label className="text-xs font-bold text-text-secondary uppercase mb-1 block">Description (Optional)</label>
-                  <textarea aria-label="Description (Optional)"
+                <Field label="Description (Optional)">
+                  <Textarea aria-label="Description (Optional)"
                     rows={2}
                     value={newApp.description}
                     onChange={e => setNewApp(p => ({ ...p, description: e.target.value }))}
                     placeholder="Brief description of this app/service..."
-                    className="w-full bg-bg-secondary border border-glass-border rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-accent-primary resize-none"
+                    className="resize-none"
                   />
-                </div>
+                </Field>
 
                 {/* Info banner */}
                 <div className="flex items-start gap-2 bg-blue-500/10 border border-blue-500/20 rounded-xl px-3 py-3">
@@ -519,14 +517,14 @@ export default function StoreAppsPage() {
                 </div>
               </div>
 
-              <button
+              <Button
                 onClick={handleAddApp}
                 disabled={isSaving || !newApp.name.trim()}
-                className="w-full py-3.5 bg-accent-primary text-primary-foreground font-bold rounded-xl shadow-lg shadow-accent-primary/20 flex items-center justify-center gap-2 disabled:opacity-50"
+                className="w-full"
               >
                 {isSaving ? <Loader2 size={18} className="animate-spin" /> : <Plus size={18} />}
                 Add App
-              </button>
+              </Button>
             </ModalFrame>
         )}
       </AnimatePresence>

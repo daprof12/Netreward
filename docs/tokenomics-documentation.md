@@ -1,3 +1,5 @@
+> **Out of date.** This text describes plans and numbers that are not true today, such as staking, a price formula, profit estimates or a division of the supply. Do not share it or publish from it. The correct text is [whitepaper.md](whitepaper.md).
+
 # NRT Tokenomics Documentation
 
 > **Document Version:** 2.0

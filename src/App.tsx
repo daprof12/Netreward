@@ -17,6 +17,8 @@ import ToastContainer from '@/components/ui/ToastContainer';
 import NrtLoader from '@/components/ui/NrtLoader';
 import AppLock from '@/components/ui/AppLock';
 import NetworkStatusManager from '@/components/NetworkStatusManager';
+import ServerNotice from '@/components/ServerNotice';
+import { useServerState } from '@/lib/serverState';
 import ThemeManager from '@/components/ThemeManager';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useSpStore } from '@/stores/useSpStore';
@@ -60,6 +62,8 @@ const VerifiedExchanger = lazyPage(() => import('@/pages/VerifiedExchanger'));
 const TransactionHistory = lazyPage(() => import('@/pages/TransactionHistory'));
 const ScanToPay = lazyPage(() => import('@/pages/ScanToPay'));
 const PaymentAuthorize = lazyPage(() => import('@/pages/PaymentAuthorize'));
+const ConnectStart = lazyPage(() => import('@/pages/ConnectPage').then(m => ({ default: m.ConnectStart })));
+const ConnectDone = lazyPage(() => import('@/pages/ConnectPage').then(m => ({ default: m.ConnectDone })));
 const P2PMarketplace = lazyPage(() => import('@/pages/P2PMarketplace'));
 const CreateP2POffer = lazyPage(() => import('@/pages/CreateP2POffer'));
 const P2PPaymentAccounts = lazyPage(() => import('@/pages/P2PPaymentAccounts'));
@@ -151,6 +155,7 @@ function BottomNav() {
     location.pathname.includes('/edit-network') ||
     location.pathname.includes('/edit-isp-campaign') ||
     location.pathname === '/pay' ||
+    location.pathname.startsWith('/connect/') ||
     location.pathname === '/store/apps';
   const isAdmin = location.pathname.startsWith('/admin');
   if (isFullScreenFlow || isAdmin) return null;
@@ -190,7 +195,7 @@ function BottomNav() {
               }`}
             >
               <Icon size={22} strokeWidth={isActive ? 2.5 : 2} />
-              <span className={`text-[10px] tracking-wide ${isActive ? 'font-bold' : 'font-medium'}`}>{label}</span>
+              <span className={`text-xs tracking-wide ${isActive ? 'font-bold' : 'font-medium'}`}>{label}</span>
             </Link>
           );
         })}
@@ -201,8 +206,8 @@ function BottomNav() {
 
 /** Signed out: remember where the person was going, then ask them to sign in. */
 function SignInFirst() {
-  const { pathname, search } = useLocation();
-  rememberPage(pathname + search);
+  const { pathname, search, hash } = useLocation();
+  rememberPage(pathname + search + hash);
   return <Navigate to={/^\/admin(\/|$)/.test(pathname) ? '/admin/login' : '/login'} replace />;
 }
 
@@ -269,6 +274,7 @@ function Shell() {
     return () => { clearInterval(id); off(); };
   }, []);
   useLiveData();
+  const round = useServerState((s) => s.round);
   
   const navigate = useNavigate();
 
@@ -327,7 +333,7 @@ function Shell() {
   }, [user, active_role, initSp, initIsp, initStore]);
 
   if (isLoading) {
-    return <NrtLoader message="Authenticating…" />;
+    return <><ServerNotice /><NrtLoader message="Authenticating…" /></>;
   }
 
   // Pages that posts, campaigns and emails lead to. They work without an account, and also while the app is under maintenance.
@@ -354,6 +360,7 @@ function Shell() {
       <>
         <ToastContainer />
         <NetworkStatusManager />
+        <ServerNotice />
         <ThemeManager />
         <Suspense fallback={<NrtLoader />}><Onboarding /></Suspense>
       </>
@@ -365,6 +372,7 @@ function Shell() {
       <>
         <ToastContainer />
         <NetworkStatusManager />
+        <ServerNotice />
         <ThemeManager />
         <Suspense fallback={<NrtLoader />}>
         <Routes>
@@ -387,6 +395,7 @@ function Shell() {
       <>
         <ToastContainer />
         <NetworkStatusManager />
+        <ServerNotice />
         <ThemeManager />
         <AppLock />
         <WalletAutomationManager />
@@ -430,6 +439,7 @@ function Shell() {
       <div className={active_role === 'admin' ? "min-h-screen bg-bg-primary text-text-primary font-sans w-full selection:bg-accent-primary/20" : "min-h-screen bg-bg-primary text-text-primary font-sans max-w-md mx-auto w-full shadow-2xl relative overflow-x-hidden selection:bg-accent-primary/20"}>
         <ToastContainer />
         <NetworkStatusManager />
+        <ServerNotice />
         <ThemeManager />
         <WalletAutomationManager />
         {active_role !== 'admin' && <DeviceAutomationManager />}
@@ -452,7 +462,7 @@ function Shell() {
         
         {active_role === 'admin' ? (
           <PageErrorBoundary>
-          <Suspense fallback={<PageSkeleton />}>
+          <Suspense key={round} fallback={<PageSkeleton />}>
           <Routes>
             {/* Redirect root to admin dashboard */}
             <Route path="/" element={<Navigate to="/admin" replace />} />
@@ -509,7 +519,7 @@ function Shell() {
         ) : (
           <>
             <PageErrorBoundary>
-            <Suspense fallback={<PageSkeleton />}>
+            <Suspense key={round} fallback={<PageSkeleton />}>
             <main key={pathname} className="page-in">
             <Routes>
               <Route path="/" element={renderHome()} />
@@ -549,6 +559,8 @@ function Shell() {
               <Route path="/wallet/deposit/address" element={<NrtWalletAddress />} />
               <Route path="/wallet/scan-to-pay" element={<ScanToPay />} />
               <Route path="/pay" element={<PaymentAuthorize />} />
+              <Route path="/connect/done" element={<ConnectDone />} />
+              <Route path="/connect/:kind/:id" element={<ConnectStart />} />
               <Route path="/wallet/referral" element={<Referral />} />
               <Route path="/leaderboard" element={<Leaderboard />} />
               <Route path="/reports" element={<ReportsPage />} />

@@ -7,6 +7,7 @@ import { confirmIdentity } from '@/lib/identity';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import PinPad from '@/components/ui/PinPad';
 import { PinCheck } from '@/components/ui/PinEntryModal';
+import { Button } from '@/components/ui/Button';
 
 const EASY = /^(\d)\1{3}$|^(0123|1234|2345|3456|4567|5678|6789|9876|8765|7654|6543|5432|4321|3210)$/;
 
@@ -71,7 +72,7 @@ export default function PinSetupPage() {
                   <h2 className="text-2xl font-bold">PIN saved</h2>
                   <p className="text-sm text-text-secondary mt-2 max-w-xs">We ask for it when you open the app and when you pay. If you forget it, sign out and sign in again.</p>
                 </div>
-                <button onClick={() => navigate(-1)} className="btn btn-primary px-12">Done</button>
+                <Button onClick={() => navigate(-1)}>Done</Button>
               </div>
             )}
           </motion.div>

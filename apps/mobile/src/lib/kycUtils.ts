@@ -1,4 +1,4 @@
-// kycUtils.ts — Role-specific KYC status helpers (mobile)
+// kycUtils.ts — Role-specific KYC status helpers
 
 export type KycStatus = 'none' | 'pending' | 'verified' | 'rejected';
 
@@ -20,12 +20,12 @@ export function kycStatusColumn(role: KycTargetRole): string {
   return 'kyc_user_status';
 }
 
-/** Shield icon color for a KYC status. */
+/** Shield icon fill color for a KYC status. */
 export function kycShieldColor(status: KycStatus): string {
-  if (status === 'verified') return '#10B981';
-  if (status === 'pending')  return '#F59E0B';
-  if (status === 'rejected') return '#EF4444';
-  return '#6B7280';
+  if (status === 'verified') return '#10B981'; // green
+  if (status === 'pending')  return '#F59E0B'; // orange
+  if (status === 'rejected') return '#EF4444'; // red
+  return '#6B7280'; // grey — none / unknown
 }
 
 /** Human-readable label for a KYC status. */

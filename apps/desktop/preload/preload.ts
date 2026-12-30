@@ -38,6 +38,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // Scan2Pay Deep Link
   onScan2Pay: (callback: (sessionId: string) => void) => listen('open-scan2pay', callback),
 
+  // Errors of the program itself, also from the last time it ran
+  onAppError: (callback: (e: { message: string; stack?: string }) => void) => listen('app-error', callback),
+
   // Check if running in Electron
   isElectron: true,
 });
