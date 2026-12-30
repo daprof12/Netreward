@@ -49,7 +49,7 @@ export default function AdminEarnings() {
       <Tabs label="Earnings" on={tab} pick={k => setParams({ tab: k }, { replace: true })} items={[['people', 'People'], ['campaigns', 'Campaigns'], ['cashback', 'Cashback paid']]} />
       {tab === 'people' && <List key="p" data={joined} name="Earnings of people" id={r => r.id} hint="Person or campaign" date={r => r.enrolled_at}
         find={r => [person(r), r.user_email, r.campaign_title]}
-        filters={[{ key: 'cat', label: 'Topic', of: r => r.category || 'other', names: words }, { key: 'country', label: 'Country', of: r => countryOf(r.user_country) }, { key: 'camp', label: 'Campaign', of: r => r.campaign_title || 'Deleted campaign' }]}
+        filters={[{ key: 'cat', label: 'Topic', of: r => r.category || 'other', names: words }, { key: 'camp', label: 'Campaign', of: r => r.campaign_title || 'Deleted campaign' }]}
         total={r => `${count(r.length, 'row')}, ${nrt(sum(r, x => x.nrt_earned))} earned with ${gb(sum(r, x => x.data_consumed_gb))}`}
         columns={[
           { head: 'Person', sort: r => person(r).toLowerCase(), cell: r => <Two top={person(r)} under={r.user_display_name ? r.user_email : undefined} /> },

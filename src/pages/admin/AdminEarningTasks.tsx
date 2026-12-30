@@ -65,7 +65,7 @@ export default function AdminEarningTasks() {
       : <List key="p" data={posts} name="Influencers and posts" id={x => x.id} hint="Influencer, email or task" picked={picked} setPicked={setPicked} date={x => x.submitted_at ?? x.enrolled_at} find={x => [x.person?.display_name, x.person?.email, byId.get(x.task_id)?.title]}
         filters={[
           { key: 'status', label: 'Status', of: x => x.status, names: s => POST[s]?.[0] ?? s, order: ['submitted', 'approved', 'enrolled', 'rejected', 'paid'] }, { key: 'task', label: 'Task', of: x => x.task_id, names: v => byId.get(v)?.title ?? 'Unknown' },
-          { key: 'channel', label: 'Channel', of: x => x.promotion_channel || 'None', names: channelName }, { key: 'country', label: 'Country', of: x => countryOf(x.country || x.person?.country) },
+          { key: 'channel', label: 'Channel', of: x => x.promotion_channel || 'None', names: channelName },
         ]}
         columns={[
           { head: 'Influencer', sort: x => name(x).toLowerCase(), cell: x => <Two top={name(x)} under={x.person?.display_name ? x.person.email : undefined} /> }, { head: 'Status', phone: 'side', sort: x => x.status, cell: x => <Tag tone={POST[x.status]?.[1] ?? 'plain'}>{POST[x.status]?.[0] ?? x.status}</Tag> },

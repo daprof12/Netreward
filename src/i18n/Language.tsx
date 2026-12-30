@@ -4,10 +4,12 @@ import { dirOf, language, pauseTranslation, setDictionary, type Lang } from '@/l
 import { APP_ADDRESS, isDesktopApp } from '@/lib/appAddress';
 import { useRegionStore } from '@/stores/useRegionStore';
 
-const FILES: Record<Exclude<Lang, 'en'>, () => Promise<{ default: Record<string, string> }>> = { fr: () => import('./dict/fr.json'), ar: () => import('./dict/ar.json'), es: () => import('./dict/es.json'), pt: () => import('./dict/pt.json') };
+const FILES: Record<Exclude<Lang, 'en'>, () => Promise<{ default: Record<string, string> }>> = { fr: () => import('./dict/fr.json'), ar: () => import('./dict/ar.json'), es: () => import('./dict/es.json'), pt: () => import('./dict/pt.json'), zh: () => import('./dict/zh.json') };
+/** A file can fail to load on a weak connection. Then it is tried once more. */
+const twice = <T,>(get: () => Promise<T>): Promise<T> => get().catch(() => new Promise((r) => setTimeout(r, 700)).then(get));
 export async function loadLanguage(lang: Lang) {
   if (language() === lang) return;
-  try { setDictionary(lang, lang === 'en' ? {} : (await FILES[lang]()).default); } catch { /* offline and never loaded: the app stays as it is */ }
+  try { setDictionary(lang, lang === 'en' ? {} : (await twice(FILES[lang])).default); } catch { /* offline and never loaded: the app stays as it is */ }
 }
 /** Before the first drawing. Only a first visit waits for the country, and never long. */
 export async function prepareLanguage() {

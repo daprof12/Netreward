@@ -2,7 +2,7 @@
 //   node i18n/extract.mjs          look and count
 //   node i18n/extract.mjs --write  also give each app the translations it needs
 import fs from 'node:fs'; import path from 'node:path'; import ts from 'typescript';
-export const LANGS = ['fr', 'ar', 'es', 'pt'];
+export const LANGS = ['fr', 'ar', 'es', 'pt', 'zh'];
 const APPS = { web: ['src', 'src/i18n/dict'], mobile: ['apps/mobile/src', 'apps/mobile/src/i18n/dict'], landing: ['apps/landing/src', 'apps/landing/src/i18n/dict'], extension: ['apps/extension-chrome/src', 'apps/extension-chrome/src/i18n/dict'] };
 const walk = (d) => (fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : /\.tsx?$/.test(e.name) && !/\.d\.ts$/.test(e.name) ? [path.join(d, e.name).replace(/\\/g, '/')] : [])) : []);
 // English only: the admin pages, and code that people do not read as text.

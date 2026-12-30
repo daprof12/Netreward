@@ -3550,5 +3550,11 @@
  "days": "dias",
  "hours": "horas",
  "minutes": "minutos",
- "seconds": "segundos"
+ "seconds": "segundos",
+ "Search: {0}": "Pesquisar: {0}",
+ "Nothing found": "Nada encontrado",
+ "NOT": "NUNCA",
+ "try": "tentativa",
+ "tries": "tentativas",
+ "Scan2Pay": "Scan2Pay"
 }

@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, Circle, Clock, Copy, Download, RefreshCw, Search, X, XCircle, type LucideIcon } from 'lucide-react';
 import { ListState, More } from '@/components/admin/treasury/ListParts';
+import Flag from '@/components/ui/Flag';
 import Modal from '@/components/ui/Modal';
+import Picker from '@/components/ui/Picker';
+import { countryCode } from '@/lib/countryName';
 import { useToastStore } from '@/stores/useToastStore';
 import { idMatches } from '@/lib/readableId';
 import { saveTable, ui } from '@/lib/treasury';
@@ -56,7 +59,7 @@ export interface Column<T> {
   /** On a phone the first column is the title of the card. 'side' stands beside it, 'hide' is left out. */
   phone?: 'side' | 'hide';
 }
-export interface Filter<T> { key: string; label: string; of: (r: T) => string; names?: Record<string, string> | ((v: string) => string); order?: string[] }
+export interface Filter<T> { key: string; label: string; of: (r: T) => string; names?: Record<string, string> | ((v: string) => string); order?: string[]; /** The values are countries. */ flag?: boolean }
 interface ListProps<T> {
   data: Rows<T>;
   name: string;
@@ -113,7 +116,7 @@ export function List<T>({ data, name, columns, id, find, ids, hint, filters = []
   const page = shown.slice(0, n), [first, ...rest] = columns, side = rest.find(c => c.phone === 'side'), lines = rest.filter(c => !c.phone);
   const clear = () => { setQ(''); setDays(''); setPicked({}); };
   const save = () => { if (!file) return; saveTable(`${file.name}.csv`, file.head, shown.map(file.row)); showToast('File saved. It can hold personal data, so keep it safe.', 'success'); };
-  const select = `${ui.input} !w-auto max-w-full flex-1 sm:flex-none min-w-36`;
+  const select = 'bg-bg-secondary max-w-full flex-1 sm:flex-none min-w-36 sm:max-w-64';
 
   return (
     <section className={ui.card} aria-label={name}>
@@ -123,8 +126,8 @@ export function List<T>({ data, name, columns, id, find, ids, hint, filters = []
           {file && <button className={ui.soft} disabled={!shown.length} onClick={save}><Download size={16} aria-hidden="true" />Save as a file</button>}
         </div>
         {(filters.length > 0 || date) && <div className="flex flex-wrap gap-2">
-          {filters.map((f, i) => <select key={f.key} aria-label={f.label} className={select} value={picked[f.key] ?? ''} onChange={e => setPicked({ ...picked, [f.key]: e.target.value })}><option value="">{f.label}: all</option>{options[i].map(v => <option key={v} value={v}>{nameOf(f, v)}</option>)}</select>)}
-          {date && <select aria-label="Time" className={select} value={days} onChange={e => setDays(e.target.value)}>{DAYS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>}
+          {filters.map((f, i) => <Picker key={f.key} label={f.label} className={select} value={picked[f.key] ?? ''} onPick={v => setPicked({ ...picked, [f.key]: v })} options={[{ value: '', name: `${f.label}: all` }, ...options[i].map(v => ({ value: v, name: nameOf(f, v), icon: f.flag ? <Flag code={countryCode(v)} /> : undefined }))]} />)}
+          {date && <Picker label="Time" className={select} value={days} onPick={setDays} options={DAYS.map(([value, name]) => ({ value, name }))} />}
           {narrowed && <button className="inline-flex items-center gap-1.5 min-h-11 px-3 text-sm font-bold text-accent-primary" onClick={clear}><X size={15} aria-hidden="true" />Clear</button>}
         </div>}
         {!!rows?.length && total && <p className="text-sm text-text-secondary" aria-live="polite">{total(shown)}</p>}

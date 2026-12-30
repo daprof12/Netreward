@@ -177,7 +177,6 @@
  "Solana (SPL)",
  "X / Twitter",
  "netreward_{0}_{1}.csv",
- "Scan2Pay",
  "Super Admin",
  "NetReward v1.0.0 (Build 2026.04)",
  "Rates By Exchange Rate API",
@@ -261,5 +260,6 @@
  "support@netreward.online",
  "San Francisco, CA",
  " as {0}",
- "data:{0};base64,{1}"
+ "data:{0};base64,{1}",
+ "Solana Token-2022"
 ]

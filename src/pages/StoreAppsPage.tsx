@@ -5,7 +5,7 @@ import {
   ChevronLeft, Search, Filter, Plus, Upload, X, CheckCircle2,
   Clock, AlertCircle, Package, Code, Globe, Loader2,
   ShieldCheck, ShieldAlert, LayoutGrid, List, Coins,
-  Download, ChevronDown
+  Download
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
@@ -494,7 +494,6 @@ export default function StoreAppsPage() {
                     >
                       {SERVICE_CATEGORIES.filter(c => c !== 'All').map(c => <option key={c} value={c}>{c}</option>)}
                     </Select>
-                    <ChevronDown size={16} className="absolute end-3 top-1/2 -translate-y-1/2 text-text-secondary pointer-events-none" />
                   </div>
                 </div>
 

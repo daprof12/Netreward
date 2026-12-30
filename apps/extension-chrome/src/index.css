@@ -42,7 +42,7 @@
   color-scheme: dark;
 }
 
-html, body, #root { width: 380px; height: 580px; overflow: hidden; background: var(--bg-primary); color: var(--text-primary); font-family: 'Inter', system-ui, -apple-system, sans-serif; -webkit-font-smoothing: antialiased; }
+html, body, #root { width: 380px; height: 580px; overflow: hidden; background: var(--bg-primary); color: var(--text-primary); font-family: 'Inter', system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', 'Noto Sans CJK SC', sans-serif; -webkit-font-smoothing: antialiased; }
 button, input, select { font: inherit; color: inherit; }
 button { background: none; border: none; cursor: pointer; }
 button:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -144,3 +144,19 @@ button.item:hover, .tap:hover { background: var(--bg-secondary); }
 [dir='rtl'] :is(input:not([type]), input[type='text'], input[type='search'], textarea) { unicode-bidi: plaintext; text-align: right; }
 /* Drawings are laid out from left to right. Arabic words inside them still read correctly. */
 [dir='rtl'] svg { direction: ltr; }
+
+/* The language list with flags, see lib/language.tsx */
+.language { position: relative; display: inline-flex; flex: none; }
+.language-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 44px; min-height: 44px; padding: 0 10px; border: 1px solid transparent; border-radius: 12px; background: none; color: var(--text-primary); font-size: 14px; cursor: pointer; }
+.language-button.small { gap: 5px; padding: 0 6px; }
+.language-button:hover, .language-button[aria-expanded='true'] { border-color: var(--glass-border); background: var(--bg-secondary); }
+.language-button:focus-visible, .language-list button:focus-visible { outline: 2px solid var(--accent-text); outline-offset: -2px; }
+.language-flag { width: 22px; height: 16.5px; flex: none; border-radius: 3px; box-shadow: 0 0 0 1px rgba(128, 128, 128, 0.35); }
+.language-arrow { opacity: 0.65; transition: transform 0.15s; }
+.language-button[aria-expanded='true'] .language-arrow { transform: rotate(180deg); }
+.language-list { position: absolute; z-index: 60; top: calc(100% + 6px); inset-inline-end: 0; width: 200px; padding: 6px; border: 1px solid var(--glass-border); border-radius: 16px; background: var(--bg-card); box-shadow: 0 18px 44px rgba(0, 0, 0, 0.28); }
+.language-list button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: none; color: var(--text-primary); font-size: 14px; text-align: start; cursor: pointer; }
+.language-list button:hover, .language-list button:focus { background: var(--bg-secondary); }
+.language-list button[aria-selected='true'] { color: var(--accent-text); font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .language-arrow { transition: none; } }
+.list:has(.language) { overflow: visible; }

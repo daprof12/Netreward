@@ -113,7 +113,7 @@ function Disputes({ data, reload }: { data: Rows<Dispute>; reload: () => void })
   return <>
     <List data={data} name="Disputes" id={x => x.id} hint="Trade number or person" date={x => x.created_at}
       find={x => [x.opener?.email, x.trade?.buyer?.email, x.trade?.seller?.email, called(x.trade?.buyer), called(x.trade?.seller), x.reason]} ids={x => [x.order_id, x.trade_id, x.id]}
-      filters={[{ key: 'status', label: 'Status', of: x => x.status, names: label(DISPUTE), order: Object.keys(DISPUTE) }, { key: 'country', label: 'Country', of: x => countryOf(x.opener?.country) }]}
+      filters={[{ key: 'status', label: 'Status', of: x => x.status, names: label(DISPUTE), order: Object.keys(DISPUTE) }]}
       total={x => count(x.length, 'dispute')}
       columns={[
         { head: 'Trade', cell: x => <Two top={readableId('TRD', x.order_id ?? x.trade_id)} under={words(x.reason)} /> },
@@ -169,7 +169,7 @@ function Trades({ data, reload, start }: { data: Rows<Trade>; reload: () => void
   return <>
     <List data={data} name="Trades" id={x => x.id} hint="Trade or offer number, or person" start={start} date={x => x.created_at}
       find={x => [x.buyer?.email, x.seller?.email, called(x.buyer), called(x.seller), x.payment_method]} ids={x => [x.id, x.offer_id]}
-      filters={[{ key: 'status', label: 'Status', of: x => x.status, names: label(TRADE), order: Object.keys(TRADE) }, { key: 'country', label: 'Country of the seller', of: x => countryOf(x.seller?.country) }]}
+      filters={[{ key: 'status', label: 'Status', of: x => x.status, names: label(TRADE), order: Object.keys(TRADE) }, { key: 'country', label: 'Country of the seller', flag: true, of: x => countryOf(x.seller?.country) }]}
       total={x => `${count(x.length, 'trade')}, ${nrt(sum(x, y => y.nrt_amount))}`}
       columns={[
         { head: 'Trade', cell: x => <Two top={readableId('TRD', x.id)} under={x.offer_id ? `Offer ${readableId('OFR', x.offer_id)}` : undefined} /> },
@@ -191,7 +191,7 @@ function Offers() {
   const data = useRows(loadOffers, ['p2p_offers']);
   return <List data={data} name="Offers" id={x => x.id} hint="Offer number or person" date={x => x.created_at}
     find={x => [x.owner?.email, called(x.owner), ...(x.payment_methods ?? [])]} ids={x => [x.id]}
-    filters={[{ key: 'type', label: 'Kind', of: x => x.type, names: { buy: 'Buys NRT', sell: 'Sells NRT' } }, { key: 'status', label: 'Status', of: x => x.status, names: words }, { key: 'country', label: 'Country', of: x => countryOf(x.country ?? x.owner?.country) }]}
+    filters={[{ key: 'type', label: 'Kind', of: x => x.type, names: { buy: 'Buys NRT', sell: 'Sells NRT' } }, { key: 'status', label: 'Status', of: x => x.status, names: words }]}
     total={x => `${count(x.length, 'offer')}, ${nrt(sum(x, y => y.nrt_amount))}`}
     columns={[
       { head: 'Person', cell: x => <Two top={called(x.owner)} under={`${readableId('OFR', x.id)}${x.owner?.display_name ? `, ${x.owner.email}` : ''}`} /> },
@@ -212,7 +212,7 @@ function Accounts() {
   const [seen, setSeen] = useState('');
   return <List data={data} name="Payment accounts" id={x => x.id} hint="Person, bank or name on the account" date={x => x.created_at}
     find={x => [x.owner?.email, called(x.owner), x.provider, x.account_name, x.account_number]} ids={x => [x.id]}
-    filters={[{ key: 'bank', label: 'Bank', of: x => x.provider || 'Unknown' }, { key: 'country', label: 'Country', of: x => countryOf(x.owner?.country) }]}
+    filters={[{ key: 'bank', label: 'Bank', of: x => x.provider || 'Unknown' }]}
     total={x => count(x.length, 'account')}
     columns={[
       { head: 'Person', cell: x => <Who p={x.owner} /> },

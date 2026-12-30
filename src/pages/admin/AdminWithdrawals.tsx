@@ -101,7 +101,7 @@ export default function AdminWithdrawals() {
         find={x => [x.user_email, x.bank_name, x.account_name_cached, x.account_number_cached, x.crypto_address]} ids={x => [x.id]}
         filters={[
           { key: 'group', label: 'State', of: x => (WAITING.includes(x.status) ? 'waiting' : PAID.includes(x.status) ? 'paid' : 'back'), names: { waiting: 'Waiting', paid: 'Paid', back: 'Not paid, given back' }, order: ['waiting', 'paid', 'back'] },
-          { key: 'way', label: 'Sent by', of: x => (crypto(x) ? 'crypto' : 'bank'), names: { crypto: 'Solana', bank: 'Bank' } }, { key: 'cur', label: 'Currency', of: x => (crypto(x) ? 'NRT' : x.currency || 'USD') }, { key: 'country', label: 'Country', of: x => countryOf(x.user_country) },
+          { key: 'way', label: 'Sent by', of: x => (crypto(x) ? 'crypto' : 'bank'), names: { crypto: 'Solana', bank: 'Bank' } }, { key: 'cur', label: 'Currency', of: x => (crypto(x) ? 'NRT' : x.currency || 'USD') }, 
         ]}
         total={x => `${count(x.length, 'withdrawal')}, ${nrt(sum(x, y => y.amount_nrt))}`}
         columns={[
@@ -115,7 +115,7 @@ export default function AdminWithdrawals() {
         file={{ name: 'netreward-withdrawals', head: ['Withdrawal', 'Email', 'Country', 'NRT', 'Amount', 'Fee', 'Currency', 'Sent by', 'Bank', 'Name', 'Name checked', 'Number or address', 'Status', 'Asked', 'Decided', 'Solana signature'], row: x => [readableId('WDR', x.id), x.user_email, countryOf(x.user_country), Number(x.amount_nrt), x.amount_fiat, x.fee_fiat, crypto(x) ? 'NRT' : x.currency, crypto(x) ? 'Solana' : 'Bank', x.bank_name, x.account_name_cached, crypto(x) ? '' : unchecked(x) ? 'No' : 'Yes', crypto(x) ? x.crypto_address : x.account_number_cached, x.status, x.created_at, x.processed_at, x.payout_signature] }}
         empty="Nobody has asked for a withdrawal yet." />
       : <List key="p" data={bought} name="Purchases" id={x => x.id} hint="Person or number" date={x => x.created_at} find={x => [x.user_email, x.user_display_name, readableText(x.description)]} ids={x => [x.id]}
-        filters={[{ key: 'status', label: 'Status', of: x => x.status, names: words }, { key: 'via', label: 'Paid with', of: via }, { key: 'country', label: 'Country', of: x => countryOf(x.user_country) }]}
+        filters={[{ key: 'status', label: 'Status', of: x => x.status, names: words }, { key: 'via', label: 'Paid with', of: via }]}
         total={x => `${count(x.length, 'purchase')}, ${nrt(sum(x.filter(y => y.status === 'completed'), y => y.amount))} paid`}
         columns={[
           { head: 'Person', cell: x => <Two top={x.user_display_name || x.user_email || 'Deleted account'} under={x.user_display_name ? x.user_email : undefined} /> },

@@ -29,7 +29,7 @@ export default function Sellers() {
   return (
     <div className="space-y-5">
       <Stats ready={!!data.rows} items={[{ label: 'Sellers who used the checkout', value: String(rows.length) }, { label: 'Paid to them', value: nrt(sum(rows, s => s.volume)), note: count(all.paid, 'payment') }, { label: 'Paid out of all started', value: percent(all), note: 'Without those still open' }, { label: 'Still open', value: String(sum(rows, s => s.open)) }]} />
-      <List data={data} name="Sellers" id={s => s.id} hint="Name or email" find={s => [s.name, s.email]} filters={[{ key: 'c', label: 'Country', of: s => s.country }]}
+      <List data={data} name="Sellers" id={s => s.id} hint="Name or email" find={s => [s.name, s.email]}
         total={r => `${count(r.length, 'seller')}, ${nrt(sum(r, s => s.volume))} paid`}
         columns={[
           { head: 'Seller', sort: s => s.name.toLowerCase(), cell: s => <Two top={s.name} under={s.name === s.email ? undefined : s.email} /> }, { head: 'Received', phone: 'side', right: true, sort: s => s.volume, cell: s => <b>{nrt(s.volume)}</b> },

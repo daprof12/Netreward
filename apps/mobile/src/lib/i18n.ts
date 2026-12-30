@@ -1,8 +1,10 @@
 // The language of the app. Texts stay in English in the code. When something is drawn, src/i18n/jsx-runtime.ts asks here for the same text in
 // the chosen language. What has no translation stays English. The translations are in /i18n, see i18n/README.md.
-export type Lang = 'en' | 'fr' | 'ar' | 'es' | 'pt';
-export const LANGUAGES: { code: Lang; name: string; dir: 'ltr' | 'rtl' }[] = [
-  { code: 'en', name: 'English', dir: 'ltr' }, { code: 'fr', name: 'Français', dir: 'ltr' }, { code: 'ar', name: 'العربية', dir: 'rtl' }, { code: 'es', name: 'Español', dir: 'ltr' }, { code: 'pt', name: 'Português', dir: 'ltr' },
+export type Lang = 'en' | 'fr' | 'ar' | 'es' | 'pt' | 'zh';
+/** `flag` is the country whose flag stands before the name. The Portuguese is written the Brazilian way. */
+export const LANGUAGES: { code: Lang; name: string; dir: 'ltr' | 'rtl'; flag: string }[] = [
+  { code: 'en', name: 'English', dir: 'ltr', flag: 'GB' }, { code: 'fr', name: 'Français', dir: 'ltr', flag: 'FR' }, { code: 'ar', name: 'العربية', dir: 'rtl', flag: 'SA' }, { code: 'es', name: 'Español', dir: 'ltr', flag: 'ES' }, { code: 'pt', name: 'Português', dir: 'ltr', flag: 'BR' },
+  { code: 'zh', name: '简体中文', dir: 'ltr', flag: 'CN' },
 ];
 export const isLang = (v: unknown): v is Lang => LANGUAGES.some((l) => l.code === v);
 export const dirOf = (l: Lang) => LANGUAGES.find((x) => x.code === l)!.dir;
@@ -89,7 +91,7 @@ export function translateProps(type: unknown, props: Record<string, unknown>): R
 }
 
 /** Dates follow the language. The digits stay 0 to 9, like all amounts in the app. */
-const TAG: Record<Lang, string> = { en: '', fr: 'fr-FR', ar: 'ar-EG-u-nu-latn-ca-gregory', es: 'es-ES', pt: 'pt-BR' };
+const TAG: Record<Lang, string> = { en: '', fr: 'fr-FR', ar: 'ar-EG-u-nu-latn-ca-gregory', es: 'es-ES', pt: 'pt-BR', zh: 'zh-CN' };
 export const dateLocale = (asked?: Intl.LocalesArgument) => (translating() && lang !== 'en' && (asked === undefined || (Array.isArray(asked) && !asked.length) || /^en(-US|-GB)?$/.test(String(asked))) ? TAG[lang] : asked);
 export function translateDates() {
   for (const f of ['toLocaleDateString', 'toLocaleTimeString', 'toLocaleString'] as const) {

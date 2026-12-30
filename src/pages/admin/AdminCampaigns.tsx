@@ -82,7 +82,7 @@ export default function AdminCampaigns() {
       ]} />
       <List data={data} name="Campaigns" id={r => r.id} hint="Campaign, owner or service" picked={picked} setPicked={setPicked} date={r => r.created_at} find={r => [r.title, r.creator_name, r.display_service]} ids={r => [r.id]}
         filters={[
-          { key: 'status', label: 'Status', of: r => r.status, names: s => STATUS[s]?.[0] ?? words(s), order: Object.keys(STATUS) }, { key: 'kind', label: 'Owner', of: kind }, { key: 'country', label: 'Country', of: r => (r.country ? countryOf(r.country) : 'Everywhere') },
+          { key: 'status', label: 'Status', of: r => r.status, names: s => STATUS[s]?.[0] ?? words(s), order: Object.keys(STATUS) }, { key: 'kind', label: 'Owner', of: kind }, { key: 'country', label: 'Shown in', flag: true, of: r => (r.country ? countryOf(r.country) : 'Everywhere') },
         ]}
         total={r => `${count(r.length, 'campaign')}, budget ${nrt(sum(r, x => x.total_budget))}, spent ${nrt(sum(r, x => x.budget_spent))}`}
         columns={[

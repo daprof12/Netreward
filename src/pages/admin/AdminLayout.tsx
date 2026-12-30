@@ -84,7 +84,7 @@ export default function AdminLayout() {
   const { profile } = useProfile();
   const { theme, setTheme } = useThemeStore();
   const { areas, names, failed, load, step } = useAdminAccess();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const { country, choose: chooseCountry } = useAdminCountry();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth >= 1024);
@@ -310,7 +310,7 @@ export default function AdminLayout() {
 
         {/* Content */}
         <main className="relative flex-1 overflow-y-auto p-4 md:p-6 bg-bg-primary">
-          {country && <p role="status" className="mb-4 flex flex-wrap items-center gap-x-3 rounded-xl border border-glass-border bg-bg-card px-4 text-sm"><span className="py-2.5">{isGlobalPage(pathname) ? 'This page is the same for every country.' : <>Only <b>{country === 'XX' ? 'people without a known country' : countryName(country)}</b> is shown.</>}</span><button className="min-h-11 font-bold underline" onClick={() => chooseCountry(null)}>Show all countries</button></p>}
+          {country && <p role="status" className="mb-4 flex flex-wrap items-center gap-x-3 rounded-xl border border-glass-border bg-bg-card px-4 text-sm"><span className="py-2.5">{isGlobalPage(pathname, search) ? 'This page is the same for every country.' : <>Only <b>{country === 'XX' ? 'people without a known country' : countryName(country)}</b> is shown.</>}</span><button className="min-h-11 font-bold underline" onClick={() => chooseCountry(null)}>Show all countries</button></p>}
           <Fragment key={country ?? ''}>{page()}</Fragment>
         </main>
       </div>

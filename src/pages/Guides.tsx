@@ -35,7 +35,7 @@ export default function Guides() {
               <h2 className="text-base">{s.title}</h2><ChevronDown size={18} aria-hidden className="text-text-secondary shrink-0 transition-transform group-open:rotate-180" />
             </summary>
             <div className="px-4 pb-5 space-y-4 text-sm text-text-secondary leading-relaxed">
-              {s.text && <p>{s.text}</p>}
+              {s.text && [s.text].flat().map((x) => <p key={x}>{x}</p>)}
               {s.steps && <ol className="list-decimal ps-5 space-y-2 marker:font-semibold marker:text-accent-primary">{s.steps.map((step) => <li key={step} className="ps-1">{step}</li>)}</ol>}
               {s.to && (user || s.to.startsWith('/documentation')) && guide.id !== 'admin' && <Link to={s.to} className="btn btn-secondary inline-flex">{s.button} <ChevronRight size={16} /></Link>}
             </div>

@@ -3,6 +3,9 @@ import { Search, Globe, ChevronDown, Check } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { COUNTRIES, type CountryData } from '@/lib/countries';
 import { Input } from '@/components/ui/Field';
+import { dateLocale } from '@/lib/i18n';
+import { shownCountry } from '@/lib/countryName';
+import Flag from '@/components/ui/Flag';
 
 interface CountrySelectProps {
   value: string;
@@ -39,15 +42,21 @@ export default function CountrySelect({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  const tag = String(dateLocale() ?? '');
+  const countries = useMemo(() => {
+    const all = COUNTRIES.map((c) => ({ ...c, shown: shownCountry(c) }));
+    return tag ? all.sort((a, b) => a.shown.localeCompare(b.shown, tag)) : all;
+  }, [tag]);
   const filteredCountries = useMemo(() => {
-    if (!searchTerm) return COUNTRIES;
+    if (!searchTerm) return countries;
     const lower = searchTerm.toLowerCase();
-    return COUNTRIES.filter(c => 
+    return countries.filter(c => 
+      c.shown.toLowerCase().includes(lower) ||
       c.name.toLowerCase().includes(lower) || 
       c.code.toLowerCase().includes(lower) ||
       (c.dial_code && c.dial_code.includes(lower))
     );
-  }, [searchTerm]);
+  }, [searchTerm, countries]);
 
   const handleSelect = (country: CountryData) => {
     onChange(country.name);
@@ -65,8 +74,8 @@ export default function CountrySelect({
         <div className="flex items-center gap-2 truncate">
           {selectedCountry ? (
             <>
-              <span className="text-xl leading-none">{selectedCountry.flag}</span>
-              <span className="text-text-primary font-medium">{selectedCountry.name}</span>
+              <Flag code={selectedCountry.code} size={24} />
+              <span className="text-text-primary font-medium" translate="no">{shownCountry(selectedCountry)}</span>
               {selectedCountry.dial_code && (
                 <span className="text-text-secondary text-xs">({selectedCountry.dial_code})</span>
               )}
@@ -113,8 +122,8 @@ export default function CountrySelect({
                     className={`w-full text-start px-3 py-2.5 rounded-lg hover:bg-bg-secondary transition-colors text-sm flex items-center justify-between group ${selectedCountry?.code === country.code ? 'bg-accent-primary/10 text-accent-primary' : 'text-text-primary'}`}
                   >
                     <div className="flex items-center gap-3 truncate">
-                      <span className="text-xl leading-none">{country.flag}</span>
-                      <span className="truncate">{country.name}</span>
+                      <Flag code={country.code} size={24} />
+                      <span className="truncate" translate="no">{country.shown}</span>
                       {country.dial_code && (
                         <span className="text-text-secondary text-xs whitespace-nowrap opacity-60 group-hover:opacity-100">
                           {country.dial_code}

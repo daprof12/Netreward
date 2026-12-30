@@ -17,5 +17,5 @@ export function withCountry(url: string, init?: RequestInit): RequestInit | unde
   const headers = new Headers(init?.headers); headers.set('x-admin-country', country);
   return { ...init, headers };
 }
-/** Pages about the whole platform, which are the same for every country. */
-export const isGlobalPage = (path: string) => /^\/admin\/(roles|blog|payments|token|treasury|features|system|reward|leaderboard|api|profile|fees|earning-tasks$)/.test(path);
+/** Pages about the whole platform, which are the same for every country. Banks, sellers and taxes do follow the country. */
+export const isGlobalPage = (path: string, query = '') => (/^\/admin\/payments/.test(path) ? !/tab=(banks|sellers|tax)/.test(query) : /^\/admin\/(roles|blog|token|treasury|features|system|reward|leaderboard|api|profile|fees)/.test(path));

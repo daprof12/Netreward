@@ -88,7 +88,6 @@ export default function AdminUsers() {
           { key: 'role', label: 'Account type', of: u => u.role, names: ROLE, order: Object.keys(ROLE) },
           { key: 'status', label: 'Status', of: u => (u.status === 'blocked' ? 'suspended' : u.status), names: s => STATUS[s]?.[0] ?? words(s) },
           { key: 'check', label: 'Identity check', of: checkOf, names: s => CHECK[s]?.[0] ?? words(s), order: ['pending', 'verified', 'rejected', 'none'] },
-          { key: 'country', label: 'Country', of: u => u.country },
         ]}
         total={r => `${count(r.length, 'account')}, holding ${nrt(sum(r, u => u.balance))}`}
         columns={[

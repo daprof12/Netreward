@@ -20,6 +20,7 @@ import { useThemeStore, type Theme } from '@/stores/useThemeStore';
 import { CURRENCIES, useCurrencyStore } from '@/stores/useCurrencyStore';
 import { useRegionStore } from '@/stores/useRegionStore';
 import { LANGUAGES } from '@/lib/i18n';
+import Flag from '@/components/ui/Flag';
 
 const BY_COUNTRY = 'Automatic, by country';
 import { useProfile } from '@/hooks/useProfile';
@@ -236,7 +237,7 @@ export default function Settings() {
                       current === opt ? 'bg-accent-primary/10 border-accent-primary text-accent-primary' : 'glass border-glass-border hover:bg-glass-bg'
                     }`}
                   >
-                    <span className="font-medium">{opt}</span>
+                    <span className="font-medium flex items-center gap-3">{LANGUAGES.some((l) => l.name === opt) && <Flag code={LANGUAGES.find((l) => l.name === opt)!.flag} size={24} />}{opt}</span>
                     {current === opt && <Check size={18} />}
                   </button>
                 ))}

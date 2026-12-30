@@ -41,7 +41,7 @@ export default function AdminTransactions() {
         find={x => [x.user_email, x.user_display_name, readableText(x.description), x.blockchain_signature]} ids={x => [x.id]}
         filters={[
           { key: 'type', label: 'Type', of: type }, { key: 'status', label: 'Status', of: x => x.status, names: s => STATUS[s]?.[0] ?? words(s) },
-          { key: 'country', label: 'Country', of: x => countryOf(x.user_country) }, { key: 'reported', label: 'Reported', of: x => (x.is_reported ? 'yes' : 'no'), names: { yes: 'Reported', no: 'Not reported' }, order: ['yes', 'no'] },
+          { key: 'reported', label: 'Reported', of: x => (x.is_reported ? 'yes' : 'no'), names: { yes: 'Reported', no: 'Not reported' }, order: ['yes', 'no'] },
         ]}
         total={x => { const done = x.filter(y => y.status === 'completed'); return `${count(x.length, 'transaction')}, of which ${done.length.toLocaleString('en-US')} done with ${nrt(sum(done, y => Math.abs(y.amount)))}`; }}
         columns={[

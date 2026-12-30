@@ -78,7 +78,7 @@ export default function AdminWaitlist() {
       ]} />
       <Tabs label="Waitlist" on={tab} pick={setTab} items={[['buy', 'Purchases', todo.length], ['set', 'Public pages']]} />
       {tab === 'set' ? <Pages /> : <List data={data} name="Purchases" id={r => r.id} hint="Name, email or reference" picked={picked} setPicked={setPicked} date={r => r.created_at} find={r => [r.full_name, r.email, r.gateway_reference]}
-        filters={[{ key: 'state', label: 'State', of: r => r.state, names: s => STATES[s as State]?.[0] ?? s, order: Object.keys(STATES) }, { key: 'country', label: 'Country', of: r => countryOf(r.country) }]}
+        filters={[{ key: 'state', label: 'State', of: r => r.state, names: s => STATES[s as State]?.[0] ?? s, order: Object.keys(STATES) }]}
         total={r => `${count(r.length, 'purchase')}, ${dollars(sum(r, x => x.amount_usd))} for ${nrt(sum(r, x => x.nrt_amount))}`}
         columns={[
           { head: 'Buyer', sort: r => r.full_name.toLowerCase(), cell: r => <Two top={r.full_name} under={r.email} /> }, { head: 'State', phone: 'side', sort: r => r.state, cell: r => <Tag tone={STATES[r.state][1]}>{STATES[r.state][0]}</Tag> },

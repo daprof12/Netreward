@@ -41,7 +41,7 @@ export default function AdminCheckout() {
         find={x => [seller(x), x.seller?.email, payer(x), x.payer?.email, readableText(x.description)]} ids={x => [x.id, x.transaction_id]}
         filters={[
           { key: 'status', label: 'Status', of: state, names: k => STATUS[k]?.[0] ?? words(k) }, { key: 'kind', label: 'Kind', of: x => (x.is_subscription ? 'sub' : 'once'), names: { sub: 'Subscription', once: 'One payment' } },
-          { key: 'country', label: 'Country of the seller', of: country }, { key: 'reported', label: 'Reported', of: x => (x.is_reported ? 'yes' : 'no'), names: { yes: 'Reported', no: 'Not reported' } },
+          { key: 'country', label: 'Country of the seller', flag: true, of: country }, { key: 'reported', label: 'Reported', of: x => (x.is_reported ? 'yes' : 'no'), names: { yes: 'Reported', no: 'Not reported' } },
         ]}
         total={x => { const p = x.filter(y => y.status === 'completed'), n = sum(p, y => y.amount_nrt); return `${count(x.length, 'checkout')}, ${p.length.toLocaleString('en-US')} paid with ${nrt(n)}, about ${dollars(n * price)} at today's price`; }}
         columns={[

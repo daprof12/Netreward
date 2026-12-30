@@ -3550,5 +3550,11 @@
  "days": "أيام",
  "hours": "ساعات",
  "minutes": "دقائق",
- "seconds": "ثوانٍ"
+ "seconds": "ثوانٍ",
+ "Search: {0}": "بحث: {0}",
+ "Nothing found": "لا توجد نتائج",
+ "NOT": "لا",
+ "try": "محاولة",
+ "tries": "محاولات",
+ "Scan2Pay": "Scan2Pay"
 }

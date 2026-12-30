@@ -74,7 +74,7 @@ export default function Providers({ kind }: { kind: 'service' | 'network' }) {
         { label: 'Approved', value: String(n('active')), note: S && n('suspended') ? `${n('suspended')} blocked` : undefined, pick: () => setPicked({ state: 'active' }) }, { label: 'Running campaigns', value: String(sum(rows, running)), note: `${nrt(sum(rows, x => sum(x.campaigns, c => c.budget_spent)))} given out` },
       ]} />
       <List data={data} name={S ? 'Services' : 'Networks'} id={x => x.id} hint="Name, owner or topic" picked={picked} setPicked={setPicked} date={x => x.created_at} find={x => [x.name, x.provider_name, x.category]} ids={x => [x.id]}
-        filters={[{ key: 'state', label: 'State', of: x => x.state, names: s => STATE[s]?.[0] ?? words(s), order: Object.keys(STATE) }, { key: 'kind', label: S ? 'Kind' : 'Topic', of: x => x.kind }, { key: 'country', label: 'Country', of: x => countryOf(x.country) }]}
+        filters={[{ key: 'state', label: 'State', of: x => x.state, names: s => STATE[s]?.[0] ?? words(s), order: Object.keys(STATE) }, { key: 'kind', label: S ? 'Kind' : 'Topic', of: x => x.kind }]}
         columns={[
           { head: S ? 'Service' : 'Network', sort: x => x.name.toLowerCase(), cell: x => <span className="flex items-center gap-3 min-w-0"><Logo r={x} /><Two top={x.name} under={S ? x.category : x.kind} /></span> }, { head: 'State', phone: 'side', sort: x => x.state, cell: x => <State s={x.state} /> },
           { head: 'Owner', sort: x => x.provider_name.toLowerCase(), cell: x => <Two top={x.provider_name} under={countryOf(x.country)} /> }, { head: 'Campaigns', right: true, sort: x => x.campaigns.length, cell: x => <Two top={String(x.campaigns.length)} under={running(x) ? `${running(x)} running` : undefined} /> },

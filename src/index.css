@@ -115,7 +115,7 @@
   }
   body {
     @apply bg-background text-foreground;
-    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    font-family: 'Inter', system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', 'Noto Sans CJK SC', sans-serif;
   }
 }
 
@@ -208,6 +208,9 @@
   .field {
     @apply w-full min-w-0 min-h-11 bg-bg-secondary border border-glass-border rounded-xl px-4 py-2.5 text-base sm:text-sm text-text-primary outline-none transition-colors placeholder:text-text-secondary focus:border-accent-primary disabled:opacity-60 disabled:cursor-not-allowed aria-invalid:border-red-500;
   }
+  /* One arrow of our own on every select, on the correct side in Arabic. */
+  select.field:not([multiple]) { appearance: none; padding-inline-end: 2.5rem; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23808a94' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-size: 1rem; background-position: right 0.875rem center; }
+  [dir='rtl'] select.field:not([multiple]) { background-position: left 0.875rem center; }
   /* A small button beside others: really 44 px on a touch screen, so their areas do not lie over each other. */
   @media (pointer: coarse) { .touch { min-width: 2.75rem; min-height: 2.75rem; place-items: center; } button.touch:not(.flex), a.touch:not(.flex) { display: inline-grid; } .touch.flex:not(.flex-col) { justify-content: center; } }
   .field-label { @apply block text-xs font-bold text-text-secondary mb-1.5; }

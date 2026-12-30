@@ -44,7 +44,7 @@ export default function Taxes() {
         empty="No tax rates yet, so no tax is taken." />
       <h2 className="font-bold">Taxes taken</h2>
       <List data={taken} name="Taxes taken" id={t => t.id} hint="Email or transaction number" date={t => t.created_at} find={t => [t.mail]} ids={t => [t.transaction_id]}
-        filters={[{ key: 'c', label: 'Country', of: t => t.country_code || 'Unknown', names: v => countryName(v.toUpperCase()) }, { key: 'y', label: 'Year', of: t => String(new Date(t.created_at).getFullYear()) }, { key: 'k', label: 'Taken from', of: t => t.tax_category || 'reward', names: words }]}
+        filters={[{ key: 'c', label: 'Country of the tax', flag: true, of: t => t.country_code || 'Unknown', names: v => countryName(v.toUpperCase()) }, { key: 'y', label: 'Year', of: t => String(new Date(t.created_at).getFullYear()) }, { key: 'k', label: 'Taken from', of: t => t.tax_category || 'reward', names: words }]}
         total={r => `${count(r.length, 'time')}, ${nrt(sum(r, t => t.tax_amount))} tax on ${nrt(sum(r, t => t.gross_amount))}`}
         columns={[
           { head: 'Person', cell: t => <Two top={t.mail || 'Deleted account'} under={t.transaction_id ? readableId('TXN', t.transaction_id) : undefined} /> }, { head: 'Country', phone: 'side', cell: t => <Kind>{countryName((t.country_code ?? '').toUpperCase()) || 'Unknown'}</Kind> },

@@ -1,5 +1,5 @@
 // The guides people read in the app. docs/guides/*.md is made from this file: node scripts/build-guides.mjs
-export interface GuideSection { title: string; steps?: string[]; text?: string; to?: string; button?: string }
+export interface GuideSection { title: string; steps?: string[]; text?: string | string[]; to?: string; button?: string }
 export interface Guide { id: 'user' | 'sp' | 'isp' | 'store' | 'influencer' | 'admin'; name: string; intro: string; sections: GuideSection[] }
 
 const subscriptions: GuideSection = {
@@ -41,7 +41,7 @@ export const guides: Guide[] = [
       verify,
       { title: 'Add your service', text: 'Choose the category that fits best. It decides how much use a day can earn. Our team approves the service before it can have a campaign.', to: '/campaigns/create-service', button: 'Add a service' },
       { title: 'Report usage', steps: ['Create a signing secret on the Edit Service page. It is shown once.', 'Let members enter their code on your site. Your server swaps it for a member ID.', 'Send how much each member used, at least once a day. Mark installs and updates as download.'], to: '/documentation/sdk', button: 'Usage reporting' },
-      { title: 'Launch a campaign', text: `${budget} ${worth}`, to: '/campaigns/create-campaign', button: 'New campaign' },
+      { title: 'Launch a campaign', text: [budget, worth], to: '/campaigns/create-campaign', button: 'New campaign' },
       payments, subscriptions,
     ],
   },
@@ -51,7 +51,7 @@ export const guides: Guide[] = [
       verify,
       { title: 'Add your network', text: 'Fill in its type and coverage. Our team approves it before it can have a campaign.', to: '/campaigns/create-network', button: 'Add a network' },
       { title: 'Report usage', steps: ['Create a signing secret on the Edit Network page. It is shown once.', 'A customer gives you the code from their app. Swap it for a member ID and save it with their account.', 'Send the usage of each period, for example every hour from your RADIUS accounting. The ready-made script nrt_agent.py does this from a CSV file.'], to: '/documentation/sdk', button: 'Usage reporting' },
-      { title: 'Launch a campaign', text: `${budget} ${worth}`, to: '/campaigns/create-isp-campaign', button: 'New campaign' },
+      { title: 'Launch a campaign', text: [budget, worth], to: '/campaigns/create-isp-campaign', button: 'New campaign' },
       payments, subscriptions,
     ],
   },
@@ -63,7 +63,7 @@ export const guides: Guide[] = [
       payments,
       { title: 'Ask for a payment in person', text: 'Open Scan to pay, enter the amount and show the code. Hand over the goods when your screen says it is paid.', to: '/wallet/scan-to-pay', button: 'Scan to pay' },
       subscriptions,
-      { title: 'Launch a campaign', text: `${budget} ${worth}`, to: '/campaigns/create-store', button: 'New campaign' },
+      { title: 'Launch a campaign', text: [budget, worth], to: '/campaigns/create-store', button: 'New campaign' },
     ],
   },
   {

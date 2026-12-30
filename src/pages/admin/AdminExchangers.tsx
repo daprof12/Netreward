@@ -36,7 +36,7 @@ export default function AdminExchangers() {
         { label: 'Suspended', value: String(n('suspended')), pick: () => setPicked({ status: 'suspended' }) }, { label: 'Countries', value: String(new Set(rows.map(r => r.country)).size) },
       ]} />
       <List data={data} name="Exchangers" id={r => r.id} hint="Name, email or country" picked={picked} setPicked={setPicked} find={r => [r.name, r.email, r.country, r.website_url]}
-        filters={[{ key: 'status', label: 'Status', of: r => r.status, names: s => STATUS[s]?.[0] ?? words(s) }, { key: 'country', label: 'Country', of: r => r.country || 'Unknown' }]}
+        filters={[{ key: 'status', label: 'Status', of: r => r.status, names: s => STATUS[s]?.[0] ?? words(s) }]}
         total={r => count(r.length, 'exchanger')}
         columns={[
           { head: 'Exchanger', sort: r => r.name.toLowerCase(), cell: r => <span className="flex items-center gap-3"><Logo x={r} /><Two top={r.name} under={r.email} /></span> }, { head: 'Status', phone: 'side', sort: r => r.status, cell: r => <Status s={r.status} /> },

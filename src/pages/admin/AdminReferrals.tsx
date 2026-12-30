@@ -46,7 +46,7 @@ export default function AdminReferrals() {
       ]} />
       <Tabs label="Referrals" on={tab} pick={setTab} items={[['invites', 'Invites'], ['people', 'Inviters']]} />
       {tab === 'invites' ? <List key="invites" data={data} name="Invites" id={r => r.id} hint="Email or name" picked={picked} setPicked={setPicked} date={r => r.created_at} find={r => [r.by?.email, r.by?.display_name, r.who?.email, r.who?.display_name]}
-        filters={[{ key: 'status', label: 'State', of: r => r.status, names: s => STATUS[s]?.[0] ?? words(s), order: Object.keys(STATUS) }, { key: 'country', label: 'Country of the new person', of: r => countryOf(r.who?.country) }]}
+        filters={[{ key: 'status', label: 'State', of: r => r.status, names: s => STATUS[s]?.[0] ?? words(s), order: Object.keys(STATUS) }, { key: 'country', label: 'Country of the new person', flag: true, of: r => countryOf(r.who?.country) }]}
         total={r => `${count(r.length, 'invite')}, ${nrt(sum(r.filter(paid), x => x.reward_nrt))} paid`}
         columns={[
           { head: 'New person', sort: r => mail(r.who), cell: r => <Two top={mail(r.who)} under={countryOf(r.who?.country)} /> }, { head: 'State', phone: 'side', sort: r => r.status, cell: r => <Status s={r.status} /> },
@@ -55,7 +55,7 @@ export default function AdminReferrals() {
         ]}
         open={r => setOpenId(r.referrer_id)} openLabel={() => 'See inviter'} file={{ name: 'netreward-invites', head: ['Invited by', 'New person', 'Country', 'State', 'Bonus NRT', 'Joined'], row: r => [mail(r.by), mail(r.who), countryOf(r.who?.country), STATUS[r.status]?.[0] ?? r.status, Number(r.reward_nrt), r.created_at] }}
         empty="Nobody was invited yet." />
-        : <List key="people" data={{ ...data, rows: data.rows && people } as any} name="Inviters" id={(p: Inviter) => p.id} hint="Email or name" find={p => [p.person?.email, p.person?.display_name]} filters={[{ key: 'country', label: 'Country', of: p => countryOf(p.person?.country) }]}
+        : <List key="people" data={{ ...data, rows: data.rows && people } as any} name="Inviters" id={(p: Inviter) => p.id} hint="Email or name" find={p => [p.person?.email, p.person?.display_name]}
           columns={[
             { head: 'Person', sort: p => mail(p.person), cell: p => <Two top={mail(p.person)} under={countryOf(p.person?.country)} /> }, { head: 'Invited', right: true, sort: p => p.all, cell: p => p.all }, { head: 'Started to earn', right: true, sort: p => p.paid, cell: p => p.paid },
             { head: 'Bonus received', right: true, sort: p => p.earned, cell: p => <b>{nrt(p.earned)}</b> }, { head: 'Last invite', sort: p => p.last, cell: p => <span className="whitespace-nowrap">{when(p.last)}</span> },

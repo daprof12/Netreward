@@ -60,7 +60,7 @@ export default function AdminWallets() {
       <List data={data} name="Wallets" id={r => r.id} hint="Email, address or country" start={params.get('q') ?? ''} picked={picked} setPicked={setPicked} date={r => r.created_at} find={r => [r.user_email, address(r), r.user_country]}
         filters={[
           { key: 'status', label: 'State', of: r => (frozen(r) ? 'Frozen' : 'Open') }, { key: 'role', label: 'Account type', of: r => r.user_role ?? 'user', names: r => ROLE[r] ?? words(r), order: Object.keys(ROLE) },
-          { key: 'country', label: 'Country', of: r => countryOf(r.user_country) }, { key: 'address', label: 'Address', of: r => (address(r) ? 'Has an address' : 'No address') },
+          { key: 'address', label: 'Address', of: r => (address(r) ? 'Has an address' : 'No address') },
         ]}
         total={r => `${count(r.length, 'wallet')} with ${nrt(sum(r, x => x.nrt_balance))}`}
         columns={[

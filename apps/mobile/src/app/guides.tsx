@@ -49,7 +49,7 @@ export default function GuidesScreen() {
             </Pressable>
             {open === i && (
               <View style={styles.inside}>
-                {s.text ? <Text style={styles.text}>{s.text}</Text> : null}
+                {s.text ? [s.text].flat().map((x) => <Text key={x} style={styles.text}>{x}</Text>) : null}
                 {s.steps?.map((step, n) => (
                   <View key={step} style={styles.step}><Text style={styles.number}>{n + 1}</Text><Text style={[styles.text, { flex: 1 }]}>{step}</Text></View>
                 ))}

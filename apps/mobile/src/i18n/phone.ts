@@ -13,7 +13,7 @@ for (const r of runtimes) for (const name of ['jsx', 'jsxs', 'jsxDEV']) {
 }
 translateDates();
 
-const FILES: Record<Exclude<Lang, 'en'>, () => Record<string, string>> = { fr: () => require('./dict/fr.json'), ar: () => require('./dict/ar.json'), es: () => require('./dict/es.json'), pt: () => require('./dict/pt.json') };
+const FILES: Record<Exclude<Lang, 'en'>, () => Record<string, string>> = { fr: () => require('./dict/fr.json'), ar: () => require('./dict/ar.json'), es: () => require('./dict/es.json'), pt: () => require('./dict/pt.json'), zh: () => require('./dict/zh.json') };
 const ADDRESSES = ['https://netreward.greatdaprof.workers.dev', 'https://www.cloudflare.com'];
 
 /** Shows a language. The phone turns its whole layout around only when the app starts, so Arabic starts it again. */
