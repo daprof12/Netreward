@@ -3556,5 +3556,6 @@
  "NOT": "لا",
  "try": "محاولة",
  "tries": "محاولات",
- "Scan2Pay": "Scan2Pay"
+ "Scan2Pay": "Scan2Pay",
+ "Go to step {0}": "انتقل إلى الخطوة {0}"
 }

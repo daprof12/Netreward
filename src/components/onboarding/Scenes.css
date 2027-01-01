@@ -1,0 +1,80 @@
+.ob { --go: var(--accent-primary); display: block; width: 100%; height: 100%; overflow: visible; }
+.dark .ob { --go: #10b981; }
+/* Only our own parts: the logo inside keeps its own turning points. */
+.ob :where([class^='ob-']) { transform-box: fill-box; transform-origin: center; }
+.ob .ob-logo { transform-box: view-box; transform-origin: 24px 24px; }
+
+/* colours */
+.ob-glow-in { stop-color: var(--go); stop-opacity: .2; }
+.ob-glow-out { stop-color: var(--go); stop-opacity: 0; }
+.ob-ring { fill: none; stroke: var(--go); stroke-opacity: .16; stroke-dasharray: 2 9; stroke-linecap: round; stroke-width: 2; animation: ob-turn 60s linear infinite; }
+.ob-card { fill: var(--bg-card); stroke: color-mix(in srgb, var(--text-secondary) 30%, transparent); }
+.ob-deep { filter: drop-shadow(0 10px 18px rgb(0 0 0 / .14)); }
+.dark .ob-deep { filter: drop-shadow(0 10px 20px rgb(0 0 0 / .5)); }
+.ob-accent { color: var(--go); }
+.ob-quiet { color: var(--text-secondary); }
+.ob-white { color: #fff; }
+.ob-solid { fill: var(--accent-primary); }
+.ob-soft { fill: color-mix(in srgb, var(--go) 14%, var(--bg-card)); }
+.ob-mute { fill: color-mix(in srgb, var(--text-secondary) 24%, transparent); }
+.ob-strong { fill: color-mix(in srgb, var(--text-primary) 60%, transparent); }
+.ob-track { fill: color-mix(in srgb, var(--text-secondary) 38%, var(--bg-card)); }
+.ob-track-on { fill: var(--accent-primary); }
+.ob-knob { fill: #fff; }
+.ob-off-row { opacity: .5; }
+.ob-dot { fill: var(--text-secondary); animation: ob-dot 2.4s ease-in-out var(--late) infinite; }
+.ob-text { fill: #fff; font-size: 14px; font-weight: 700; text-anchor: middle; }
+.ob-coin { fill: #1ca404; stroke: #a5ec6a; stroke-width: 2; }
+.ob-coin-mark { fill: none; stroke: #fff; stroke-width: 1.5; stroke-linejoin: round; }
+.ob-way { fill: none; stroke: var(--go); stroke-opacity: .5; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 1 7; animation: ob-way 1.2s linear infinite; }
+
+/* movement. The coins, lights, bars and ticks share one round of 6 seconds, so a bar grows when its coin arrives. */
+.ob-in { animation: ob-in .6s cubic-bezier(.34,1.4,.64,1) var(--late) both; }
+.ob-float { animation: ob-float 3.6s ease-in-out var(--late) infinite alternate; }
+.ob-ride { offset-rotate: 0deg; opacity: 0; transform-box: view-box; transform-origin: 0 0; animation: ob-ride 6s cubic-bezier(.45,0,.35,1) var(--late) infinite; }
+.ob-lit { fill: color-mix(in srgb, var(--go) 12%, transparent); stroke: var(--go); stroke-width: 2; opacity: 0; animation: ob-lit 6s ease var(--late) infinite; }
+.ob-lit-end { animation-name: ob-lit-end; }
+.ob-tick { transform: scale(0); animation: ob-tick 6s ease var(--late) infinite; }
+.ob-gain { animation: ob-gain 6s ease infinite both; }
+.ob-bar { fill: var(--go); transform-origin: bottom; animation: ob-bar 6s ease var(--late) infinite both; }
+.ob-beat { animation: ob-beat 3s ease-in-out infinite; }
+.ob-drop { animation: ob-drop 3s ease-in-out infinite; }
+.ob-meter { fill: var(--go); transform-origin: left; animation: ob-meter 6s ease-in-out infinite; }
+.ob-track-on.ob-on-1, .ob-track-on.ob-on-2 { animation: ob-track-1 6s ease infinite; }
+.ob-track-on.ob-on-2 { animation-name: ob-track-2; }
+.ob-knob.ob-on-1, .ob-knob.ob-on-2 { transform: translateX(18px); animation: ob-knob-1 6s ease infinite; }
+.ob-knob.ob-on-2 { animation-name: ob-knob-2; }
+.ob-hand { animation: ob-hand 6s ease-in-out infinite; }
+.ob-hand-icon { fill: var(--bg-card); color: var(--text-primary); }
+
+@keyframes ob-in { from { opacity: 0; transform: translateY(14px) scale(.8); } }
+@keyframes ob-turn { to { transform: rotate(360deg); } }
+@keyframes ob-way { to { stroke-dashoffset: -16; } }
+@keyframes ob-float { from { transform: translateY(3px); } to { transform: translateY(-4px); } }
+@keyframes ob-ride { 0% { offset-distance: 0%; opacity: 0; } 3%, 17% { opacity: 1; } 20%, 100% { offset-distance: 100%; opacity: 0; } }
+@keyframes ob-lit { 0%, 20%, 100% { opacity: 0; } 3%, 10% { opacity: 1; } }
+@keyframes ob-lit-end { 0%, 16%, 55%, 100% { opacity: 0; } 21%, 42% { opacity: 1; } }
+@keyframes ob-tick { 0%, 18%, 88%, 100% { transform: scale(0); } 23% { transform: scale(1.2); } 27%, 82% { transform: scale(1); } }
+@keyframes ob-gain { 0%, 62%, 100% { opacity: 0; transform: translateY(14px) scale(.7); } 68% { opacity: 1; transform: scale(1.08); } 72%, 92% { opacity: 1; transform: none; } }
+@keyframes ob-bar { 0%, 17%, 94%, 100% { transform: scaleY(.25); } 23% { transform: scaleY(1.12); } 27%, 84% { transform: none; } }
+@keyframes ob-beat { 50% { transform: scale(1.06); } }
+@keyframes ob-drop { 0%, 100% { transform: translateY(-4px); } 50% { transform: translateY(9px); } }
+@keyframes ob-meter { 0%, 10% { transform: scaleX(.08); } 80%, 94% { transform: scaleX(.82); } 100% { transform: scaleX(.08); } }
+@keyframes ob-dot { 50% { opacity: .35; } }
+@keyframes ob-track-1 { 0%, 14%, 100% { opacity: 0; } 19%, 95% { opacity: 1; } }
+@keyframes ob-track-2 { 0%, 39%, 100% { opacity: 0; } 44%, 95% { opacity: 1; } }
+@keyframes ob-knob-1 { 0%, 14%, 100% { transform: none; } 19%, 95% { transform: translateX(18px); } }
+@keyframes ob-knob-2 { 0%, 39%, 100% { transform: none; } 44%, 95% { transform: translateX(18px); } }
+@keyframes ob-hand {
+  0% { transform: translate(14px, 40px); opacity: 0; } 8% { opacity: 1; }
+  12%, 20% { transform: none; } 15% { transform: scale(.82); }
+  36%, 46% { transform: translate(0, 44px); opacity: 1; } 40% { transform: translate(0, 44px) scale(.82); }
+  60%, 100% { transform: translate(18px, 84px); opacity: 0; }
+}
+
+/* without movement: the finished picture */
+@media (prefers-reduced-motion: reduce) {
+  .ob *, .ob { animation: none !important; }
+  .ob-tick { transform: none; }
+  .ob-hand { opacity: 0; }
+}

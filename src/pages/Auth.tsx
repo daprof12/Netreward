@@ -13,7 +13,7 @@ import CountrySelect from '@/components/CountrySelect';
 import { useToastStore } from '@/stores/useToastStore';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import NrtLogo from '@/components/ui/NrtLogo';
+import SiteLogo from '@/components/SiteLogo';
 import { Button } from '@/components/ui/Button';
 import { Select } from '@/components/ui/Field';
 
@@ -204,10 +204,7 @@ export default function Auth() {
       >
         <div className="flex justify-center mb-3"><LanguageSwitch /></div>
         <div className="text-center mb-4">
-          <div className="flex items-center justify-center gap-3 mb-2">
-            <NrtLogo size={44} animate="draw" />
-            <h1 className="text-2xl font-bold tracking-tight text-gradient">NetReward</h1>
-          </div>
+          <SiteLogo />
           <p className="text-text-secondary text-sm">Your Data, Your Rewards, Your Growth</p>
         </div>
 

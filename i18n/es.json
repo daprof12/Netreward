@@ -3556,5 +3556,6 @@
  "NOT": "NUNCA",
  "try": "intento",
  "tries": "intentos",
- "Scan2Pay": "Scan2Pay"
+ "Scan2Pay": "Scan2Pay",
+ "Go to step {0}": "Ir al paso {0}"
 }

@@ -3556,5 +3556,6 @@
  "NOT": "JAMAIS",
  "try": "essai",
  "tries": "essais",
- "Scan2Pay": "Scan2Pay"
+ "Scan2Pay": "Scan2Pay",
+ "Go to step {0}": "Aller à l'étape {0}"
 }
